@@ -4,12 +4,13 @@ title: Local development environment
 description: Commands, addresses and local-only logins for running DSeller on a developer machine.
 tags: [development, docker, storage]
 status: draft
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T12:56:31Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T13:44:28Z" }
 ---
 
 # Local development environment
 
-Needs Docker Desktop. The services are defined in `compose.yaml` and listen on this machine only.
+Needs Docker Desktop, and internet access to Google Fonts for `pnpm dev`, `pnpm build` and `pnpm test:e2e`:
+Next.js downloads the interface font and then serves it itself. The services are defined in `compose.yaml` and listen on this machine only.
 
 | Command (repository root) | What it does |
 |---|---|
