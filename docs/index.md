@@ -8,5 +8,6 @@ description: Product, marketplace and decision knowledge for DSeller. Use it bef
 
 - [Product](./product/) - What DSeller is, who it is for, and the roadmap
 - [Marketplaces](./marketplaces/) - Access rules and listing constraints per marketplace
+- [Development](./development/) - How to run DSeller locally
 - [Decisions](./decisions/) - Decisions made and still open
 - [Update log](./log.md) - Change history

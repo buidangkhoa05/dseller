@@ -1,6 +1,8 @@
 # Update Log
 
 ## 2027-01-01
+- **Creation**: Added the local development environment page, including the local-only storage login.
+- **Decision**: Images are stored in self-hosted MinIO-compatible storage (Silo); added it to local Docker.
 - **Decision**: The UI is Vietnamese and English, with colour tokens, an indigo primary, charts and assisted suggestions (draft).
 - **Update**: Reworked the mockups to match, and fixed the problems found in the UI review.
 - **Decision**: Moved the repository out of the iKho folder to `D:\Workspace\dseller`.

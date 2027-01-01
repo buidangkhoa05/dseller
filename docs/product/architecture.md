@@ -4,7 +4,7 @@ title: DSeller technical approach
 description: Modular monolith structure, module boundaries and phase 1 build order.
 tags: [architecture, tech]
 status: draft
-generated: { by: claude-code/claude-sonnet-5-6, at: "2027-01-01T05:08:00Z" }
+generated: { by: claude-code/claude-sonnet-5-6, at: "2027-01-01T10:38:33Z" }
 ---
 
 # DSeller technical approach
@@ -18,6 +18,7 @@ proposal.
 - A Next.js frontend in `apps/web/`, calling the backend over HTTP.
 - One Go backend in `apps/api/` that holds all business logic.
 - One PostgreSQL database.
+- S3-compatible [object storage](../decisions/0007-object-storage.md) for images.
 
 ## Backend layout
 

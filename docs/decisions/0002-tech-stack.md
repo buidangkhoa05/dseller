@@ -18,6 +18,8 @@ generated: { by: claude-code/claude-sonnet-5-6, at: "2027-01-01T05:00:44Z" }
 The iKho stack (.NET and Angular) is not adopted. See the
 [technical approach](../product/architecture.md) for how these fit together.
 
+Image storage is covered in [object storage](./0007-object-storage.md).
+
 ## Still open
 
 - Go web framework, database access and migration tools
