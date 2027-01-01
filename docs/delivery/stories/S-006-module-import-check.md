@@ -8,7 +8,7 @@ x-dseller-state: building
 x-dseller-epic: E01
 x-dseller-depends-on: []
 x-dseller-branch: "story/s-006-module-import-check"
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T21:49:14Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T21:50:27Z" }
 ---
 
 # S-006: module rules are checked automatically
@@ -124,7 +124,8 @@ rules are changed on purpose.
 
 ## Implementation notes
 
-- **Changed:** one new file, `apps/api/internal/architecture/imports_test.go`, built as designed, and the docs.
+- **Changed:** two new files in `apps/api/internal/architecture/`, built as designed, and the docs:
+  `imports_test.go` and, since R1, `imports_cases_test.go`.
 - **Run it:** `pnpm test`, or only this check:
   `docker compose run --rm --no-deps api go test ./internal/architecture`.
 - **Adding a rule:** add a target and a reason to `rules`.
