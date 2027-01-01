@@ -1,5 +1,8 @@
 # Update Log
 
+## 2027-01-02
+- **Update**: One OpenAPI contract generates the Go and TypeScript types, and CI checks that they match (S-004).
+
 ## 2027-01-01
 - **Update**: The web app is in Vietnamese and English, with a switch and checks for missing or hard-coded texts (S-003).
 - **Decision**: Proposed how the interface language works, without a translation library (decision 0011, draft).

@@ -22,6 +22,8 @@ const eslintConfig = defineConfig([
     "coverage/**",
     "test-results/**",
     "playwright-report/**",
+    // Generated from the API contract:
+    "src/lib/api/generated/**",
   ]),
 ]);
 

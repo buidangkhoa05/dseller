@@ -1,0 +1,4 @@
+# Only these paths: the generators write LF, and Git on Windows converts line endings otherwise.
+apps/api/contract/** text eol=lf
+apps/api/internal/platform/contract/** text eol=lf linguist-generated=true
+apps/web/src/lib/api/generated/** text eol=lf linguist-generated=true

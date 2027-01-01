@@ -255,6 +255,15 @@ describe("in a folder", () => {
     ]);
   });
 
+  test("accepts a colour name in the generated API types, but not next to them", () => {
+    folder.write("lib/api/generated/types.gen.ts", 'type Label = "red";');
+    folder.write("lib/api/client.ts", 'const label = "red";');
+
+    expect(findColourProblemsInFolder(folder.path())).toEqual([
+      "lib/api/client.ts:1 colour name: red",
+    ]);
+  });
+
   test("skips binary files", () => {
     folder.write("photo.png", "\0 #fff");
     folder.write("page.tsx", "bg-surface");

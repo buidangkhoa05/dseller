@@ -4,7 +4,7 @@ title: Delivery status
 description: What the agent team is doing now, the story board, and what waits for the owner.
 tags: [delivery, status]
 status: stable
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T16:20:32Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T19:55:03Z" }
 ---
 
 # Delivery status
@@ -14,9 +14,9 @@ results and discussion. See [how the team works](../decisions/0010-agent-deliver
 
 ## Now
 
-- **Active story:** none
-- **Step:** S-003 is done. The run is paused: three story pull requests are unmerged, which is the limit
-- **Next:** after the owner merges at least one story pull request, continue with `/team all`: build S-004, which is ready
+- **Active story:** [S-004](./stories/S-004-api-contract.md) on branch `story/s-004-api-contract`
+- **Step:** S-004 is done; S-005 starts next
+- **Next:** the SA designs S-005
 
 ## Board
 
@@ -25,7 +25,7 @@ results and discussion. See [how the team works](../decisions/0010-agent-deliver
 | [S-001: web tests run locally and in CI](./stories/S-001-web-tests-in-ci.md) | E01 | done | - | [pull request 3](https://github.com/buidangkhoa05/dseller/pull/3) |
 | [S-002: design tokens and page layout](./stories/S-002-design-tokens-and-layout.md) | E01 | done | S-001 | [pull request 4](https://github.com/buidangkhoa05/dseller/pull/4) |
 | [S-003: Vietnamese and English interface](./stories/S-003-vietnamese-and-english.md) | E01 | done | S-002 | [pull request 5](https://github.com/buidangkhoa05/dseller/pull/5) |
-| [S-004: one API contract for Go and TypeScript](./stories/S-004-api-contract.md) | E01 | ready | - | |
+| [S-004: one API contract for Go and TypeScript](./stories/S-004-api-contract.md) | E01 | done | - | [pull request 6](https://github.com/buidangkhoa05/dseller/pull/6) |
 | [S-005: the web app calls the API](./stories/S-005-web-calls-api.md) | E01 | draft | S-003, S-004 | |
 | [S-006: module rules are checked automatically](./stories/S-006-module-import-check.md) | E01 | draft | - | |
 | [S-007: migrations at startup and background jobs](./stories/S-007-startup-migrations-and-jobs.md) | E01 | draft | - | |
@@ -40,6 +40,7 @@ results and discussion. See [how the team works](../decisions/0010-agent-deliver
 - Review and merge [pull request 3](https://github.com/buidangkhoa05/dseller/pull/3) (S-001) after pull request 2.
 - Review and merge [pull request 4](https://github.com/buidangkhoa05/dseller/pull/4) (S-002) after pull request 3.
 - Review and merge [pull request 5](https://github.com/buidangkhoa05/dseller/pull/5) (S-003) after pull request 4.
+- Review and merge [pull request 6](https://github.com/buidangkhoa05/dseller/pull/6) (S-004) after pull request 5.
 - Recommended: enable the ruleset for `main` and require the `quality` check. Today GitHub still allows merging
   when it fails.
 
@@ -50,6 +51,19 @@ The plan lists the known
 
 Newest first, one line per step.
 
+- 2027-01-01T19:55:03Z: S-004 done: QA passed it, the PO accepted it and [pull request 6](https://github.com/buidangkhoa05/dseller/pull/6) is ready for review
+- 2027-01-01T19:53:49Z: the PO confirmed the corrected edge case and accepted S-004
+- 2027-01-01T19:53:03Z: the SA corrected an edge case that promised too much (B1, no code change); PO deciding
+- 2027-01-01T19:51:49Z: QA: all seven criteria of S-004 pass, one minor bug in an edge case (B1); CI passed on the draft [pull request 6](https://github.com/buidangkhoa05/dseller/pull/6)
+- 2027-01-01T19:36:54Z: the SA approved S-004; QA testing started
+- 2027-01-01T19:35:29Z: Dev replaced the vulnerable packages; SA checking the fix
+- 2027-01-01T19:33:59Z: the SA reviewed S-004 and asked for one change: repaired versions of three vulnerable packages
+- 2027-01-01T19:27:33Z: Dev finished S-004; SA review started
+- 2027-01-01T19:16:53Z: the SA confirmed Dev's approach; Dev building S-004
+- 2027-01-01T19:16:30Z: Dev analysed S-004 and asked one design question
+- 2027-01-01T19:12:02Z: the SA corrected the S-004 design and briefed Dev; Dev analysing
+- 2027-01-01T19:03:38Z: the owner asked the team to keep building stories (`/team all`), also above the limit of three unmerged story pull requests
+- 2027-01-01T19:03:04Z: the owner asked the team to continue, so S-004 started above the limit, stacked on pull request 5; SA briefing Dev
 - 2027-01-01T16:20:32Z: S-003 done: PO accepted it and [pull request 5](https://github.com/buidangkhoa05/dseller/pull/5) is ready for review; run paused at three unmerged story pull requests
 - 2027-01-01T16:19:07Z: the PO accepted B4 as an exception, and S-003 if QA confirms EC25
 - 2027-01-01T16:17:39Z: the SA recommends accepting B4; PO deciding

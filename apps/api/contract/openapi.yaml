@@ -1,0 +1,70 @@
+# The contract between the backend and the web app. After a change, run "pnpm contract:generate"
+# from the repository root and commit the result. Every object sets "additionalProperties: false",
+# so that the contract test also finds a field that is missing here.
+openapi: 3.0.3
+info:
+  title: DSeller API
+  version: 0.1.0
+
+paths:
+  /healthz:
+    get:
+      operationId: getHealth
+      summary: Says that the process is alive
+      responses:
+        "200":
+          description: The process is alive
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+
+  /readyz:
+    get:
+      operationId: getReadiness
+      summary: Says whether the server can reach the database
+      responses:
+        "200":
+          description: The database is reachable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+        "503":
+          description: The database is not reachable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+components:
+  schemas:
+    HealthStatus:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [ok]
+
+    ErrorResponse:
+      description: The answer of every endpoint when something goes wrong
+      type: object
+      additionalProperties: false
+      required: [error]
+      properties:
+        error:
+          $ref: "#/components/schemas/ErrorDetail"
+
+    ErrorDetail:
+      type: object
+      additionalProperties: false
+      required: [code, message]
+      properties:
+        code:
+          description: Stable, for programs
+          type: string
+        message:
+          description: For people, without internal details
+          type: string
