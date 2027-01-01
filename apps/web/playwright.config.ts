@@ -14,6 +14,7 @@ export default defineConfig({
     // Not `url`: that overlooks another program that answers 404 or 500.
     port,
     reuseExistingServer: false,
+    stdout: "pipe", // shows which file broke the build
     timeout: 120_000, // includes the build
   },
 });
