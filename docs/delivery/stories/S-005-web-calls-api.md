@@ -4,7 +4,7 @@ title: "S-005: the web app calls the API"
 description: The home page shows whether DSeller is available, through the first call generated from the contract.
 tags: [delivery, e01]
 status: draft
-x-dseller-state: testing
+x-dseller-state: done
 x-dseller-epic: E01
 x-dseller-depends-on: [S-003, S-004]
 x-dseller-branch: "story/s-005-web-calls-api"
@@ -20,10 +20,10 @@ generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T21:07:23Z" }
 - [x] Dev: analysed, questions answered, approach confirmed by SA
 - [x] Dev: implemented, checks pass
 - [x] SA: one full code review done, required changes fixed, approved
-- [ ] QA: all criteria and edge cases pass
-- [ ] PO: accepted
-- [ ] Lead: checks rerun, branch pushed, pull request opened
-- [ ] CI passed
+- [x] QA: all criteria and edge cases pass
+- [x] PO: accepted
+- [x] Lead: checks rerun, branch pushed, pull request opened
+- [x] CI passed
 
 ## Goal
 Screen, API and database are proven to work together before real features depend on them. The seller
@@ -292,16 +292,56 @@ For QA:
   the time of the browser test step in the first pull request run.
 
 ## Test results
-(QA)
+Tested on 2027-01-02 at `ee4731f`, which has the same code as `e0aeac5`. **Verdict: pass.** No bug found, and no test had to be added.
+
+- **Checks:** `pnpm lint`, `pnpm build` and `pnpm audit` passed. `pnpm test`: 991 web tests passed; the Go results came from Go's cache, because no Go code changed.
+  `pnpm test:e2e`: 156 of 156 passed in 44 s. The CI run of the pull request passed, too: 156 browser tests, step 1 min 19 s.
+- **By hand** means: the production build in a copy, with its own containers, and the installed Chrome 159 unless it says otherwise.
+- **Repeated:** `service-status`, `error-page` and `home`, 3 times with one worker, while another test run kept the computer busy: 96 of 96 passed.
+- **Broken on purpose:** 18 changes, one at a time; an automated check failed for each. Forwarding removed; limit 1 s and 30 s; minimum time, body check,
+  press guard, clearing in the press, focus after success, old-answer check and reset on leaving removed; `disabled` instead of `aria-disabled`; the API's code shown; the
+  error shown; either error page missing; address joined from the path; message group not found in the document, or only in the data for "try again".
+- **Not tested:** a real screen reader (EC9), Firefox (EC23, not installed) and real sleep (EC25, only imitated).
 
 | ID | Result | Evidence |
 |---|---|---|
+| AC1 | pass | `home.spec.ts` with the real backend, vi and en; by hand in both languages |
+| AC2 | pass | By hand, real database stopped: "DSeller tạm thời gián đoạn. Vui lòng thử lại sau ít phút." / "DSeller is temporarily unavailable. Please try again in a few minutes." API stopped: "Không kết nối được với DSeller. …" / "DSeller cannot be reached. …". Wrong answers: 13 tests in `service-status.spec.ts` |
+| AC3 | pass | `service-status.spec.ts` "gives up after 10 seconds…"; fails with a limit of 1 s and of 30 s |
+| AC4 | pass | "Checking" is in the first HTML (`home.spec.ts`); "try again" works without a reload, by test and by hand |
+| AC5 | pass | `shown-texts.spec.ts` in both languages; unknown, empty and `toString` codes give the general text; the API's message is not on the page |
+| AC6 | pass | `status`, `code`, `message` and `error` renamed in the contract one at a time, and the web types generated again: `tsc` failed each time |
+| AC7 | pass | CI log: container `dseller-e2e-api` started, both "asks the real backend" tests passed; removing the forwarding makes them fail |
+| AC8 | pass | By hand: `pnpm dev` alone, without `API_URL`, showed "available". With an API that was still starting, the second press showed it, without a reload (production build) |
+| AC9 | pass | `error-page.spec.ts`, dark theme, vi and en; by hand with a page that really fails on the server |
+| EC1 | pass | `service-status.spec.ts`: 500 in the error shape, `toString`, empty code |
+| EC2 | pass | `service-status.spec.ts`: every listed answer |
+| EC3 | pass | `service-status.spec.ts`: no answer and endless body, both before 12 s |
+| EC4 | pass | By hand, vi and en: message after 2.2 to 2.4 s; database started again and "try again": "available", API not restarted. A database that hangs (paused): 2.2 s, vi |
+| EC5 | pass | By hand with the real backend, and `service-status.spec.ts` |
+| EC6 | pass | By hand: second click after 0, 60, 150 and 250 ms, and three presses in one moment: 1 request each. Enter held for 3.5 s: 4 requests, never two at once. Focus stays on the button, and is on the text after a success |
+| EC7 | pass | By hand with a second page added in the copy: a late answer changed nothing; coming back sent 1 request and showed no button. Also unit tests |
+| EC8 | pass | `service-status.spec.ts` "works again when the browser's own connection is back" |
+| EC9 | pass | By hand: through four changes it is the same, only `role="status"` element; the browser reports it as live "polite", read as a whole. It is in the first HTML. **A real screen reader was not tested** |
+| EC10 | pass | Unit tests of `proxy()`; by hand with raw requests: no other server was reached, and `/apix` gave 404 |
+| EC11 | pass | `api.spec.ts`; by hand: 404 with code `not_found` |
+| EC12 | pass | Empty: unit test and `pnpm dev`. By hand, `nonsense` and `localhost:11080`: page opens, "cannot be reached" |
+| EC13 | pass | By hand: one build, two addresses: "available" and "temporarily unavailable" |
+| EC14 | pass | `error-page.spec.ts`; by hand with a page that fails on the server |
+| EC15 | pass | `error-page.spec.ts`; by hand with a cause on the server that stays. The tests fail when the message group is missing in the document, or only in the data |
+| EC16 | pass | By hand: error text and stack not in the HTML and not shown; the identifier is in the HTML source only, as allowed; the text is in the server log |
+| EC17 | pass | `layout.spec.ts`, each state at 320 px in both languages; screenshot looked at |
+| EC18 | pass | By hand: all 156 passed while `pnpm dev` ran; its container was not restarted, and the page still worked |
+| EC19 | pass | By hand: port taken, Docker not reachable (imitated), and a backend without `DATABASE_URL`: exit code 1, clear reason, no container left. The last one takes 2 min 12 s, as accepted |
+| EC20 | pass | By hand: a left-over container was removed and the run passed. Nothing stayed after a passed run, a failed run, or Ctrl+C during the build, the backend start and the tests |
+| EC21 | pass | By hand: "checking" for 1,011 ms; `service-status.spec.ts` fails without the minimum time |
+| EC22 | pass | `service-status.spec.ts`; fails with a limit of 1 s |
+| EC23 | pass | `service-status.spec.ts`; by hand in Chrome and Edge. **Firefox was not tested** |
+| EC24 | pass | By hand in Chrome and Edge, with a window and without: the page is loaded again and shows "available". These browsers do not keep it in memory because of `no-store`; a page without `no-store` was kept in the same trial |
+| EC25 | pass | Imitated: page frozen for 14 s, and the whole browser stopped for 20 s, with and without losing the connection: "cannot be reached" at once after waking, and "try again" worked. **Real sleep was not tested** |
 
 ## Bugs
-(QA)
-
-| ID | Severity | Steps, expected, actual | State |
-|---|---|---|---|
+None found.
 
 ## Discussion
 
@@ -320,3 +360,4 @@ For QA:
 - Round 6, SA to Dev: all four recommendations accepted and added to the design, as are Dev's additions; approach confirmed, build can start. Coming back to the page must send exactly one request.
 - Round 7, SA to Dev: reviewed in full; one required change (R1, a `switch` with one case, which the design had asked for). Dev's five points are accepted.
 - Round 8, SA to Dev and QA: R1 is fixed and broke nothing; approved at `e0aeac5`.
+- Acceptance, PO to all: accepted. AC1 to AC9 have evidence, and the condition for the stopped database is met. A real screen reader, Firefox and real sleep stay untested; no criterion needs them, and the risk is small for one status text. Listen with a real screen reader and try Firefox before the first pilot shop.
