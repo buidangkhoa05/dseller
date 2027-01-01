@@ -1,0 +1,19 @@
+{
+  "shell": {
+    "skipToContent": "Chuyển đến nội dung",
+    "menuButton": "Menu",
+    "mainMenu": "Menu chính",
+    "language": "Ngôn ngữ"
+  },
+  "menu": {
+    "home": "Trang chủ"
+  },
+  "home": {
+    "summary": "Chuẩn bị sản phẩm một lần, đăng bán trên nhiều sàn."
+  },
+  "notFound": {
+    "title": "Không tìm thấy trang",
+    "explanation": "Địa chỉ này không đúng hoặc trang không còn nữa.",
+    "homeLink": "Về trang chủ"
+  }
+}

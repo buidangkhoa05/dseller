@@ -210,6 +210,30 @@ describe("accepts in a .css file", () => {
   });
 });
 
+describe("in a message file", () => {
+  const texts = '"Kem tan nhanh", "a white background", "red"';
+
+  test.each(["i18n/vi.json", "i18n/en.json"])("%s, a colour name is ordinary text", (file) => {
+    expect(findColourProblems(file, texts)).toEqual([]);
+  });
+
+  test.each(kinds.filter(({ rule }) => rule !== "colour name"))(
+    "$colour is still reported",
+    ({ colour, rule }) => {
+      expect(findColourProblems("i18n/vi.json", `"${colour}"`)).toContainEqual(
+        expect.stringContaining(`i18n/vi.json:1 ${rule}: `),
+      );
+    },
+  );
+
+  test.each(["other/vi.json", "vi.json", "app/i18n/vi.json", "i18n/vi.ts"])(
+    "%s is no message file",
+    (file) => {
+      expect(findColourProblems(file, '"Kem tan nhanh"')).toEqual([`${file}:1 colour name: tan`]);
+    },
+  );
+});
+
 describe("in a folder", () => {
   let folder: string;
 
