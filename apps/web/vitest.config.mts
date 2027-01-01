@@ -6,7 +6,7 @@ export default defineConfig({
   resolve: { tsconfigPaths: true },
   test: {
     environment: "happy-dom",
-    include: ["src/**/*.test.{ts,tsx}"],
+    include: ["src/**/*.test.{ts,tsx}", "checks/**/*.test.ts"],
     setupFiles: ["vitest.setup.ts"],
     coverage: {
       // Counts files that no test imports, too.
