@@ -1,0 +1,76 @@
+/* Design tokens in three layers: primitive -> semantic -> component.
+   Screens use only semantic and component tokens. Only this file may hold literal colours. */
+
+/* 1. Primitive: outside @theme, so that no utility class exists for them. */
+:root {
+  --primitive-indigo-50: #eef2ff;
+  --primitive-indigo-300: #a5b4fc;
+  --primitive-indigo-600: #4f46e5;
+  --primitive-indigo-700: #4338ca;
+  --primitive-indigo-800: #3730a3;
+
+  --primitive-slate-0: #fff;
+  --primitive-slate-50: #f7f7fc;
+  --primitive-slate-100: #f0f0f8;
+  --primitive-slate-200: #e1e2ee;
+  --primitive-slate-500: #7b7e9b;
+  --primitive-slate-600: #55587a;
+  --primitive-slate-900: #17163a;
+
+  --primitive-green-50: #e7f6ec;
+  --primitive-green-800: #166534;
+  --primitive-green-900: #14532d;
+
+  --primitive-amber-50: #fdf3d7;
+  --primitive-amber-800: #854d0e;
+  --primitive-amber-900: #713f12;
+
+  --primitive-red-50: #fdecec;
+  --primitive-red-700: #b91c1c;
+  --primitive-red-900: #7f1d1d;
+}
+
+/* `static` keeps tokens that no class uses yet. */
+@theme static {
+  /* Removes Tailwind's default palette. */
+  --color-*: initial;
+
+  /* 2. Semantic */
+  --color-primary: var(--primitive-indigo-600);
+  --color-primary-hover: var(--primitive-indigo-700);
+  --color-primary-strong: var(--primitive-indigo-800);
+  --color-primary-soft: var(--primitive-indigo-50);
+  --color-primary-border: var(--primitive-indigo-300);
+  --color-on-primary: var(--primitive-slate-0);
+
+  --color-bg: var(--primitive-slate-50);
+  --color-surface: var(--primitive-slate-0);
+  --color-surface-muted: var(--primitive-slate-100);
+  --color-text: var(--primitive-slate-900);
+  --color-text-muted: var(--primitive-slate-600);
+
+  /* Too pale to be the only mark of an input: use border-field there. */
+  --color-border: var(--primitive-slate-200);
+  --color-border-field: var(--primitive-slate-500);
+  --color-focus: var(--primitive-indigo-600);
+
+  --color-success: var(--primitive-green-800);
+  --color-success-soft: var(--primitive-green-50);
+  --color-success-text: var(--primitive-green-900);
+  --color-warning: var(--primitive-amber-800);
+  --color-warning-soft: var(--primitive-amber-50);
+  --color-warning-text: var(--primitive-amber-900);
+  --color-danger: var(--primitive-red-700);
+  --color-danger-soft: var(--primitive-red-50);
+  --color-danger-text: var(--primitive-red-900);
+  --color-info: var(--primitive-indigo-700);
+  --color-info-soft: var(--primitive-indigo-50);
+  --color-info-text: var(--primitive-indigo-800);
+
+  /* 3. Component */
+  --color-menu-current: var(--color-primary-soft);
+  --color-menu-current-text: var(--color-primary-strong);
+  --spacing-side-menu: 232px;
+  --spacing-top-bar: 56px;
+  --radius-control: 10px;
+}

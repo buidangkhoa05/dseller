@@ -1,6 +1,7 @@
 # Update Log
 
 ## 2027-01-01
+- **Update**: The web app has design tokens, Be Vietnam Pro, the shared layout and a check that refuses other colours (S-002).
 - **Update**: The web app has unit and browser tests, also in CI, and its development server listens on this computer only (S-001).
 - **Creation**: Planned the rest of epic E01 as stories S-001 to S-011.
 - **Decision**: Proposed the web test and API contract tools (decision 0011, draft).

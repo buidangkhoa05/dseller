@@ -8,7 +8,7 @@ x-dseller-state: draft
 x-dseller-epic: E01
 x-dseller-depends-on: [S-003, S-004]
 x-dseller-branch: ""
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T12:28:00Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T13:32:57Z" }
 ---
 
 # S-005: the web app calls the API
@@ -35,6 +35,7 @@ In:
 - A small service status on the home page, from `/readyz`
 - One shared way to turn an API error code, a timeout or an unreachable server into a Vietnamese or
   English message
+- A DSeller error page for when the web app itself fails, instead of the Next.js default page
 - A browser test in CI against the real backend and PostgreSQL
 
 Out: login, product data, automatic refresh of the status, saving requests while offline, a status
@@ -57,6 +58,10 @@ page with history.
   does not replace the API with a fake.
 - AC8: The API address is a setting with a working local default, and `pnpm dev` alone is enough to
   see AC1 locally.
+- AC9: When a page of the web app fails unexpectedly in the production build, the seller sees a DSeller
+  error page in the chosen language, with the light colours also on a dark computer theme, a way to try
+  again and no technical details. When the shared layout itself fails, the same holds, except that the
+  text may be in Vietnamese whatever the chosen language.
 
 ## Technical design
 (SA)
@@ -95,3 +100,4 @@ page with history.
 - Round 1, SA to PO: chose same-origin `/api`, no CORS; asked AC2 to cover answers that do not match the contract.
 - Round 2, PO to SA: accepted AC2; clarified AC5 (an unknown error code shows the general message).
 - Round 2, SA to PO: scope and criteria confirmed; a design is needed before building.
+- S-002 build, SA to PO: suggested a DSeller page for when the web app itself fails. PO added it as AC9; the SA confirms it when designing this story.

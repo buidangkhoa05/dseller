@@ -1,1 +1,21 @@
-@import "tailwindcss";
+/* Only src: class names in tests and checks must not add CSS. */
+@import "tailwindcss" source("../");
+@import "./tokens.css";
+
+@theme inline {
+  --font-sans: var(--font-be-vietnam-pro), system-ui, sans-serif;
+}
+
+@layer base {
+  body {
+    background-color: var(--color-bg);
+    color: var(--color-text);
+    font-size: 0.875rem;
+    line-height: 1.5;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+}

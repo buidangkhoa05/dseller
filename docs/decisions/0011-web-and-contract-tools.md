@@ -4,7 +4,7 @@ title: Web test and API contract tools
 description: Vitest and Playwright for the web app, and one OpenAPI file that generates Go and TypeScript types.
 tags: [decision, tech-stack, frontend, testing, api]
 status: draft
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T12:56:31Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T13:44:28Z" }
 sources:
   - id: openapi-typescript
     resource: https://github.com/openapi-ts/openapi-typescript
@@ -22,6 +22,8 @@ The story that adds a tool moves it to "In use".
   the development computer has.
 - **Browser tests (S-001):** Playwright with its own Chromium. It ran with Smart App Control on. Installed
   Microsoft Edge is the fallback if that changes.
+- **Accessibility check (S-002):** `@axe-core/playwright`, in the browser tests, for WCAG 2.1 A and AA. It finds
+  only what a program can find, such as low contrast and missing names; it does not replace a manual check.
 
 ## Chosen, not in use yet
 
