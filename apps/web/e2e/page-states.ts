@@ -1,6 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import type { Language } from "../src/i18n/languages";
 import { messagesFor, type Messages } from "../src/i18n/messages";
+import { breakMessages } from "./broken-messages";
 import { storeLanguage } from "./shell";
 
 type PageState = {
@@ -9,6 +10,11 @@ type PageState = {
   prepare?: (page: Page) => Promise<unknown>;
   /** The text that shows that the page is in this state. */
   expectedText: (messages: Messages) => string;
+  /**
+   * The page for a failing layout: always in Vietnamese, and the description of the failed page,
+   * which no seller sees, stays in the chosen language.
+   */
+  replacesLayout?: boolean;
 };
 
 /**
@@ -40,11 +46,22 @@ export const pageStates: PageState[] = [
     prepare: (page) => refuseWith(page, "internal"),
     expectedText: ({ apiProblem }) => apiProblem.general,
   },
+  {
+    name: "error page",
+    prepare: (page) => breakMessages(page, "serviceStatus"),
+    expectedText: ({ errorPage }) => errorPage.title,
+  },
+  {
+    name: "global error page",
+    prepare: (page) => breakMessages(page, "shell"),
+    expectedText: ({ errorPage }) => errorPage.title,
+    replacesLayout: true,
+  },
 ];
 
 /** Opens the home page in this state and returns the messages that its texts come from. */
 export async function openInState(page: Page, state: PageState, language: Language) {
-  const messages = messagesFor(language);
+  const messages = messagesFor(state.replacesLayout ? "vi" : language);
 
   await storeLanguage(page.context(), language);
   await state.prepare?.(page);

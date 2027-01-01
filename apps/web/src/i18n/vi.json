@@ -16,6 +16,11 @@
     "explanation": "Địa chỉ này không đúng hoặc trang không còn nữa.",
     "homeLink": "Về trang chủ"
   },
+  "errorPage": {
+    "title": "Trang này đang gặp lỗi",
+    "explanation": "Bạn không làm gì sai. Vui lòng thử lại, hoặc quay lại sau ít phút.",
+    "tryAgain": "Thử lại"
+  },
   "serviceStatus": {
     "checking": "Đang kiểm tra kết nối…",
     "available": "DSeller đang hoạt động bình thường.",

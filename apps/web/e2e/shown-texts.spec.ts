@@ -44,7 +44,7 @@ for (const language of languages) {
     test(`the state "${state.name}" shows only known texts, ${language}`, async ({ page }) => {
       const messages = await openInState(page, state, language);
 
-      const shownTexts = await findShownTexts(page);
+      const shownTexts = await findShownTexts(page, { withDescription: !state.replacesLayout });
       expect(shownTexts).toContain(state.expectedText(messages)); // the search finds something
 
       expect(unknownTexts(shownTexts, messages)).toEqual([]);
@@ -67,25 +67,33 @@ function listTexts(group: MessageGroup): string[] {
 }
 
 /** Every text that a reader or assistive technology can get, also from a closed menu. */
-function findShownTexts(page: Page) {
+async function findShownTexts(page: Page, { withDescription = true } = {}) {
+  const texts = await findTextsInBody(page);
+  texts.push((await page.title()).replace(/ - DSeller$/, ""));
+  if (withDescription) {
+    const description = page.locator("meta[name='description']");
+    texts.push((await description.getAttribute("content")) ?? "");
+  }
+
+  return texts.flatMap((text) => text.trim() || []);
+}
+
+function findTextsInBody(page: Page) {
   return page.evaluate((attributes) => {
-    const texts = [
-      document.title.replace(/ - DSeller$/, ""),
-      document.querySelector("meta[name='description']")?.getAttribute("content"),
-    ];
+    const texts: string[] = [];
 
     const textNodes = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     while (textNodes.nextNode()) {
       const { parentElement, textContent } = textNodes.currentNode;
-      if (!parentElement?.closest("script, style")) texts.push(textContent);
+      if (!parentElement?.closest("script, style")) texts.push(textContent ?? "");
     }
 
     for (const element of document.querySelectorAll("body *")) {
       for (const attribute of attributes) {
-        texts.push(element.getAttribute(attribute));
+        texts.push(element.getAttribute(attribute) ?? "");
       }
     }
 
-    return texts.flatMap((text) => text?.trim() || []);
+    return texts;
   }, shownAttributes);
 }

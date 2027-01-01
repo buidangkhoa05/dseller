@@ -16,6 +16,11 @@
     "explanation": "This address is wrong, or the page no longer exists.",
     "homeLink": "Go to the home page"
   },
+  "errorPage": {
+    "title": "This page has a problem",
+    "explanation": "You did nothing wrong. Please try again, or come back in a few minutes.",
+    "tryAgain": "Try again"
+  },
   "serviceStatus": {
     "checking": "Checking the connection…",
     "available": "DSeller is available.",
