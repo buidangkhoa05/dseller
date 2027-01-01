@@ -4,7 +4,7 @@ title: Delivery status
 description: What the agent team is doing now, the story board, and what waits for the owner.
 tags: [delivery, status]
 status: stable
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T20:26:47Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T21:05:57Z" }
 ---
 
 # Delivery status
@@ -15,8 +15,8 @@ results and discussion. See [how the team works](../decisions/0010-agent-deliver
 ## Now
 
 - **Active story:** [S-005](./stories/S-005-web-calls-api.md) on branch `story/s-005-web-calls-api`
-- **Step:** Dev is building S-005
-- **Next:** the SA reviews the change
+- **Step:** Dev is making the one small change the SA required for S-005
+- **Next:** the SA checks it, then QA tests
 
 ## Board
 
@@ -51,6 +51,8 @@ The plan lists the known
 
 Newest first, one line per step.
 
+- 2027-01-01T21:05:57Z: the SA reviewed S-005 and asked for one small simplification
+- 2027-01-01T20:57:17Z: Dev finished S-005; SA review started
 - 2027-01-01T20:26:47Z: the SA confirmed Dev's approach; Dev building S-005
 - 2027-01-01T20:25:30Z: Dev analysed S-005 and asked four design questions
 - 2027-01-01T20:21:12Z: QA agreed to the corrected S-005 design; Dev analysing

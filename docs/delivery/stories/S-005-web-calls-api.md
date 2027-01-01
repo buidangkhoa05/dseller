@@ -8,7 +8,7 @@ x-dseller-state: building
 x-dseller-epic: E01
 x-dseller-depends-on: [S-003, S-004]
 x-dseller-branch: "story/s-005-web-calls-api"
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T20:56:12Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T21:04:50Z" }
 ---
 
 # S-005: the web app calls the API
@@ -123,7 +123,7 @@ Unit tests go next to the new files. `quality.yml`, `compose.yaml` and the Go co
   `code` **and** `message` are strings, as the contract requires; `message` is read only there, so renaming it is noticed, too (AC6).
   Not as `Record<string, unknown>`: then a renamed field would still compile. Take the path's type from `GetReadinessData["url"]`. A validation library is not worth it for two
   shapes; look again when E10 adds product data.
-- `problem.ts`: `unreachable` and the code `unavailable` have their own text, and every other code gives `general`. Use a `switch`, not a lookup in an object,
+- `problem.ts`: `unreachable` and the code `unavailable` have their own text, and every other code gives `general`. Compare the code directly. Do not look it up in an object,
   where a code such as `toString` finds something. Never use the API's `message`.
 
 ### Service status (AC1 to AC4)
@@ -270,11 +270,24 @@ For QA:
 - `tsc --noEmit` needs `pnpm exec next typegen` once in a fresh checkout.
 
 ## SA review
-(SA)
-- Commit reviewed:
-- Required changes and result:
-- Optional remarks left open:
-- For the owner to look at:
+- **Commit reviewed:** `5dd61006b2a5e16678f53c3f9c2e41f67e9d0d06`, compared with the S-004 branch. One required change; not yet approved.
+- **Checked by the SA in a copy**, with its own containers and an empty build cache:
+  - Lint, 991 web unit tests, and all 156 browser tests with `CI=true` and two workers: passed in 1 minute 27 seconds. No container stayed.
+  - `service-status`, `error-page` and `home`, three times with one worker, with every processor core kept busy for the first 2.5 of 3 minutes: 96 of 96 passed.
+  - Forwarding: methods, body, cookies and `Authorization` reach the backend, and its cookies come back. A forged `Host`, `X-Forwarded-Host` or
+    internal Next.js header did not change the target. `TRACE` gives 500. Only the 10 MB limit for bodies cuts data, as the plan already says.
+  - The database really stopped behind the production build: "temporarily unavailable", and "available" after it started and "try again" (Vietnamese only).
+  - A failure on the server inside the real `[language]` layout: the Vietnamese error page with light colours, and no error text in the HTML.
+- **Required changes and result:**
+  - R1, `apps/web/src/lib/api/problem.ts:16-21`: a `switch` with one case and a default is harder to read than an `if`, and SonarQube has a rule against it (S1301). This was a
+    mistake in the design. Compare the code with `"unavailable"` directly. Open.
+- **Dev's points, all accepted:** the two effects, `flushSync` and the press; the shared `error-message.tsx`; the exception for early requests, because the document and
+  the data for "try again" are still checked; the full 120 seconds of waiting when the backend ends at once.
+- **Optional remarks left open:**
+  - `apps/web/src/proxy.ts`: when the backend is not reachable, Next.js writes the whole address to the web server's log, with the query string. So no secret may be in a query string of our API.
+  - The backend gets the browser's own `X-Forwarded-For`. E16 and E17 must not trust it, for example to limit logins.
+- **For the owner to look at:** the status on the home page and its texts in both languages, also with the API stopped; `pnpm test:e2e` now needs Docker;
+  the time of the browser test step in the first pull request run.
 
 ## Test results
 (QA)
@@ -303,3 +316,4 @@ For QA:
 - Round 5, QA to SA: agreed; QA will check by hand whether Back in a normal browser shows an old failure (EC24).
 - Round 6, Dev to SA: design can be built; asked about coming back to the page, the text test of the global error page, a small API test and the 320 px check.
 - Round 6, SA to Dev: all four recommendations accepted and added to the design, as are Dev's additions; approach confirmed, build can start. Coming back to the page must send exactly one request.
+- Round 7, SA to Dev: reviewed in full; one required change (R1, a `switch` with one case, which the design had asked for). Dev's five points are accepted.
