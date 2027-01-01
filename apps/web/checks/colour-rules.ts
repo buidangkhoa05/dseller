@@ -11,7 +11,7 @@ const shadedColours = Object.keys(tailwindColours)
   .join("|");
 
 // https://www.w3.org/TR/css-color-4/#named-colors
-const colourNames = `
+export const colourNames = `
   aliceblue antiquewhite aqua aquamarine azure beige bisque black blanchedalmond blue blueviolet
   brown burlywood cadetblue chartreuse chocolate coral cornflowerblue cornsilk crimson cyan
   darkblue darkcyan darkgoldenrod darkgray darkgreen darkgrey darkkhaki darkmagenta
@@ -30,34 +30,22 @@ const colourNames = `
   silver skyblue slateblue slategray slategrey snow springgreen steelblue tan teal thistle
   tomato turquoise violet wheat white whitesmoke yellow yellowgreen`
   .trim()
-  .split(/\s+/)
-  .join("|");
+  .split(/\s+/);
 
-// CSS spelling and JSX spelling, such as border-top and borderTop.
-const colourProperty = [
-  String.raw`[\w-]*color`,
-  String.raw`[\w-]*shadow`,
-  String.raw`[\w-]*filter`,
-  String.raw`[\w-]*mask[\w-]*`,
-  String.raw`(?:background|border|outline|text-?decoration|column-?rule)[\w-]*`,
-  "fill",
-  "stroke",
-  String.raw`--[\w-]+`,
-].join("|");
+/**
+ * Every name that stands as a word of its own. On purpose it does not look at the place of the
+ * name, such as the property, the quotes or the end of the value: each rule that did missed a
+ * normal form. These are no colours: `.red`, `/red.png`, `red-zone`, `tan(`, `red: 2`.
+ */
+const colourName = String.raw`(?<![a-z\d.#/-])(?:${colourNames.join("|")})(?![a-z\d.(-]|\s*:)`;
 
 // A class writes a space as "_", so no rule may treat "_" as part of a word.
-const colourName = String.raw`(?<![a-z\d-])(?:${colourNames})(?![a-z\d-])`;
-
-// Up to the closing quote, so that a text further on the line is not read as the value.
-const startOfValue = String.raw`\{?[^"'\`{};<>,]*["'\`]?[^"'\`{};<>]*?`;
-
 const rules = [
   {
-    // `%23` is "#" in an encoded address.
     // Not a link to a place on the page, an SVG reference or a character entity.
     name: "hex colour",
     pattern:
-      /(?<!href=["'{]*|url\(["']?|&)(?:#|%23)(?:[\da-f]{8}|[\da-f]{6}|[\da-f]{3,4})(?![a-z\d-])/gi,
+      /(?<!href=["'{]*|url\(["']?|&)#(?:[\da-f]{8}|[\da-f]{6}|[\da-f]{3,4})(?![a-z\d-])/gi,
   },
   {
     name: "colour function",
@@ -65,7 +53,7 @@ const rules = [
   },
   {
     name: "default palette",
-    pattern: new RegExp(String.raw`[\w-]*-(?:${shadedColours})-\d{2,3}(?![a-z\d])`, "g"),
+    pattern: new RegExp(String.raw`[\w-]*[-.](?:${shadedColours})[-.]\d{2,3}(?![a-z\d])`, "g"),
   },
   {
     // After any prefix, so that no colour class is forgotten. font-black is a font weight.
@@ -73,49 +61,43 @@ const rules = [
     pattern: /[\w-]*(?<!\bfont)-(?:black|white)(?![a-z\d])/g,
   },
   {
+    name: "default palette",
+    pattern: /tailwindcss\/colors/g,
+  },
+  {
     name: "primitive token",
     pattern: /--primitive-[\w-]*/g,
   },
-  {
-    // As the value of a property or attribute: `color: red`, `fill="black"`.
-    name: "colour name",
-    pattern: new RegExp(
-      String.raw`(?<![\w-])(?:${colourProperty})["']?\s*[:=]\s*${startOfValue}${colourName}`,
-      "gi",
-    ),
-  },
-  {
-    // Between value marks: `"red"`, `bg-[red]`, `linear-gradient(red_0%,`. Lowercase only, so that
-    // a text such as "Red" is not reported.
-    name: "colour name",
-    pattern: new RegExp(
-      String.raw`(?<=["'\`:=(,_[]\s*)${colourName}(?=\s*(?:["'\`),;_}\]]|\d+%|$))`,
-      "g",
-    ),
-  },
 ];
 
-// CSS has no ordinary text, so a colour name is a colour on any line of a value. Not a selector
-// (`.red`), a file (`red.png`), a longer name (`red-zone`) or the function `tan(`.
-const cssRules = [
-  ...rules,
-  {
-    name: "colour name",
-    pattern: new RegExp(
-      String.raw`(?<![a-z\d.#/-])(?:${colourNames})(?![a-z\d.(-])`,
-      "gi",
-    ),
-  },
-];
+const nameInLowercase = { name: "colour name", pattern: new RegExp(colourName, "g") };
+const nameInAnyCase = { name: "colour name", pattern: new RegExp(colourName, "gi") };
 
 /** Lists every colour that is not a semantic or component token, as "file:line rule: text". */
 export function findColourProblems(file: string, text: string): string[] {
-  const fileRules = file.endsWith(".css") ? cssRules : rules;
+  // These files hold hardly any ordinary text, so "Red" is a colour there.
+  const nameRule = /\.(?:css|svg)$/.test(file) ? nameInAnyCase : nameInLowercase;
+  const fileRules = [...rules, nameRule];
 
-  return text.split(/\r?\n/).flatMap((line, index) =>
-    fileRules.flatMap(({ name, pattern }) =>
-      Array.from(line.matchAll(pattern), ([match]) => `${file}:${index + 1} ${name}: ${match}`),
-    ),
+  return text.split(/\r?\n/).flatMap((line, index) => {
+    const decodedLine = decode(line);
+
+    return fileRules.flatMap(({ name, pattern }) =>
+      Array.from(
+        decodedLine.matchAll(pattern),
+        ([match]) => `${file}:${index + 1} ${name}: ${match}`,
+      ),
+    );
+  });
+}
+
+/**
+ * Turns `%23` into "#" and so on, as in an image address. Not decodeURIComponent, which throws an
+ * error on a text such as `width: 50%;`.
+ */
+function decode(line: string): string {
+  return line.replace(/%([0-7][\da-f])/gi, (_, code: string) =>
+    String.fromCharCode(Number.parseInt(code, 16)),
   );
 }
 
