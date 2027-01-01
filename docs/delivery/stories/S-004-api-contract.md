@@ -4,11 +4,11 @@ title: "S-004: one API contract for Go and TypeScript"
 description: The API is described once, and the Go and TypeScript types are generated from it and kept in step by CI.
 tags: [delivery, e01]
 status: draft
-x-dseller-state: building
+x-dseller-state: testing
 x-dseller-epic: E01
 x-dseller-depends-on: []
 x-dseller-branch: "story/s-004-api-contract"
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T19:32:57Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T19:35:58Z" }
 ---
 
 # S-004: one API contract for Go and TypeScript
@@ -19,7 +19,7 @@ generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T19:32:57Z" }
 - [x] PO and SA agreed
 - [x] Dev: analysed, questions answered, approach confirmed by SA
 - [x] Dev: implemented, checks pass
-- [ ] SA: one full code review done, required changes fixed, approved
+- [x] SA: one full code review done, required changes fixed, approved
 - [ ] QA: all criteria and edge cases pass
 - [ ] PO: accepted
 - [ ] Lead: checks rerun, branch pushed, pull request opened
@@ -129,6 +129,7 @@ will share one contract file and one Go package, so one agent at a time changes 
 - EC11: `/readyz` answers 503 although the database is reachable, or 200 although it is not: the contract test fails.
 - EC12: A colour name, such as `red`, in the contract does not fail the colour check. The same name in a
   hand-written file next to the generated folder still does.
+- EC13: `pnpm audit` reports no known vulnerability in the packages that this story adds.
 
 ## Implementation notes
 Built as designed in T1 to T5. After a change of the contract, run `pnpm contract:generate` (needs Docker) and commit the result.
@@ -145,7 +146,8 @@ For QA:
   build error, which proves nothing.
 
 ## SA review
-- **Commit reviewed:** `d0fc839c152f24b653a329c14c206ca01044661b`, compared with the S-003 branch. Not approved yet: one required change.
+- **Commit reviewed:** `d0fc839c152f24b653a329c14c206ca01044661b`, compared with the S-003 branch. **Approved** at
+  `4e8034f615d4208a178ed46857f4c8720da2e24c`, after a check of R1 only.
 - **Checked by the SA in a copy:** the CI step from `quality.yml`, 926 web tests, lint, `gofmt`, and eight wrong states of the
   server or the contract, each refused by the contract tests. `server_test.go` is unchanged. The server program does not contain
   `kin-openapi`. `govulncheck` finds nothing in the Go code, its tests or `oapi-codegen`.
@@ -153,7 +155,9 @@ For QA:
   - R1, `pnpm-lock.yaml`: `@hey-api/openapi-ts` brings `js-yaml` 4.2.0, `cross-spawn` 7.0.6 and `semver` 7.8.4, with 8 known
     vulnerabilities (1 critical, 6 high, 1 moderate); before this story `pnpm audit` found none. They are hard to reach here: the
     generator reads only our contract and starts no other program. Still, use the repaired versions through `overrides`
-    in `pnpm-workspace.yaml`. Tried: the audit is clean and the generated files stay the same. Result: open.
+    in `pnpm-workspace.yaml`. Tried: the audit is clean and the generated files stay the same.
+    Result: fixed in `1ae39f0` and `4e8034f`. The lockfile changes only for these three packages; the audit, install, generation,
+    lint and tests were run again and pass.
 - **Optional remarks left open:** none.
 - **For the owner to look at:** `openapi.yaml`, because all later endpoints follow its form; the new CI step and its time in the
   first pull request run; the version overrides, which can go when the generator updates its own dependencies.
@@ -183,3 +187,4 @@ For QA:
 - Round 4, Dev to SA: approach agreed in a trial clone; asked to also refuse an answer with more than one JSON value, which `kin-openapi` accepts.
 - Round 4, SA to Dev: yes, the body must be exactly one JSON value, also for the 404 answers (EC2); approach confirmed, build can start.
 - Round 5, SA to Dev: reviewed in full; one required change (R1, vulnerable versions brought in by the TypeScript generator).
+- Round 6, SA to Dev and QA: R1 is fixed and broke nothing; approved. EC13 added for QA.
