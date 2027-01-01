@@ -4,11 +4,11 @@ title: "S-006: module rules are checked automatically"
 description: A forbidden import between backend modules fails the checks instead of depending on a reviewer.
 tags: [delivery, e01]
 status: draft
-x-dseller-state: testing
+x-dseller-state: done
 x-dseller-epic: E01
 x-dseller-depends-on: []
 x-dseller-branch: "story/s-006-module-import-check"
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T21:51:58Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T22:02:56Z" }
 ---
 
 # S-006: module rules are checked automatically
@@ -20,10 +20,10 @@ generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T21:51:58Z" }
 - [x] Dev: analysed, questions answered, approach confirmed by SA
 - [x] Dev: implemented, checks pass
 - [x] SA: one full code review done, required changes fixed, approved
-- [ ] QA: all criteria and edge cases pass
-- [ ] PO: accepted
-- [ ] Lead: checks rerun, branch pushed, pull request opened
-- [ ] CI passed
+- [x] QA: all criteria and edge cases pass
+- [x] PO: accepted
+- [x] Lead: checks rerun, branch pushed, pull request opened
+- [x] CI passed
 
 ## Goal
 Several agents can build modules without slowly breaking the
@@ -160,14 +160,40 @@ rules are changed on purpose.
 ## Test results
 (QA)
 
+**Result: pass.** Tested on 2027-01-02 at `f15e16a`, which has the same code as the approved `94b2b85`. QA agreed on EC1 to EC9
+without additions.
+
+- **Commands, all passed:** `pnpm lint` and `pnpm test` on Windows (991 web tests; the Go results came from the cache, so all Go
+  tests were run again in fresh containers, also with the database).
+- **Planted violations:** in copies outside the repository, run in containers. Where the planted code can be built, `go build` or
+  `go vet` accepted it, so only this check stops it.
+- **Do the tests catch mistakes?** 20 deliberate faults were put into the check, and its tests failed for 18. The other two are in the
+  test on the real code: leaving out the error for a missing target folder, or not reporting the violations found. No
+  automated test covers these two lines; both were shown to work by hand (EC8, AC1).
+- **CI on GitHub:** run 53205245032 on `f15e16a` passed. A violation was not tried on GitHub, only with the same test command.
+- **Tests added by QA:** none; every criterion has a check.
+
 | ID | Result | Evidence |
 |---|---|---|
+| AC1 | pass | `TestForbiddenImports`. By hand: imports from `platform/database`, `internal/shared`, `internal/` itself, the root folder, `cmd`, `cmd/worker`, `cmd/server/wiring` and `pkg/modules` all fail |
+| AC2 | pass | `TestForbiddenImports`. By hand: each of the five neutral modules importing `marketplace/shopee` fails |
+| AC3 | pass | `TestForbiddenImportInEveryFormAndFile`. By hand: a test file, and files with the `integration` tag in `platform` and `catalog`, fail |
+| AC4 | pass | `TestAllViolationsAreReportedTogether`. By hand: `internal/platform/database/x.go:3:8: internal/platform/database imports internal/modules/catalog: only modules and cmd/server (not the packages below it) may import a module; internal/platform never does` |
+| AC5 | pass | `TestCodeFollowsTheModuleRules` passes. By hand: it still passes, and the code builds, when `cmd/server` imports all seven module packages |
+| AC6 | pass | `pnpm test` on Windows runs the check in the container. In a copy, `pnpm test` exits 0, and 1 with a violation. The CI test command does the same; the log of the CI run on the pull request shows the check |
+| AC7 | pass | By hand: a new module `billing`, and a new package `marketplace/lazada`, are covered with no list changed |
+| EC1 | pass | `TestForbiddenImports`. By hand: new module `billing`, its `internal/store/sql`, and a package four folders below `catalog` fail |
+| EC2 | pass | `TestForbiddenImportInEveryFormAndFile`. By hand: `_test.go`, `_windows.go`, `_plan9_arm.go`, the tags `ignore` and `never && enterprise`, `testdata`, and a file whose name starts with `_` fail |
+| EC3 | pass | `TestForbiddenImportInEveryFormAndFile`. By hand: alias, `_`, `.`, backquotes, a block and two imports on one line fail; line comment, block comment and strings pass |
+| EC4 | pass | `TestForbiddenImports`, `TestAllowedImports`. By hand: the three cases, and `cmd/serverfoo` and `other/cmd/server`, which fail |
+| EC5 | pass | See AC1 |
+| EC6 | pass | `TestAllowedImports`. By hand: every allowed kind in one tree passes and builds; another repository with the same folder names passes |
+| EC7 | pass | `TestAllViolationsAreReportedTogether`. By hand: seven violations in seven files are reported in one run |
+| EC8 | pass | `TestUnreadableSourceIsAnError`, `TestMissingGoModIsAnError`, `TestWindowsLineEndings`. By hand: broken import, empty file, both target folders missing, a file in place of the folder, and a `go.mod` that is missing, empty, or in one of six other refused forms fail with the reason. With Windows line endings everywhere, clean code passes and a violation fails |
+| EC9 | pass | By hand on a Windows folder, each time after `(cached)`: a change in an existing file (two cases), a new folder, a new test file and a renamed target folder each fail; the next run after undoing it passes |
 
 ## Bugs
-(QA)
-
-| ID | Severity | Steps, expected, actual | State |
-|---|---|---|---|
+None found.
 
 ## Discussion
 
@@ -180,3 +206,5 @@ rules are changed on purpose.
 - Dev to SA, before the build: a package below `cmd/server` could pass a module on; the check could also go silent after a renamed folder or an unusual `go.mod`.
 - SA to Dev: yes to all three. Only the folder `cmd/server` itself may import modules, a missing target folder fails, and
   only the plain `module` line is accepted. Design, EC5 and EC8 corrected; Dev may build.
+- PO, acceptance: accepted, AC1 to AC7 all have evidence. In AC1, `cmd/server` means that folder only, and the check
+  covers the files inside `apps/api`. The two known limits are outside that and do not block the story.
