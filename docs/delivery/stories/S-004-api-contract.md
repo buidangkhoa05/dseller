@@ -8,7 +8,7 @@ x-dseller-state: building
 x-dseller-epic: E01
 x-dseller-depends-on: []
 x-dseller-branch: "story/s-004-api-contract"
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T19:26:04Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T19:32:57Z" }
 ---
 
 # S-004: one API contract for Go and TypeScript
@@ -145,11 +145,18 @@ For QA:
   build error, which proves nothing.
 
 ## SA review
-(SA)
-- Commit reviewed:
-- Required changes and result:
-- Optional remarks left open:
-- For the owner to look at:
+- **Commit reviewed:** `d0fc839c152f24b653a329c14c206ca01044661b`, compared with the S-003 branch. Not approved yet: one required change.
+- **Checked by the SA in a copy:** the CI step from `quality.yml`, 926 web tests, lint, `gofmt`, and eight wrong states of the
+  server or the contract, each refused by the contract tests. `server_test.go` is unchanged. The server program does not contain
+  `kin-openapi`. `govulncheck` finds nothing in the Go code, its tests or `oapi-codegen`.
+- **Required changes and result:**
+  - R1, `pnpm-lock.yaml`: `@hey-api/openapi-ts` brings `js-yaml` 4.2.0, `cross-spawn` 7.0.6 and `semver` 7.8.4, with 8 known
+    vulnerabilities (1 critical, 6 high, 1 moderate); before this story `pnpm audit` found none. They are hard to reach here: the
+    generator reads only our contract and starts no other program. Still, use the repaired versions through `overrides`
+    in `pnpm-workspace.yaml`. Tried: the audit is clean and the generated files stay the same. Result: open.
+- **Optional remarks left open:** none.
+- **For the owner to look at:** `openapi.yaml`, because all later endpoints follow its form; the new CI step and its time in the
+  first pull request run; the version overrides, which can go when the generator updates its own dependencies.
 
 ## Test results
 (QA)
@@ -175,3 +182,4 @@ For QA:
   The criteria and the scope are unchanged.
 - Round 4, Dev to SA: approach agreed in a trial clone; asked to also refuse an answer with more than one JSON value, which `kin-openapi` accepts.
 - Round 4, SA to Dev: yes, the body must be exactly one JSON value, also for the 404 answers (EC2); approach confirmed, build can start.
+- Round 5, SA to Dev: reviewed in full; one required change (R1, vulnerable versions brought in by the TypeScript generator).
