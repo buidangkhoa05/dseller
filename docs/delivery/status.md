@@ -4,7 +4,7 @@ title: Delivery status
 description: What the agent team is doing now, the story board, and what waits for the owner.
 tags: [delivery, status]
 status: stable
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T14:32:04Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T15:10:10Z" }
 ---
 
 # Delivery status
@@ -14,9 +14,9 @@ results and discussion. See [how the team works](../decisions/0010-agent-deliver
 
 ## Now
 
-- **Active story:** [S-002](./stories/S-002-design-tokens-and-layout.md) on branch `story/s-002-design-tokens-and-layout`
-- **Step:** S-002 is done; [pull request 4](https://github.com/buidangkhoa05/dseller/pull/4) waits for the owner's review
-- **Next:** the SA designs S-003
+- **Active story:** [S-003](./stories/S-003-vietnamese-and-english.md) on branch `story/s-003-vietnamese-and-english`
+- **Step:** Dev is analysing the design; no code yet
+- **Next:** the SA and PO answer Dev's questions
 
 ## Board
 
@@ -24,7 +24,7 @@ results and discussion. See [how the team works](../decisions/0010-agent-deliver
 |---|---|---|---|---|
 | [S-001: web tests run locally and in CI](./stories/S-001-web-tests-in-ci.md) | E01 | done | - | [pull request 3](https://github.com/buidangkhoa05/dseller/pull/3) |
 | [S-002: design tokens and page layout](./stories/S-002-design-tokens-and-layout.md) | E01 | done | S-001 | [pull request 4](https://github.com/buidangkhoa05/dseller/pull/4) |
-| [S-003: Vietnamese and English interface](./stories/S-003-vietnamese-and-english.md) | E01 | draft | S-002 | |
+| [S-003: Vietnamese and English interface](./stories/S-003-vietnamese-and-english.md) | E01 | building | S-002 | |
 | [S-004: one API contract for Go and TypeScript](./stories/S-004-api-contract.md) | E01 | ready | - | |
 | [S-005: the web app calls the API](./stories/S-005-web-calls-api.md) | E01 | draft | S-003, S-004 | |
 | [S-006: module rules are checked automatically](./stories/S-006-module-import-check.md) | E01 | draft | - | |
@@ -49,6 +49,13 @@ The plan lists the known
 
 Newest first, one line per step.
 
+- 2027-01-01T15:10:10Z: the S-003 design is final; Dev analysing
+- 2027-01-01T15:08:26Z: the PO accepted the revised S-003 design, with one addition
+- 2027-01-01T15:06:50Z: the SA revised the S-003 design with a simpler text check; PO deciding
+- 2027-01-01T14:58:13Z: QA checked the S-003 design on paper and found gaps before the build
+- 2027-01-01T14:51:54Z: the PO confirmed S-003 except for two points; QA checking the design
+- 2027-01-01T14:49:47Z: the SA designed S-003; PO confirming
+- 2027-01-01T14:33:04Z: S-003 started, stacked on pull request 4; SA designing
 - 2027-01-01T14:32:04Z: S-002 done: PO accepted it and [pull request 4](https://github.com/buidangkhoa05/dseller/pull/4) is ready for review
 - 2027-01-01T14:30:38Z: QA passed S-002 after two fix rounds
 - 2027-01-01T14:28:07Z: the SA approved the redesigned colour check; QA retesting
