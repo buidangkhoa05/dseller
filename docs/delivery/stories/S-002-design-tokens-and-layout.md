@@ -4,11 +4,11 @@ title: "S-002: design tokens and page layout"
 description: Every later screen gets the same DSeller colours, font and responsive layout.
 tags: [delivery, e01]
 status: draft
-x-dseller-state: testing
+x-dseller-state: building
 x-dseller-epic: E01
 x-dseller-depends-on: [S-001]
 x-dseller-branch: "story/s-002-design-tokens-and-layout"
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T13:50:34Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T14:06:06Z" }
 ---
 
 # S-002: design tokens and page layout
@@ -48,7 +48,9 @@ notifications, assistant, login page, dark theme, a general component library.
 ## Acceptance criteria
 - AC1: Primitive, semantic and component tokens are defined, and the primary colour is `#4f46e5`.
 - AC2: Outside the token definitions, no file in `apps/web/src` contains a literal colour or uses a
-  primitive token or a default Tailwind palette colour. An automated check in CI fails when one does.
+  primitive token or a default Tailwind palette colour. An automated check in CI fails for every form that
+  developers normally write, also when a CSS value continues on the next lines. The rare forms it cannot
+  find are listed under "Colour check (AC2)". They are still not allowed, so the code review looks for them.
 - AC3: At 1280 px wide the side menu is visible next to the content. At 375 px it is hidden, and a
   menu button opens and closes it.
 - AC4: At 375 px the open menu closes with Escape, and focus returns to the menu button. The button
@@ -101,18 +103,38 @@ address. Not tried: GitHub Actions, a build without internet, a screen reader, a
 ### Colour check (AC2)
 A Vitest test, so `pnpm test` and the existing CI step run it. It reads every text file in `src` except
 `tokens.css`, and lists file, line, rule and text for each problem:
-1. hex colour; 2. colour function (`rgb(`, `oklch(` and the others; `color-mix(` of tokens is allowed);
-3. default palette class or variable, with the names taken from `tailwindcss/colors`, including `black` and `white`;
-4. `--primitive-`; 5. a CSS colour name as the value of a colour property, SVG attribute or `[...]` class.
+1. **Hex colour**, also written as `%23` inside an encoded address.
+2. **Colour function:** `rgb(`, `oklch(`, `device-cmyk(` and the others. `color-mix(` of tokens is allowed.
+3. **Default palette** class or variable, with the names taken from `tailwindcss/colors`, including `black` and `white`.
+4. **Primitive token:** `--primitive-`.
+5. **CSS colour name**, in one of three places:
+   - Between value marks, whatever the property is. Before it: a quote, `:`, `=`, `(`, `,`, `_` or `[`. After it: a
+     quote, `)`, `,`, `;`, `_`, `}`, `]`, a percentage or the end of the line. Lowercase only.
+   - Anywhere in the value of a known colour property on the same line, for values with spaces such as `1px solid red`. The
+     known properties include `filter` and `mask`.
+   - In a `.css` file: wherever it stands as a word of its own, in any case. CSS has no ordinary text besides
+     comments, so each line can be judged alone, also when a value continues on the next lines. Skipped are
+     selectors (`.red`, `#red`), file names (`red.png`), longer names (`red-zone`) and the function `tan(`.
 
-It is needed besides the removed palette: `bg-red-500` then gives no colour and **no error**. Rule 5 looks at the
-property, so the word "red" in a text is allowed. Rule 3 reports `-black` and `-white` after every prefix except
-`font-`, which is a font weight; a list of colour prefixes could miss one without notice. Rule 1 skips only
-`href="#..."`, `url(#...)` and character entities such as `&#169;`. Use the full list of CSS colour names. The rules have their own
-examples that must and must not match. They sit outside `src`, so the check has no exception for itself.
+**One principle, after bug B1:** a rule looks at the colour itself and knows as little as possible about what is around it.
+In a class, `_` is a space, so no rule may treat `_` as part of a word. A false alarm is better than a miss, because
+it is loud and a rename solves it.
 
-Known limits, accepted: a comment such as `#123` is reported and must be reworded; rule 5 reads one line at a time, so
-a colour name on the line after its property is not found.
+It is needed besides the removed palette: `bg-red-500` then gives no colour and **no error**. Rule 3 reports `-black`
+and `-white` after every prefix except `font-`, which is a font weight. Rule 1 skips only `href="#..."`, `url(#...)` and
+character entities such as `&#169;`. Use the full list of CSS colour names. The rules have their own examples that must
+and must not match. They sit outside `src`, so the check has no exception for itself.
+
+**Limits, accepted by the PO.** The check finds colours in the forms developers normally write. It is not a CSS or
+TypeScript parser. A colour it misses is still not allowed, so the SA looks for these forms in the code review.
+- **Not found:**
+  - outside `.css` files, a colour name with only spaces before it that is not on the same line as its property;
+  - outside `.css` files, a name with a capital letter that is not in the value of a known property;
+  - a colour put together by code, such as `"#" + value`;
+  - a colour inside a binary or base64 file.
+- **Reported although it is no colour:** `#123` or, in a `.css` file, a colour name in a comment; a text that is exactly a
+  colour name, such as `variant="gold"`; and `href="/#add"`. Reword or rename it. If this ever blocks real text for
+  sellers, change the rule, not the text.
 
 ### Font (AC8)
 `Be_Vietnam_Pro` from `next/font/google`, subsets `latin` and `vietnamese`, weights 400 and 600, as a CSS variable
@@ -137,7 +159,8 @@ must be NFC. Storing seller text as NFC belongs to E10, E11 and E12; see the not
 - **Closing:** button; Escape anywhere on the page, which also focuses the button; following a menu link or the
   brand link, which focuses `<main>`. Both links use the same handler, which does nothing while the menu is closed. Use
   `onNavigate` of `next/link`, not `onClick`, so Ctrl+click leaves the menu open. Links inside the content do not close
-  the menu, because it covers nothing. `onNavigate` does not run in Vitest: test following a link in the browser.
+  the menu, because it covers nothing. For the same reason the browser's Back button leaves it open: the page and the
+  current entry change, and button and Escape still work. `onNavigate` does not run in Vitest: test following a link in the browser.
 - **Escape listener:** one `keydown` listener on `document`, only while the menu is open.
 - **Button:** constant name "Menu", `aria-expanded`, `aria-controls`; icon as inline SVG with `currentColor`, hidden from
   assistive technology; 44 px in size.
@@ -192,10 +215,32 @@ Risks:
   `bg-[#fff]`, `bg-[red]`, `bg-(--primitive-indigo-600)`, `var(--color-red-500)`, `var(--color-white)`, `color: red`,
   `border: 1px solid red`, `style={{ color: "red" }}`, `shadow-[0_0_4px_red]` and `fill="black"`, also in a `.css` or `.svg` file in a new folder. The message names the file and line.
 - EC11: The colour check accepts `href="#content"`, `bg-transparent`, `currentColor`, `whitespace-nowrap`,
-  `bg-primary/50`, `font-black`, `href="#add"`, `fill="url(#fade)"`, `&#169;` and the words "Red shoes" or "Áo màu đỏ" in a text.
+  `bg-primary/50`, `font-black`, `href="#add"`, `fill="url(#fade)"`, `url(%23fade)`, `&#169;`, `Math.tan(x)`, `{ red: 2 }` and the words "Red shoes" or "Áo màu đỏ" in a text.
 - EC12: The colour check fails when it finds no files to read, instead of passing.
 - EC13: With reduced motion set in the system, nothing moves. The layout has no animation, so this stays true by default.
 - EC14: The browser console shows no error, including hydration errors, on the home page at 375 and 1280 px.
+- EC15: (after QA's B1 and B2) The colour check also fails for each of: `bg-[linear-gradient(#fff_0%,#000_100%)]`,
+  `shadow-[0_0_4px_#f00_inset]`, `bg-[linear-gradient(red_0%,blue_100%)]`, `bg-white_0%`, `%236b7280` in a
+  `data:` address, `mask-image: linear-gradient(red, transparent)`, `filter: drop-shadow(0 0 2px red)`,
+  `a ? "x" : "red"`, `ctx.fillStyle = "red"`, `setProperty("color", "red")` and `device-cmyk(0 1 1 0)`.
+  In a `.css` file it also fails for a colour name on a later line of a value, and names the line of the colour: lines 3
+  and 4 of the first example, and line 2 of the second.
+
+  ```css
+  background: linear-gradient(
+    to right,
+    red,
+    blue
+  );
+  ```
+
+  ```css
+  box-shadow:
+    0 1px 2px red,
+    0 0 4px var(--color-border);
+  ```
+- EC16: In a `.css` file the colour check accepts `.red { ... }`, `url(/img/red.png)`, `grid-area: red-zone`, `var(--red)`,
+  `calc(1px * tan(45deg))` and `white-space: nowrap`.
 
 ## Implementation notes
 Built as designed in T1 to T6. Small additions to the design:
@@ -226,7 +271,7 @@ For QA:
 
 ## SA review
 - **Commit reviewed:** `3b9a07b`, range `cb2800c..3b9a07b`. **Approved** on 2027-01-01, before CI ran.
-- **Required changes and result:** none.
+- **Required changes and result:** none in the review itself. B1 and B2 from QA are open, see "After QA" below.
 - **Rerun by the SA:** `pnpm lint`, the web unit tests with coverage (60 passed) and `pnpm audit` (no known
   vulnerabilities) in the repository. In a copy outside it, with a temporary second menu entry and a page `/san-pham/[id]`:
   the production build and all 34 browser tests passed. There the menu marked the right entry when the page was opened directly, after
@@ -234,18 +279,20 @@ For QA:
   1280 px. Not rerun: the Go tests (no Go code changed), `pnpm dev`, and breaking each colour rule in a real file.
 - **Additions to the design, accepted:** browser tests split by subject with shared helpers, and the colour check's
   underscore, binary file and exact path rules.
-- **Optional remarks left open:**
-  - `apps/web/checks/colour-rules.ts:37-44`: a colour name inside CSS `filter: drop-shadow(0 0 2px red)` is not found,
-    because `filter` is not in the list of properties. Adding `[\w-]*filter` closes this.
-  - `apps/web/checks/colour-rules.ts:50`: the known limit for `a ? "x" : "red"`. Hex colours, colour functions and palette
-    classes are found there; only colour names are missed.
-  - `apps/web/checks/colour-rules.ts:57`: `href="/#add"` is reported as a colour. This is a loud false alarm, to be fixed when such a link exists.
-  - `apps/web/e2e/layout.spec.ts:115-122`: the focus marks are tested at 375 px only. The SA saw them at 1280 px too.
-- **If SonarQube's quality gate fails on coverage** (limit: 80 % of new code):
-  - The SA expects about 83 %, because unchanged lines do not count. `layout.tsx` then has one uncovered new line.
-  - If it fails, Dev adds a unit test that the menu marks no entry on a page outside the menu (AC7, EC7), by
-    replacing only `useSelectedLayoutSegment`. The SA tried it: even if all of `src` counted as new, the result is about 80.4 %.
-  - Do not exclude `layout.tsx` or lower the limit. If the gate still fails, the pull request stays a draft and the owner decides.
+- **After QA, fix round 1:** the SA missed B1 in this review.
+  - **B1, code bug, to fix:** `_` counted as part of a word in the hex rule. The palette rules have the same flaw
+    (`\b`), without a realistic case so far.
+  - **B2, design gap, to fix:** `%23` was not in the design. Design tools export icons in this form.
+  - **`mask-image`, `filter`, `fillStyle`, `setProperty`, `device-cmyk(` and `a ? "x" : "red"`, design gap, to fix:** rule 5 depended on
+    a list of properties. It now has a stricter basis, see "Colour check". This also closes two remarks of this review.
+  - **Back button with the phone menu open, not a bug:** the menu covers nothing, so the new page stays readable.
+    Closing it would need the address in `AppShell`, which the design keeps out of there.
+  - **QA's test `f123d7d`** for focus marks at 1280 px: accepted. It closes the remark that they were tested at 375 px only.
+  - **A colour name on a later line of a CSS value, to fix:** the SA first called this a limit. The PO asked to close it
+    for `.css` files, and one more rule does that.
+- **Optional remarks left open:** none.
+- **CI evidence**, run 53147729223 on pull request 4 (code of `3b9a07b`), reported by the lead: 60 unit tests and 34 browser
+  tests passed, and the font was downloaded. SonarQube's gate passed with 84.1 % coverage of new code and no open issues.
 - **For the owner to look at:**
   - The look of the page on a computer and a phone, and the accepted differences from the mockup under Scope.
   - The Vietnamese texts: "Chuyển đến nội dung", "Trang chủ", "Không tìm thấy trang", "Địa chỉ này không đúng hoặc trang
@@ -253,16 +300,51 @@ For QA:
   - Building the web app now needs internet access to Google Fonts, also in CI.
 
 ## Test results
-(QA)
+Tested on 2027-01-01 at `3b9a07b` in Chromium, against the production build. Verdict: **fail**, because of B1.
+`pnpm lint`, `pnpm test` (60 web unit tests), the build and `pnpm test:e2e` (34 browser tests, 35 with the one QA added) pass.
+"By QA" means QA's own browser script with temporary pages and a second menu entry, all removed afterwards.
 
 | ID | Result | Evidence |
 |---|---|---|
+| AC1 | pass | Three layers read in `tokens.css`; `design.spec.ts`: `--color-primary` is `rgb(79, 70, 229)` |
+| AC2 | fail | B1: a real page with hex colours in a class passes the check. `src` itself has no literal colour today. The check is part of the CI test step; result there: waiting for CI |
+| AC3 | pass | `layout.spec.ts`: "shows the menu next to the content", "hides the menu until the button opens it"; by QA: the change is exactly between 1023 and 1024 px |
+| AC4 | pass | `layout.spec.ts`: three Escape tests and `aria-expanded`; also `app-shell.test.tsx` |
+| AC5 | pass | `layout.spec.ts`: "does not scroll sideways" at all four widths; by QA also on the not-found page |
+| AC6 | pass | Skip link test at 1280 px and focus marks at 375 px. At 1280 px: by QA with screenshots on both pages, and a new test "shows a focus mark on every element" |
+| AC7 | pass | `layout.spec.ts`: "marks the current page, and links only to pages that exist"; by QA: with a second entry, only the current one is marked |
+| AC8 | pass | `design.spec.ts`: Chromium reports only Be Vietnam Pro, weight 400 |
+| AC9 | pass | `accessibility.spec.ts`; by QA also at 320 and 768 px: no violation on the home and not-found pages |
+| EC1 | pass | `layout.spec.ts`; by QA: both pages, menu open below 1024 px, word of 400 letters |
+| EC2 | pass | `layout.spec.ts`: three places of focus; menu closed: `app-shell.test.tsx` and by QA in the browser |
+| EC3 | pass | `layout.spec.ts`: "keeps the menu when the window becomes wide"; repeated by QA |
+| EC4 | pass | `layout.spec.ts` for the current page and Ctrl+click. By QA: both links from a normal page, from a page with a parameter and from an unknown address; there the first Tab reaches the skip link |
+| EC5 | pass | Tab: `layout.spec.ts`. By QA: Chromium's accessibility tree has no menu while it is closed, and has it when open. No real screen reader was used |
+| EC6 | pass | `layout.spec.ts`: "skips to the content, every time, without the top bar covering it" |
+| EC7 | pass | `not-found.spec.ts`; by QA: `/a/b/c` also answers 404, and the HTML from the server marks no entry |
+| EC8 | pass | `design.spec.ts` and `not-found.spec.ts`; by QA also the top bar |
+| EC9 | pass | `design.spec.ts`: weight 600 with "₫", and "asks no other server for anything" |
+| EC10 | pass | By QA: each example in real `.tsx`, `.css` and `.svg` files in a new folder in `src`; the run failed and named every file and line. B1 is a form that is not listed here |
+| EC11 | pass | `colours.test.ts`; by QA: most examples in a real page, the run passed |
+| EC12 | pass | `colours.test.ts`: "fails when there is nothing to read"; a wrong path to `src` also made the run fail |
+| EC13 | pass | By QA with reduced motion: no running animation, and no element with an animation, transition or smooth scrolling |
+| EC14 | pass | `layout.spec.ts`: "writes no error to the console" at both widths; by QA also with the development server |
+
+**Do the tests notice broken behaviour?** QA broke 15 things in the application and 2 in the colour check, such as the focus
+mark, Escape focus, scroll margin, word break, font weight, contrast, `onNavigate` and `aria-current`. Tests failed for each one.
+
+**Not tested:** a real screen reader, a real phone, a build without internet, and other browsers than Chromium.
+
+**Extra edge cases for the SA to judge:**
+- With the phone menu open, the browser's Back button changes the page and leaves the menu open. No criterion covers this.
+- The colour check also misses a colour name in `mask-image`, `ctx.fillStyle = "red"` and `setProperty("color", "red")`,
+  and the colour function `device-cmyk(`. This is like the remark about `filter` in the SA review.
 
 ## Bugs
-(QA)
-
 | ID | Severity | Steps, expected, actual | State |
 |---|---|---|---|
+| B1 | major | **Steps:** in a page in `src`, use the class `bg-[linear-gradient(#fff_0%,#000_100%)]` or `shadow-[0_0_4px_#f00_inset]`, then run `pnpm test`. **Expected:** the colour check fails (AC2). **Actual:** it passes, and the browser draws the literal colours. Cause: in `apps/web/checks/colour-rules.ts`, the hex rule ends with `(?![\w-])`, and `\w` includes the `_` that a class writes for a space | open |
+| B2 | minor | **Steps:** in a `.css` file in `src`, use `url("data:image/svg+xml,<svg fill='%236b7280'/>")`, then run `pnpm test`. **Expected:** the check fails, because `%23` is `#`. **Actual:** it passes | open |
 
 ## Discussion
 
@@ -277,3 +359,7 @@ For QA:
 - Build round 1, PO to Dev: text accepted as proposed. The skip link says "Chuyển đến nội dung", not the mockup's "Bỏ qua menu", because it says where the seller lands.
 - Build round 2, Dev to SA: built in 8 commits, all local checks pass with 60 unit and 34 browser tests. Dev warns that SonarQube may ask for more unit test coverage, because browser tests are not counted.
 - Build round 2, SA to Dev: approved at `3b9a07b` with no required changes. `layout.tsx` stays in the coverage report; if the SonarQube gate fails, Dev adds a unit test for a page outside the menu.
+- Verify round 1, QA to SA: fail on AC2. B1 (major): the colour check misses a hex colour followed by `_` in a class. B2 (minor): it misses `%23` colours in SVG data addresses. Everything else passes; CI and SonarQube passed with 84.1 % coverage of new code.
+- Verify round 1, SA to QA and Dev: B1 and B2 are confirmed and fixed now, with a stricter rule: a colour name is reported wherever it stands as a value, not only after known properties. The menu staying open after the Back button is not a bug, because it covers nothing. The SA asks the PO to confirm the remaining limits of AC2.
+- Verify round 1, PO to SA: the ban in AC2 stays, and its wording now says what the check finds and that code review covers the rest. One limit is not accepted: a colour name on a later line of a CSS value must be found in `.css` files.
+- Verify round 1, SA to PO and Dev: multi-line values are covered by one more rule for `.css` files, tried without false alarms on our own files, the mockup and Tailwind. One more accepted false alarm: a colour name in a CSS comment.
