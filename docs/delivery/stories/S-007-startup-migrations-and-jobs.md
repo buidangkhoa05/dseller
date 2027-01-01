@@ -261,8 +261,10 @@ lock without a time limit, so a database that stops answering at that moment can
 - Test helpers: `dbtest.NewProxy` (a database that falls silent), `dbtest.WaitFor`, and the package `platform/logtest`, which records log lines.
 - The first T1 commit had a mistake: `database.Close` called itself and closed nothing. The next commit fixes it and adds a test.
 
-- There are nine commits instead of six. Besides the one above, a test that failed at random and the blank lines each
+- The first version had nine commits instead of six. Besides the one above, a test that failed at random and the blank lines each
   got their own correction, because existing commits are not rewritten.
+- After the SA's review, two unreliable tests were corrected. Before, 7 of 50 runs of these two tests hung with little CPU; afterwards 100 of 100 passed, and
+  48 of 48 runs of the whole `jobs` package, 12 at a time with `GOMAXPROCS=1` and `-race`.
 
 **Details the design left open**
 - When serving fails, no new job is taken from that moment, also while open requests still use their 6 seconds.

@@ -23,6 +23,9 @@ const (
 	// simpleJob is a job whose data does not matter to the test.
 	simpleJob = jobs.Type[string]("test.simple")
 
+	// workerCount is the number of jobs that one runner runs at the same time.
+	workerCount = 2
+
 	// promptly is how soon something without a wait must end on a slow computer. It is
 	// shorter than every wait and limit of the runner that it must not hit.
 	promptly = 3 * time.Second
@@ -324,8 +327,10 @@ func TestRunnerContinuesAfterTheDatabaseFellSilent(t *testing.T) {
 	waitForState(t, pool, mustAdd(t, pool, simpleJob, "before"), "succeeded")
 
 	proxy.SetSilent(true)
-	id := mustAdd(t, pool, simpleJob, "after")
 	dbtest.WaitFor(t, "a claim to give up", func() bool { return len(logs.Lines(t, "taking a job failed")) > 0 })
+
+	// Added only now: a claim sent just before the silence could take it and lose the answer.
+	id := mustAdd(t, pool, simpleJob, "after")
 	proxy.SetSilent(false)
 
 	waitForState(t, pool, id, "succeeded")
@@ -381,7 +386,7 @@ func TestNoJobIsTakenAfterTheStopRequest(t *testing.T) {
 // Both workers wait for a connection when the stop comes, so neither has sent a claim.
 func TestNoJobIsTakenOnceAConnectionArrivesAfterTheStop(t *testing.T) {
 	pool := newDatabase(t)
-	waiting := make(chan struct{}, 2)
+	waiting := make(chan struct{}, workerCount)
 	proceed := make(chan struct{})
 	slowPool := openSlowPool(t, pool, waiting, proceed)
 
@@ -391,7 +396,7 @@ func TestNoJobIsTakenOnceAConnectionArrivesAfterTheStop(t *testing.T) {
 	t.Cleanup(signal)
 	runner.Start(ctx)
 
-	for range 2 {
+	for range workerCount {
 		<-waiting
 	}
 
@@ -450,24 +455,45 @@ func TestStopRecordsTheRealResult(t *testing.T) {
 			held := newHeldJob()
 			requestStop := startStoppableRunner(t, pool, held.respectContext)
 
-			running := mustAdd(t, pool, simpleJob, "running")
-			handlerCtx := <-held.started
+			// With both workers busy, none can have sent a claim when the stop comes.
+			running, handlers := occupyWorkers(t, pool, held)
 			stopped := requestStop(context.Background())
 			waiting := mustAdd(t, pool, simpleJob, "waiting")
 
-			if handlerCtx.Err() != nil {
-				t.Error("the stop request cancelled the running job")
+			for _, handlerCtx := range handlers {
+				if handlerCtx.Err() != nil {
+					t.Error("the stop request cancelled a running job")
+				}
+
+				held.finish <- test.result
 			}
 
-			held.finish <- test.result
 			if err := <-stopped; err != nil {
 				t.Fatal(err)
 			}
 
-			requireState(t, pool, running, test.state)
+			for _, id := range running {
+				requireState(t, pool, id, test.state)
+			}
+
 			requireState(t, pool, waiting, "waiting")
 		})
 	}
+}
+
+// occupyWorkers gives each worker a job, and returns the jobs and the contexts of their
+// handlers once all of them run.
+func occupyWorkers(t *testing.T, pool *pgxpool.Pool, held *heldJob) ([]int64, []context.Context) {
+	t.Helper()
+
+	var ids []int64
+	var handlers []context.Context
+	for range workerCount {
+		ids = append(ids, mustAdd(t, pool, simpleJob, "data"))
+		handlers = append(handlers, <-held.started)
+	}
+
+	return ids, handlers
 }
 
 // startStoppableRunner returns a function that sends the stop signal and then calls
