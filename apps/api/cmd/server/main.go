@@ -3,7 +3,6 @@ package main
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log/slog"
 	"net"
@@ -22,11 +21,13 @@ import (
 )
 
 const (
+	// Keep this clearly below shutdownTimeout: a connection that has sent nothing yet
+	// holds up a stop for this long, and Shutdown looks only about every half second.
 	readHeaderTimeout = 5 * time.Second
-	readTimeout       = 30 * time.Second
-	writeTimeout      = 60 * time.Second
-	idleTimeout       = 2 * time.Minute
-	shutdownTimeout   = 10 * time.Second
+
+	readTimeout  = 30 * time.Second
+	writeTimeout = 60 * time.Second
+	idleTimeout  = 2 * time.Minute
 )
 
 func main() {
@@ -67,7 +68,9 @@ func run(ctx context.Context, logger *slog.Logger, getenv func(string) string) e
 
 	logger.Info("listening", "addr", listener.Addr().String())
 
-	return serve(ctx, listener, newServer(httpserver.New(logger, pool)))
+	runner := jobs.NewRunner(logger, pool, jobs.Handlers{})
+
+	return serve(ctx, listener, newServer(httpserver.New(logger, pool)), runner)
 }
 
 // migrate prepares the schema of every owner, in this order.
@@ -85,25 +88,4 @@ func newServer(handler http.Handler) *http.Server {
 		WriteTimeout:      writeTimeout,
 		IdleTimeout:       idleTimeout,
 	}
-}
-
-// serve answers requests until ctx is cancelled or the server fails.
-func serve(ctx context.Context, listener net.Listener, server *http.Server) error {
-	failed := make(chan error, 1)
-	go func() { failed <- server.Serve(listener) }()
-
-	select {
-	case err := <-failed:
-		return fmt.Errorf("serve: %w", err)
-	case <-ctx.Done():
-	}
-
-	shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), shutdownTimeout)
-	defer cancel()
-
-	if err := server.Shutdown(shutdownCtx); err != nil && !errors.Is(err, http.ErrServerClosed) {
-		return fmt.Errorf("shut down: %w", err)
-	}
-
-	return nil
 }

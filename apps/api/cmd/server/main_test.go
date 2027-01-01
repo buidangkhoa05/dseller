@@ -143,6 +143,32 @@ func TestRunStopsWhenAMigrationFails(t *testing.T) {
 	}
 }
 
+func TestTakenPortLeavesJobsWaiting(t *testing.T) {
+	pool := newJobDatabase(t)
+	id := addJob(t, pool)
+
+	err := start(t, databaseURL(pool), takenAddress(t)).stopWhenListening(t)
+
+	if err == nil || !strings.Contains(err.Error(), "listen") {
+		t.Fatalf("got %v, want an error about listening", err)
+	}
+
+	requireJobState(t, pool, id, "waiting")
+}
+
+func TestServerRunsJobs(t *testing.T) {
+	pool := newJobDatabase(t)
+	id := addJob(t, pool)
+	server := start(t, databaseURL(pool), "127.0.0.1:0")
+
+	// Failed, because the server has no handler yet.
+	dbtest.WaitFor(t, "the job to fail", func() bool { return jobState(t, pool, id) == "failed" })
+
+	if err := server.stopWhenListening(t); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // takenAddress is in use until the test ends.
 func takenAddress(t *testing.T) string {
 	t.Helper()
