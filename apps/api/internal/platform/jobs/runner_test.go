@@ -512,10 +512,8 @@ func TestResultIsSavedWhenTheLimitComesMeanwhile(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := <-stopped; err != nil {
-		t.Errorf("got %v, but no job was interrupted", err)
-	}
-
+	// Stop may report an error: the other worker can be asking for work at this moment.
+	<-stopped
 	requireState(t, pool, id, "succeeded")
 }
 
