@@ -4,7 +4,7 @@ title: Web test and API contract tools
 description: Vitest and Playwright for the web app, and one OpenAPI file that generates Go and TypeScript types.
 tags: [decision, tech-stack, frontend, testing, api]
 status: draft
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T15:04:40Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T15:34:13Z" }
 sources:
   - id: openapi-typescript
     resource: https://github.com/openapi-ts/openapi-typescript
@@ -24,6 +24,15 @@ The story that adds a tool moves it to "In use".
   Microsoft Edge is the fallback if that changes.
 - **Accessibility check (S-002):** `@axe-core/playwright`, in the browser tests, for WCAG 2.1 A and AA. It finds
   only what a program can find, such as low contrast and missing names; it does not replace a manual check.
+- **Interface language (S-003):** a cookie that the server sets, not the URL. `proxy.ts` rewrites each request internally
+  to a page prepared per language, so the first HTML is already right.
+  - **No message library.** Two JSON files and TypeScript types are enough for a lookup by key. `next-intl` adds native programs
+    that Smart App Control may block. Look at a library again when texts need plural forms or many inserted values.
+  - Pages are sent with `Cache-Control: private, no-store`. A cache in front of the web server must not store them,
+    or sellers get each other's language.
+  - Unknown addresses use Next.js's experimental `global-not-found`, because the usual way sends an empty first HTML.
+  - **Interface text in the code** is found by a small ESLint rule of our own. It reports only what is certain, and a browser test compares
+    the shown texts with the message files. `react/jsx-no-literals` skips conditions, constants and metadata.
 
 ## Chosen, not in use yet
 
@@ -34,15 +43,6 @@ The story that adds a tool moves it to "In use".
 - **Contract tests (S-004):** `kin-openapi`, in Go tests only.
 - **Browser to API (S-005):** through the web app's own address under `/api`, forwarded to the backend. This
   needs no CORS. The backend address is read when the server starts.
-- **Interface language (S-003):** a cookie that the server sets, not the URL. `proxy.ts` rewrites each request internally
-  to a page prepared per language, so the first HTML is already right.
-  - **No message library.** Two JSON files and TypeScript types are enough for a lookup by key. `next-intl` adds native programs
-    that Smart App Control may block. Look at a library again when texts need plural forms or many inserted values.
-  - Pages are sent with `Cache-Control: private, no-store`. A cache in front of the web server must not store them,
-    or sellers get each other's language.
-  - Unknown addresses use Next.js's experimental `global-not-found`, because the usual way sends an empty first HTML.
-  - **Interface text in the code** is found by a small ESLint rule of our own. It reports only what is certain, and a browser test compares
-    the shown texts with the message files. `react/jsx-no-literals` skips conditions, constants and metadata.
 
 ## Proposed, confirmed in the story's design
 

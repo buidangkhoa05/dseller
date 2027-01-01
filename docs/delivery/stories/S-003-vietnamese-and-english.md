@@ -8,7 +8,7 @@ x-dseller-state: building
 x-dseller-epic: E01
 x-dseller-depends-on: [S-002]
 x-dseller-branch: "story/s-003-vietnamese-and-english"
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T15:16:28Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T15:35:00Z" }
 ---
 
 # S-003: Vietnamese and English interface
@@ -234,7 +234,7 @@ text must think of that. E17 must keep the `Cache-Control` header when it choose
 - [x] T2: proxy, `[language]` folder, provider, root document and not-found page; all text from messages; tests (commit 2)
 - [x] T3: the route and the switch, with unit and browser tests (commit 3)
 - [x] T4: ESLint rule and accent check with their examples, the browser test of shown texts, and the page list with its check (commit 4)
-- [ ] T5: docs: `README.md` ("Add a screen": add texts to both files), decision 0006 (message keys and the checks),
+- [x] T5: docs: `README.md` ("Add a screen": add texts to both files), decision 0006 (message keys and the checks),
   decision 0011 (interface language moves to "In use") (commit 5)
 
 ## Edge cases
@@ -280,7 +280,31 @@ text must think of that. E17 must keep the `Cache-Control` header when it choose
   `/san-pham/[id]`. The same happens for a page in a folder such as `(nhom)`, and for a page in the list that no longer exists.
 
 ## Implementation notes
-(Dev)
+Built as designed in T1 to T5. Small additions:
+- **Names in the code:** the home page sentence is also the page description, so it has one key, `home.summary`.
+- **Lint rule:** it also reports an accent in the name of a tag, and gives the line of the text itself when a tag and its text are on different lines.
+- **Shared code of the checks:** reading files and the temporary test folder moved to `checks/text-files.ts` and `checks/temporary-folder.ts`, in a commit of their own.
+- **QA's API client** is an example in `checks/examples/api-client.txt`. It is a `.txt` file because its imports do not exist here.
+- **Browser tests** of the switch wait until React has taken over the button. Before that, a press does nothing, as accepted in Scope.
+
+How to run: `pnpm lint`, `pnpm test`, `pnpm test:e2e`. To try the switch: `pnpm dev`, then http://localhost:3000.
+
+Checked by Dev on the owner's computer:
+- **Tests failed first:** the checks, proxy, route, switch, layout and pages against empty or old versions. In the browser, the switch tests and the English and unknown-address
+  tests failed before the change. Damaged cookie values and console errors passed from the start, because the old page was always Vietnamese.
+- **Message check on broken files:** it named a missing key, an empty text, a Vietnamese text in `en.json`, NFD accents and a key that was there twice.
+- **Accent check on real files:** it named `app/zz.css:2` and `app/zz.svg:1`, and accepted the CSS comment above.
+- **Lint on a real page:** `<p>Lưu</p>` failed with file and line.
+- **Page list:** `/san-pham/[id]` and a page in `(nhom)` were both named when missing.
+- **Shown texts:** a page with `const state = "saved"` failed with "saved", and a wrong example address failed with 404.
+- **Switch tests** ran eight times each in parallel without a failure.
+- **`pnpm dev`:** the home page and an unknown address came in both languages, with status 200 and 404.
+
+For QA:
+- **Not checked:** Safari, Firefox, a real phone, a screen reader, and a page restored from the back/forward memory.
+- **By hand:** EC21, a stopped reload. Only a unit test covers it.
+- **Open until CI has run:** SonarQube. Its local connection failed. Unit tests cover 97 % of lines and 85 % of branches in `src`.
+- **Commit `bd2d8b0` does not pass by itself:** a syntax error in `src/proxy.test.ts` breaks `pnpm test`, `pnpm lint` and `pnpm build`. The next commit, `83a89b2`, repairs it.
 
 ## SA review
 (SA)
