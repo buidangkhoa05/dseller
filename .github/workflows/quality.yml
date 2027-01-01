@@ -51,6 +51,20 @@ jobs:
 
       - run: pnpm lint
 
+      - name: Check that the generated API types match the contract
+        run: |
+          generated="apps/api/internal/platform/contract apps/web/src/lib/api/generated"
+          # Deleted first, so that a file added by hand is found, too.
+          rm -rf $generated
+          pnpm contract:generate
+          changes=$(git status --porcelain -- $generated)
+          if [ -n "$changes" ]; then
+            echo "$changes"
+            git diff -- $generated
+            echo "::error::Run 'pnpm contract:generate' and commit the result. Do not edit or add files in the generated folders."
+            exit 1
+          fi
+
       - name: Test the backend with coverage
         working-directory: apps/api
         run: go test -tags integration -coverpkg=./... -coverprofile=coverage.out ./...
