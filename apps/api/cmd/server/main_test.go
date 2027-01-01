@@ -4,48 +4,202 @@ package main
 
 import (
 	"context"
-	"log/slog"
-	"os"
+	"net"
+	"strings"
 	"testing"
 	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/buidangkhoa05/dseller/apps/api/internal/platform/database/dbtest"
+	"github.com/buidangkhoa05/dseller/apps/api/internal/platform/logtest"
 )
 
-// runWith runs the server with the given environment until it fails or the
-// timeout cancels it.
-func runWith(t *testing.T, timeout time.Duration, env map[string]string) error {
-	t.Helper()
+const (
+	// startTimeout ends a test whose server neither starts nor fails.
+	startTimeout = 30 * time.Second
 
-	ctx, cancel := context.WithTimeout(context.Background(), timeout)
-	defer cancel()
+	// killDelay is how long Docker waits after the stop signal before it kills.
+	killDelay = 10 * time.Second
+)
 
-	return run(ctx, slog.New(slog.DiscardHandler), func(key string) string { return env[key] })
+// program is a run of the server in the background.
+type program struct {
+	stop   context.CancelFunc
+	result chan error
+	logs   *logtest.Recorder
 }
 
-func TestRunStopsCleanlyWhenCancelled(t *testing.T) {
-	err := runWith(t, 500*time.Millisecond, map[string]string{
-		"API_ADDR":     "127.0.0.1:0",
-		"DATABASE_URL": os.Getenv("TEST_DATABASE_URL"),
-	})
+func start(t *testing.T, databaseURL, addr string) *program {
+	t.Helper()
+	ctx, stop := context.WithTimeout(context.Background(), startTimeout)
+	t.Cleanup(stop)
 
-	if err != nil {
-		t.Fatalf("got %v", err)
+	logger, logs := logtest.New()
+	env := map[string]string{"API_ADDR": addr, "DATABASE_URL": databaseURL}
+	started := &program{stop: stop, result: make(chan error, 1), logs: logs}
+
+	go func() { started.result <- run(ctx, logger, func(key string) string { return env[key] }) }()
+
+	return started
+}
+
+// stopWhenListening returns the error the program ends with.
+func (p *program) stopWhenListening(t *testing.T) error {
+	t.Helper()
+
+	dbtest.WaitFor(t, "the server to listen", func() bool {
+		return len(p.result) > 0 || len(p.logs.Lines(t, "listening")) == 1
+	})
+	p.stop()
+
+	return <-p.result
+}
+
+func databaseURL(pool *pgxpool.Pool) string { return pool.Config().ConnString() }
+
+func countTables(t *testing.T, pool *pgxpool.Pool, name string) int {
+	t.Helper()
+
+	const query = `
+		SELECT count(*) FROM information_schema.tables
+		WHERE table_schema = 'jobs' AND table_name = $1`
+
+	var n int
+	if err := pool.QueryRow(context.Background(), query, name).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+
+	return n
+}
+
+func TestRunCreatesTheJobTableAndStartsAgain(t *testing.T) {
+	pool := dbtest.New(t)
+
+	for range 2 {
+		server := start(t, databaseURL(pool), "127.0.0.1:0")
+		if err := server.stopWhenListening(t); err != nil {
+			t.Fatalf("got %v", err)
+		}
+
+		if countTables(t, pool, "job") != 1 {
+			t.Fatal("the job table is missing")
+		}
+	}
+}
+
+func TestTwoServersStartTogether(t *testing.T) {
+	pool := dbtest.New(t)
+	first := start(t, databaseURL(pool), "127.0.0.1:0")
+	second := start(t, databaseURL(pool), "127.0.0.1:0")
+
+	for _, server := range []*program{first, second} {
+		if err := server.stopWhenListening(t); err != nil {
+			t.Errorf("got %v", err)
+		}
+	}
+
+	var applied int
+	const countApplied = "SELECT count(*) FROM jobs.goose_db_version WHERE version_id = 1"
+	if err := pool.QueryRow(context.Background(), countApplied).Scan(&applied); err != nil {
+		t.Fatal(err)
+	}
+
+	if applied != 1 {
+		t.Fatalf("migration 1 recorded %d times, want once", applied)
 	}
 }
 
 func TestRunReportsStartupFailures(t *testing.T) {
-	reachable := os.Getenv("TEST_DATABASE_URL")
+	working := databaseURL(dbtest.New(t))
 
-	tests := map[string]map[string]string{
+	tests := map[string]struct{ databaseURL, addr string }{
 		"no database URL":      {},
-		"unreachable database": {"DATABASE_URL": "postgres://postgres@127.0.0.1:1/x"},
-		"bad listen address":   {"DATABASE_URL": reachable, "API_ADDR": "nowhere"},
+		"unreachable database": {databaseURL: "postgres://postgres@127.0.0.1:1/x"},
+		"bad listen address":   {databaseURL: working, addr: "nowhere"},
 	}
 
-	for name, env := range tests {
+	for name, test := range tests {
 		t.Run(name, func(t *testing.T) {
-			if err := runWith(t, 20*time.Second, env); err == nil {
+			if err := start(t, test.databaseURL, test.addr).stopWhenListening(t); err == nil {
 				t.Fatal("want an error")
 			}
 		})
 	}
+}
+
+// The port is taken, too, so the error shows that the server migrates before it
+// listens.
+func TestRunStopsWhenAMigrationFails(t *testing.T) {
+	pool := dbtest.New(t)
+	if _, err := pool.Exec(context.Background(), "CREATE SCHEMA jobs CREATE TABLE job ()"); err != nil {
+		t.Fatal(err)
+	}
+
+	err := start(t, databaseURL(pool), takenAddress(t)).stopWhenListening(t)
+
+	if err == nil || !strings.Contains(err.Error(), "migrate jobs") {
+		t.Fatalf("got %v, want the error of the migration", err)
+	}
+}
+
+// takenAddress is in use until the test ends.
+func takenAddress(t *testing.T) string {
+	t.Helper()
+
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = listener.Close() })
+
+	return listener.Addr().String()
+}
+
+func TestStopDuringAMigrationWithASilentDatabase(t *testing.T) {
+	ctx := context.Background()
+	pool := dbtest.New(t)
+
+	// Creating the same schema in an open transaction makes the migration wait.
+	blocker, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = blocker.Rollback(ctx) })
+
+	if _, err := blocker.Exec(ctx, "CREATE SCHEMA jobs"); err != nil {
+		t.Fatal(err)
+	}
+
+	proxy := dbtest.NewProxy(t, pool)
+	server := start(t, proxy.URL, "127.0.0.1:0")
+	dbtest.WaitFor(t, "the migration to wait", func() bool { return isSchemaBlocked(t, pool) })
+
+	proxy.SetSilent(true)
+	stopped := time.Now()
+	server.stop()
+
+	if err := <-server.result; err == nil {
+		t.Fatal("want an error")
+	}
+
+	if took := time.Since(stopped); took > killDelay/2 {
+		t.Fatalf("stopping took %v", took)
+	}
+}
+
+func isSchemaBlocked(t *testing.T, pool *pgxpool.Pool) bool {
+	t.Helper()
+
+	const query = `
+		SELECT EXISTS (SELECT FROM pg_stat_activity
+		WHERE datname = current_database() AND wait_event_type = 'Lock'
+		  AND query LIKE 'CREATE SCHEMA%')`
+
+	var blocked bool
+	if err := pool.QueryRow(context.Background(), query).Scan(&blocked); err != nil {
+		t.Fatal(err)
+	}
+
+	return blocked
 }

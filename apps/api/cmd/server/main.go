@@ -6,15 +6,19 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"github.com/buidangkhoa05/dseller/apps/api/internal/platform/config"
 	"github.com/buidangkhoa05/dseller/apps/api/internal/platform/database"
 	"github.com/buidangkhoa05/dseller/apps/api/internal/platform/httpserver"
+	"github.com/buidangkhoa05/dseller/apps/api/internal/platform/jobs"
 )
 
 const (
@@ -38,7 +42,8 @@ func main() {
 	}
 }
 
-// run serves until ctx is cancelled, then shuts down.
+// run prepares the database, and then serves until ctx is cancelled. It listens last,
+// so nothing reaches a server whose database is not ready.
 func run(ctx context.Context, logger *slog.Logger, getenv func(string) string) error {
 	cfg, err := config.Load(getenv)
 	if err != nil {
@@ -49,14 +54,31 @@ func run(ctx context.Context, logger *slog.Logger, getenv func(string) string) e
 	if err != nil {
 		return err
 	}
-	defer pool.Close()
+	defer database.Close(pool)
 
-	return serve(ctx, logger, newServer(cfg.Addr, httpserver.New(logger, pool)))
+	if err := migrate(ctx, logger, pool); err != nil {
+		return err
+	}
+
+	listener, err := net.Listen("tcp", cfg.Addr)
+	if err != nil {
+		return fmt.Errorf("listen: %w", err)
+	}
+
+	logger.Info("listening", "addr", listener.Addr().String())
+
+	return serve(ctx, listener, newServer(httpserver.New(logger, pool)))
 }
 
-func newServer(addr string, handler http.Handler) *http.Server {
+// migrate prepares the schema of every owner, in this order.
+func migrate(ctx context.Context, logger *slog.Logger, pool *pgxpool.Pool) error {
+	logger.Info("applying migrations")
+
+	return jobs.Migrate(ctx, pool)
+}
+
+func newServer(handler http.Handler) *http.Server {
 	return &http.Server{
-		Addr:              addr,
 		Handler:           handler,
 		ReadHeaderTimeout: readHeaderTimeout,
 		ReadTimeout:       readTimeout,
@@ -65,11 +87,10 @@ func newServer(addr string, handler http.Handler) *http.Server {
 	}
 }
 
-// serve listens until ctx is cancelled or the server fails.
-func serve(ctx context.Context, logger *slog.Logger, server *http.Server) error {
+// serve answers requests until ctx is cancelled or the server fails.
+func serve(ctx context.Context, listener net.Listener, server *http.Server) error {
 	failed := make(chan error, 1)
-	go func() { failed <- server.ListenAndServe() }()
-	logger.Info("listening", "addr", server.Addr)
+	go func() { failed <- server.Serve(listener) }()
 
 	select {
 	case err := <-failed:
