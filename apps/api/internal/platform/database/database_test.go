@@ -196,6 +196,19 @@ func TestMigrateWithDifferentVersionsOfTheServer(t *testing.T) {
 	})
 }
 
+func TestCloseClosesTheConnections(t *testing.T) {
+	pool := dbtest.New(t)
+	second := openAgain(t, pool)
+
+	const countConnections = "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database()"
+	before := count(t, pool, countConnections)
+	database.Close(second)
+
+	dbtest.WaitFor(t, "the connection to end", func() bool {
+		return count(t, pool, countConnections) == before-1
+	})
+}
+
 func TestCloseDoesNotWaitForAConnectionInUse(t *testing.T) {
 	pool := openAgain(t, dbtest.New(t))
 

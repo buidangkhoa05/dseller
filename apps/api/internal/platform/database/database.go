@@ -65,7 +65,7 @@ func Open(ctx context.Context, url string) (*pgxpool.Pool, error) {
 func Close(pool *pgxpool.Pool) {
 	closed := make(chan struct{})
 	go func() {
-		Close(pool)
+		pool.Close()
 		close(closed)
 	}()
 
