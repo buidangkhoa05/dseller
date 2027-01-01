@@ -4,7 +4,7 @@ title: Web test and API contract tools
 description: Vitest and Playwright for the web app, and one OpenAPI file that generates Go and TypeScript types.
 tags: [decision, tech-stack, frontend, testing, api]
 status: draft
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T19:34:12Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T20:05:18Z" }
 sources:
   - id: openapi-typescript
     resource: https://github.com/openapi-ts/openapi-typescript
@@ -44,8 +44,11 @@ The story that adds a tool moves it to "In use".
 
 ## Chosen, not in use yet
 
-- **Browser to API (S-005):** through the web app's own address under `/api`, forwarded to the backend. This
-  needs no CORS. The backend address is read when the server starts.
+- **Browser to API (S-005):** through the web app's own address under `/api`, forwarded to the backend by `proxy.ts`. This
+  needs no CORS. The backend address is the setting `API_URL`, read while the server runs. Not `rewrites` in `next.config.ts`, because
+  Next.js stores them in the build, which would tie one build to one address.
+- **Real backend in the browser tests (S-005):** the container from `compose.yaml`, started by Playwright's `globalSetup`, in the
+  same way locally and in CI.
 
 ## Proposed, confirmed in the story's design
 

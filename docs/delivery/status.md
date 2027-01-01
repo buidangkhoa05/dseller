@@ -4,7 +4,7 @@ title: Delivery status
 description: What the agent team is doing now, the story board, and what waits for the owner.
 tags: [delivery, status]
 status: stable
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T19:55:03Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T20:07:54Z" }
 ---
 
 # Delivery status
@@ -14,9 +14,9 @@ results and discussion. See [how the team works](../decisions/0010-agent-deliver
 
 ## Now
 
-- **Active story:** [S-004](./stories/S-004-api-contract.md) on branch `story/s-004-api-contract`
-- **Step:** S-004 is done; S-005 starts next
-- **Next:** the SA designs S-005
+- **Active story:** [S-005](./stories/S-005-web-calls-api.md) on branch `story/s-005-web-calls-api`
+- **Step:** QA is checking the S-005 design on paper
+- **Next:** the SA answers, then Dev analyses
 
 ## Board
 
@@ -51,6 +51,9 @@ The plan lists the known
 
 Newest first, one line per step.
 
+- 2027-01-01T20:07:54Z: the PO confirmed the S-005 design and improved two texts; QA checking the design on paper
+- 2027-01-01T20:06:30Z: the SA designed S-005; PO confirming
+- 2027-01-01T19:56:07Z: S-005 started, stacked on pull request 6; SA designing
 - 2027-01-01T19:55:03Z: S-004 done: QA passed it, the PO accepted it and [pull request 6](https://github.com/buidangkhoa05/dseller/pull/6) is ready for review
 - 2027-01-01T19:53:49Z: the PO confirmed the corrected edge case and accepted S-004
 - 2027-01-01T19:53:03Z: the SA corrected an edge case that promised too much (B1, no code change); PO deciding
