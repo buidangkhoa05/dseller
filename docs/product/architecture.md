@@ -1,25 +1,56 @@
 ---
 type: Architecture
 title: DSeller technical approach
-description: Proposed structure, data approach and phase 1 build order.
+description: Modular monolith structure, module boundaries and phase 1 build order.
 tags: [architecture, tech]
 status: draft
-generated: { by: claude-code/claude-sonnet-5-6, at: "2027-01-01T04:49:00Z" }
+generated: { by: claude-code/claude-sonnet-5-6, at: "2027-01-01T05:08:00Z" }
 ---
 
 # DSeller technical approach
 
-Proposed, not final. The stack itself is an [open decision](../decisions/0002-tech-stack.md).
+The [stack](../decisions/0002-tech-stack.md) and the
+[modular monolith](../decisions/0004-modular-monolith.md) are decided. The details below are a
+proposal.
 
-## Structure
+## Applications
 
-- One web application, not microservices.
-- Each marketplace is its own module (rules, export, later API), so adding an API does not
-  rewrite the core.
-- One PostgreSQL database, with a JSONB column for attributes that differ by marketplace and
-  category.
-- Background jobs for imports, AI tasks and later publishing. A job table in PostgreSQL is
-  enough at the start.
+- A Next.js frontend in `apps/web/`, calling the backend over HTTP.
+- One Go backend in `apps/api/` that holds all business logic.
+- One PostgreSQL database.
+
+## Backend layout
+
+```text
+apps/api/
+  cmd/server/            wires the modules together and starts the program
+  internal/
+    modules/
+      catalog/           master products, variations, images
+      importer/          reads Excel and CSV files
+      checker/           pre-publish rule checks
+      pricing/           fee tables and minimum price
+      exporter/          writes bulk-upload files
+      marketplace/       one package each for shopee and tiktokshop
+    platform/            database, HTTP, jobs, logging, config
+```
+
+Later modules: `identity` and `billing` in phase 2, `publishing` in phase 3.
+
+## Module rules
+
+- Other modules use only a module's public package. Its implementation sits in the module's own
+  `internal/` folder, so the Go compiler blocks outside imports.
+- Each module owns its tables, in its own PostgreSQL schema. No module reads or joins another's
+  tables.
+- Modules call each other through small interfaces, with no message broker.
+- Dependencies point one way, with no cycles. `platform` never imports a module.
+- `marketplace` holds what differs per marketplace; the other modules stay marketplace-neutral.
+
+## Data and jobs
+
+- A JSONB column holds attributes that differ by marketplace and category.
+- Background jobs run in the same program, from a job table in PostgreSQL.
 
 ## Phase 1 build order
 

@@ -1,0 +1,10 @@
+{
+  "name": "api",
+  "private": true,
+  "scripts": {
+    "dev": "docker compose up api",
+    "build": "go build -o bin/ ./cmd/...",
+    "test": "docker compose run --rm api go test ./...",
+    "lint": "go vet ./..."
+  }
+}

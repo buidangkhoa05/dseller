@@ -1,5 +1,7 @@
 # Decisions
 
 - [Excel before API](./0001-excel-before-api.md) - Phase 1 works through files, without marketplace APIs
-- [Tech stack](./0002-tech-stack.md) - Open: which stack to build DSeller on
+- [Tech stack](./0002-tech-stack.md) - Next.js and TypeScript, Go, PostgreSQL
 - [Repository location](./0003-repository-location.md) - Open: whether DSeller moves out of the iKho folder
+- [Modular monolith](./0004-modular-monolith.md) - One Go backend with enforced module boundaries
+- [Monorepo](./0005-monorepo.md) - pnpm workspaces with apps/web and apps/api
