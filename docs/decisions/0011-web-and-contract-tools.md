@@ -4,7 +4,7 @@ title: Web test and API contract tools
 description: Vitest and Playwright for the web app, and one OpenAPI file that generates Go and TypeScript types.
 tags: [decision, tech-stack, frontend, testing, api]
 status: draft
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T19:21:05Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T19:34:12Z" }
 sources:
   - id: openapi-typescript
     resource: https://github.com/openapi-ts/openapi-typescript
@@ -38,6 +38,8 @@ The story that adds a tool moves it to "In use".
 - **Go types (S-004):** `oapi-codegen`, models only, run in the Go container. Routes stay in `net/http`.
 - **TypeScript types (S-004):** `@hey-api/openapi-ts`, types only, with an exact version because it is below 1.0.
   `openapi-typescript` is in maintenance mode.[^openapi-typescript]
+  `overrides` in `pnpm-workspace.yaml` replace three vulnerable packages that version 0.99.0 pins; remove them when
+  the generator is updated.
 - **Contract tests (S-004):** `kin-openapi`, in Go tests only. They compare the real answers with the contract.
 
 ## Chosen, not in use yet
