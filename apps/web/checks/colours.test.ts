@@ -38,6 +38,18 @@ describe("reports", () => {
     ["colour name", "bg-[color:red]"],
     ["colour name", "shadow-[0_0_4px_red]"],
     ["colour name", "[box-shadow:0_0_4px_red]"],
+    ["hex colour", "bg-[linear-gradient(#fff_0%,#000_100%)]"],
+    ["hex colour", "shadow-[0_0_4px_#f00_inset]"],
+    ["hex colour", `url("data:image/svg+xml,<svg fill='%236b7280'/>")`],
+    ["colour function", "device-cmyk(0 1 1 0)"],
+    ["default palette", "bg-white_0%"],
+    ["default palette", "bg-red-500_0%"],
+    ["colour name", "bg-[linear-gradient(red_0%,blue_100%)]"],
+    ["colour name", "mask-image: linear-gradient(red, transparent)"],
+    ["colour name", "filter: drop-shadow(0 0 2px red)"],
+    ["colour name", 'a ? "x" : "red"'],
+    ["colour name", 'ctx.fillStyle = "red"'],
+    ["colour name", 'setProperty("color", "red")'],
   ])("%s in %s", (rule, text) => {
     // A text may break two rules, such as bg-(--primitive-indigo-600).
     expect(findColourProblems("example.tsx", `\n${text}\n`)).toContainEqual(
@@ -50,12 +62,55 @@ describe("reports", () => {
   });
 });
 
+describe("reports in a .css file, on the line of the colour,", () => {
+  test("names on later lines of a value", () => {
+    const text = "background: linear-gradient(\n  to right,\n  red,\n  blue\n);";
+
+    expect(linesWithColourNames(text)).toEqual([3, 4]);
+  });
+
+  test("a name after other values on a later line", () => {
+    const text = "box-shadow:\n  0 1px 2px red,\n  0 0 4px var(--color-border);";
+
+    expect(linesWithColourNames(text)).toEqual([2]);
+  });
+
+  test("names in any case", () => {
+    expect(linesWithColourNames("border:\n  1px solid Red;")).toEqual([2]);
+  });
+
+  /** Several rules may report the same colour, so each line is listed once. */
+  function linesWithColourNames(text: string) {
+    const lines = findColourProblems("example.css", text).map((problem) =>
+      Number(/^example\.css:(\d+) colour name: /.exec(problem)?.[1]),
+    );
+
+    return [...new Set(lines)];
+  }
+});
+
+describe("accepts in a .css file", () => {
+  test.each([
+    ".red { display: block; }",
+    "url(/img/red.png)",
+    "grid-area: red-zone",
+    "var(--red)",
+    "calc(1px * tan(45deg))",
+    "white-space: nowrap",
+  ])("%s", (text) => {
+    expect(findColourProblems("example.css", text)).toEqual([]);
+  });
+});
+
 describe("accepts", () => {
   test.each([
     'href="#content"',
     'href="#add"',
     'fill="url(#fade)"',
+    "url(%23fade)",
     "&#169;",
+    "Math.tan(x)",
+    "{ red: 2 }",
     "bg-transparent",
     "currentColor",
     'stroke="currentColor"',
@@ -92,10 +147,11 @@ describe("in a folder", () => {
     write("new/deep/card.css", ".card {\n  color: red;\n}");
     write("new/icon.svg", '<svg fill="black" />');
 
-    expect(findColourProblemsInFolder(folder).sort()).toEqual([
-      "new/deep/card.css:2 colour name: color: red",
-      'new/icon.svg:1 colour name: fill="black',
-    ]);
+    const problems = findColourProblemsInFolder(folder);
+
+    // Several rules may report the same colour.
+    expect(problems).toContain("new/deep/card.css:2 colour name: color: red");
+    expect(problems).toContain('new/icon.svg:1 colour name: fill="black');
   });
 
   test("allows literal colours only in app/tokens.css", () => {

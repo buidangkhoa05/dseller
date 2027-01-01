@@ -37,13 +37,15 @@ const colourNames = `
 const colourProperty = [
   String.raw`[\w-]*color`,
   String.raw`[\w-]*shadow`,
+  String.raw`[\w-]*filter`,
+  String.raw`[\w-]*mask[\w-]*`,
   String.raw`(?:background|border|outline|text-?decoration|column-?rule)[\w-]*`,
   "fill",
   "stroke",
   String.raw`--[\w-]+`,
 ].join("|");
 
-// A class writes a space as "_", so "_" may stand next to a colour.
+// A class writes a space as "_", so no rule may treat "_" as part of a word.
 const colourName = String.raw`(?<![a-z\d-])(?:${colourNames})(?![a-z\d-])`;
 
 // Up to the closing quote, so that a text further on the line is not read as the value.
@@ -51,23 +53,24 @@ const startOfValue = String.raw`\{?[^"'\`{};<>,]*["'\`]?[^"'\`{};<>]*?`;
 
 const rules = [
   {
+    // `%23` is "#" in an encoded address.
     // Not a link to a place on the page, an SVG reference or a character entity.
     name: "hex colour",
     pattern:
-      /(?<!href=["'{]*|url\(["']?|&)#(?:[\da-f]{8}|[\da-f]{6}|[\da-f]{3,4})(?![\w-])/gi,
+      /(?<!href=["'{]*|url\(["']?|&)(?:#|%23)(?:[\da-f]{8}|[\da-f]{6}|[\da-f]{3,4})(?![a-z\d-])/gi,
   },
   {
     name: "colour function",
-    pattern: /(?<![a-z\d-])(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(/gi,
+    pattern: /(?<![a-z\d-])(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|device-cmyk|color)\(/gi,
   },
   {
     name: "default palette",
-    pattern: new RegExp(String.raw`[\w-]*-(?:${shadedColours})-\d{2,3}\b`, "g"),
+    pattern: new RegExp(String.raw`[\w-]*-(?:${shadedColours})-\d{2,3}(?![a-z\d])`, "g"),
   },
   {
     // After any prefix, so that no colour class is forgotten. font-black is a font weight.
     name: "default palette",
-    pattern: /[\w-]*(?<!\bfont)-(?:black|white)\b/g,
+    pattern: /[\w-]*(?<!\bfont)-(?:black|white)(?![a-z\d])/g,
   },
   {
     name: "primitive token",
@@ -82,16 +85,35 @@ const rules = [
     ),
   },
   {
-    // As the value of a class: `bg-[red]`, `shadow-[0_0_4px_red]`.
+    // Between value marks: `"red"`, `bg-[red]`, `linear-gradient(red_0%,`. Lowercase only, so that
+    // a text such as "Red" is not reported.
     name: "colour name",
-    pattern: new RegExp(String.raw`[\w-]+-\[[^\]\s]*?${colourName}[^\]\s]*\]`, "gi"),
+    pattern: new RegExp(
+      String.raw`(?<=["'\`:=(,_[]\s*)${colourName}(?=\s*(?:["'\`),;_}\]]|\d+%|$))`,
+      "g",
+    ),
+  },
+];
+
+// CSS has no ordinary text, so a colour name is a colour on any line of a value. Not a selector
+// (`.red`), a file (`red.png`), a longer name (`red-zone`) or the function `tan(`.
+const cssRules = [
+  ...rules,
+  {
+    name: "colour name",
+    pattern: new RegExp(
+      String.raw`(?<![a-z\d.#/-])(?:${colourNames})(?![a-z\d.(-])`,
+      "gi",
+    ),
   },
 ];
 
 /** Lists every colour that is not a semantic or component token, as "file:line rule: text". */
 export function findColourProblems(file: string, text: string): string[] {
+  const fileRules = file.endsWith(".css") ? cssRules : rules;
+
   return text.split(/\r?\n/).flatMap((line, index) =>
-    rules.flatMap(({ name, pattern }) =>
+    fileRules.flatMap(({ name, pattern }) =>
       Array.from(line.matchAll(pattern), ([match]) => `${file}:${index + 1} ${name}: ${match}`),
     ),
   );
