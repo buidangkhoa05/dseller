@@ -15,5 +15,10 @@
     "title": "Không tìm thấy trang",
     "explanation": "Địa chỉ này không đúng hoặc trang không còn nữa.",
     "homeLink": "Về trang chủ"
+  },
+  "apiProblem": {
+    "unavailable": "DSeller tạm thời gián đoạn. Vui lòng thử lại sau ít phút.",
+    "unreachable": "Không kết nối được với DSeller. Vui lòng kiểm tra mạng, hoặc thử lại sau ít phút.",
+    "general": "Đã có lỗi xảy ra. Vui lòng thử lại."
   }
 }
