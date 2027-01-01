@@ -4,7 +4,7 @@ title: Local development environment
 description: Commands, addresses and local-only logins for running DSeller on a developer machine.
 tags: [development, docker, storage]
 status: draft
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T21:45:46Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T23:06:51Z" }
 ---
 
 # Local development environment
@@ -44,6 +44,39 @@ The storage login is also the local `S3_ACCESS_KEY` and `S3_SECRET_KEY`. The buc
 **Local only.** This repository is public, so never use these values anywhere else. Production
 needs its own secrets, kept out of the repository, and a limited access key for the backend.
 
+## Migrations
+
+The backend applies pending migrations to its database each time it starts, so `pnpm dev` and `pnpm test:e2e` change the
+local database `dseller`, and run background jobs in it. `pnpm test` uses only throwaway databases.
+
+To start over with the job table: `DROP SCHEMA jobs CASCADE`, then start the backend again.
+
+A migration can still change until its story is accepted, and goose does not notice a changed file. Build such a
+story in a Compose project of its own, which has its own containers and database. Write an override file **outside the
+repository**, so that it can run next to the normal project:
+
+```yaml
+services:
+  api:
+    ports: !override ["127.0.0.1:18080:8080"]
+  postgres:
+    ports: !override ["127.0.0.1:15433:5432"]
+```
+
+In Git Bash, in every new shell, with absolute paths and `;` between them:
+
+```bash
+export COMPOSE_PROJECT_NAME=dseller-story
+export COMPOSE_FILE="<repository>/compose.yaml;<folder of the file>/override.yaml"
+docker compose config | grep '^name'   # must print dseller-story
+
+API_URL=http://127.0.0.1:18080 PORT=3200 pnpm dev   # http://localhost:3200
+docker compose down                                 # at the end; add -v to delete its database, too
+```
+
+`pnpm test` and `pnpm test:e2e` then use this project, too. The ports of the browser tests and of object storage are
+not moved, so run the browser tests only once at a time, and no second object storage.
+
 ## API contract
 
 `apps/api/contract/openapi.yaml` describes the API. After a change, run `pnpm contract:generate` and commit the
@@ -71,7 +104,8 @@ be free:
 
 - The tests remove their container at the end. After an interrupted run it may stay; the next run removes it, or
   `docker rm --force dseller-e2e-api`. The PostgreSQL container keeps running, as after `pnpm test`.
-- They use the local database `dseller` and must only read from it. The first test that writes needs its own database.
+- They use the local database `dseller` and must only read from it; only the backend's start
+  [migrates it](#migrations). The first test that writes needs its own database.
 - To repeat `service-status.spec.ts` with `--repeat-each`, add `--workers=1`: its tests share port 3103.
 
 If Smart App Control ever blocks Chromium, use the

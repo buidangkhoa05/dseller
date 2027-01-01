@@ -4,7 +4,7 @@ title: Background jobs
 description: A small job runner of our own on PostgreSQL instead of the River library.
 tags: [decision, backend, jobs]
 status: draft
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T22:13:49Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T23:06:51Z" }
 sources:
   - id: river-config
     resource: https://github.com/riverqueue/river/blob/v0.51.3/client.go
@@ -17,7 +17,7 @@ sources:
 # Background jobs
 
 Chosen by the SA while designing [S-007](../delivery/stories/S-007-startup-migrations-and-jobs.md). Not yet
-reviewed by the developer, and not built yet.
+reviewed by the developer. The code is in `apps/api/internal/platform/jobs`.
 
 - Jobs are rows in `jobs.job`, owned by `platform`. Workers in the server claim them with
   `FOR UPDATE SKIP LOCKED` and mark them as running. They look for work every second.

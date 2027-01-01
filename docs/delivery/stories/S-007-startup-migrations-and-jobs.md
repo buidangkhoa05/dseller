@@ -8,7 +8,7 @@ x-dseller-state: building
 x-dseller-epic: E01
 x-dseller-depends-on: []
 x-dseller-branch: "story/s-007-startup-migrations-and-jobs"
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T22:38:15Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T23:11:54Z" }
 ---
 
 # S-007: migrations at startup and background jobs
@@ -18,7 +18,7 @@ generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T22:38:15Z" }
 - [x] SA: design and edge cases written
 - [x] PO and SA agreed
 - [x] Dev: analysed, questions answered, approach confirmed by SA
-- [ ] Dev: implemented, checks pass
+- [x] Dev: implemented, checks pass
 - [ ] SA: one full code review done, required changes fixed, approved
 - [ ] QA: all criteria and edge cases pass
 - [ ] PO: accepted
@@ -207,12 +207,12 @@ Go error, ends the server; no code can catch that. goose releases its
 lock without a time limit, so a database that stops answering at that moment can hang the start.
 
 ### Tasks
-- [ ] T1: safe schema creation, lock polling and the `migrations` folder in `database`, with the test of two at once
-- [ ] T2: job table, `Add`, and migrating at start; the order migrate, then listen; the limited pool close; `main_test.go` on throwaway databases
-- [ ] T3: handlers and runner, with tests
-- [ ] T4: the runner in `cmd/server`, stopping in order, exit codes, and the command in `compose.yaml`
-- [ ] T5: `-race` in `pnpm test` and CI
-- [ ] T6: docs: architecture, local environment, decisions 0009 and 0012, log
+- [x] T1: safe schema creation, lock polling and the `migrations` folder in `database`, with the test of two at once
+- [x] T2: job table, `Add`, and migrating at start; the order migrate, then listen; the limited pool close; `main_test.go` on throwaway databases
+- [x] T3: handlers and runner, with tests
+- [x] T4: the runner in `cmd/server`, stopping in order, exit codes, and the command in `compose.yaml`
+- [x] T5: `-race` in `pnpm test` and CI
+- [x] T6: docs: architecture, local environment, decisions 0009 and 0012, log
 
 ## Edge cases
 - EC1: two servers start at once on an empty database, and one starts while another migrates: both start, one version row per migration.
@@ -253,7 +253,30 @@ lock without a time limit, so a database that stops answering at that moment can
 - EC24: serving fails while a job and a request run: both get 6 seconds as in a normal stop, and the program ends with an error.
 
 ## Implementation notes
-(Dev)
+
+**What changed**
+- T1 to T6 are built as designed. `platform/jobs` is new; `cmd/server/serve.go` starts and stops the runner.
+- Test helpers: `dbtest.NewProxy` (a database that falls silent), `dbtest.WaitFor`, and the package `platform/logtest`, which records log lines.
+- The first T1 commit had a mistake: `database.Close` called itself and closed nothing. The next commit fixes it and adds a test.
+
+**Details the design left open**
+- When serving fails, no new job is taken from that moment, also while open requests still use their 6 seconds.
+- A claim that is cut off at the limit counts as interrupted, so `Stop` returns an error: PostgreSQL may have saved it.
+- Log messages: `job`, `result not recorded`, `taking a job failed`. A panic's calls are in `panic_at` on the line of the job.
+- A handler that calls `runtime.Goexit` is stored as "the handler ended its goroutine".
+
+**How to run it:** `pnpm dev`, in a [Compose project of its own](../../development/local-environment.md#migrations) until the story is accepted.
+
+**Broken on purpose, and seen to fail:** the lock on schema creation, the row lock, `SKIP LOCKED`, `recover`, `debug.Stack` in the log, the limit of a claim,
+claims that end with the stop signal, a recording that ends at the limit, the limit in `Open`, listening before migrating, 6 seconds each for
+requests and jobs, `server.Close`, and taking jobs after serving failed.
+
+**For QA**
+- Not covered by a failing test: ignoring a handler's result that arrives just after the limit. The tests pass without that check, because the
+  worker normally sees the limit first. Checked by reading.
+- A worker that is still waiting for a connection when the stop comes can claim one more job afterwards, for at most 5 seconds. The design counts this as a claim under way.
+- Checked by hand in the separate project: the schema, a second start, a job of an unknown type, and `docker compose stop api` with exit code 0.
+- Not tried: GitHub Actions, and EC17, EC18 and EC24 in the real program, which has no job type and no slow endpoint. Tests cover them through `serve`.
 
 ## SA review
 (SA)

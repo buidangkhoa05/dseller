@@ -1,6 +1,7 @@
 # Update Log
 
 ## 2027-01-02
+- **Update**: The server applies migrations when it starts and runs background jobs from a table in PostgreSQL (S-007).
 - **Decision**: Proposed a small job runner of our own on PostgreSQL instead of River (decision 0012, draft).
 - **Update**: A Go test checks the module import rules; only modules and `cmd/server` may import a module (S-006).
 - **Update**: The web app calls the API through its own address and shows whether DSeller is available; browser tests use the real backend (S-005).

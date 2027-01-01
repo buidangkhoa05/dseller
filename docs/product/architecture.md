@@ -4,7 +4,7 @@ title: DSeller technical approach
 description: Modular monolith structure, module boundaries and phase 1 build order.
 tags: [architecture, tech]
 status: draft
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T21:45:46Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T23:06:51Z" }
 ---
 
 # DSeller technical approach
@@ -59,7 +59,12 @@ and in CI.
 ## Data and jobs
 
 - A JSONB column holds attributes that differ by marketplace and category.
-- Background jobs run in the same program, from a job table in PostgreSQL.
+- Each schema's owner keeps its SQL files in a folder `migrations` next to its code. The server applies the pending
+  ones when it starts, before it listens: `migrate` in `cmd/server` calls each owner in order.
+- Background jobs run in the same program, from a job table in PostgreSQL. `platform/jobs` owns the table and runs the
+  jobs. A module adds a job in its own transaction and provides the function that handles it; `cmd/server` passes these
+  functions to the runner. Two workers look for work every second. See [background jobs](../decisions/0012-background-jobs.md).
+- After a stop request, open requests and running jobs share 6 seconds to finish.
 
 ## Phase 1 build order
 
