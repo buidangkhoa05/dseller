@@ -8,7 +8,7 @@ x-dseller-state: building
 x-dseller-epic: E01
 x-dseller-depends-on: []
 x-dseller-branch: "story/s-004-api-contract"
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T19:11:00Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T19:16:40Z" }
 ---
 
 # S-004: one API contract for Go and TypeScript
@@ -17,7 +17,7 @@ generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T19:11:00Z" }
 - [x] PO: goal, scope and criteria written
 - [x] SA: design and edge cases written
 - [x] PO and SA agreed
-- [ ] Dev: analysed, questions answered, approach confirmed by SA
+- [x] Dev: analysed, questions answered, approach confirmed by SA
 - [ ] Dev: implemented, checks pass
 - [ ] SA: one full code review done, required changes fixed, approved
 - [ ] QA: all criteria and edge cases pass
@@ -84,6 +84,7 @@ checks of S-002 and S-003. Not tried: the step on GitHub itself. What changed is
   have is accepted. The test also compares the status with the expected one, because a 503 from a healthy `/readyz` does
   match the contract. An unknown path is not an operation, so its body is checked against `ErrorResponse`
   and its status against 404. A second table feeds wrong answers to the same helper and expects an error.
+  The body must be exactly one JSON value: `kin-openapi` reads only the first one and ignores the rest.
 - **CI step:** delete both generated folders, run `pnpm contract:generate`, then fail if `git status --porcelain` for
   these folders is not empty. Deleting first finds a file added by hand, and a generator that wrote nothing.
   `git diff` alone would miss a new file.
@@ -112,7 +113,8 @@ will share one contract file and one Go package, so one agent at a time changes 
 - EC1: The contract is not valid OpenAPI, or refers to a schema that does not exist: the test fails, and so does the
   root command, before it writes TypeScript types.
 - EC2: A field is renamed, added or removed in an answer but not in the contract: the contract test fails. The same for
-  another value, a status that the contract does not have, and another content type.
+  another value, a status that the contract does not have, another content type, and a second JSON value after the first,
+  as when a handler forgets to `return` after an error.
 - EC3: `/readyz` with the database down gives the 503 shape, and no database detail in the message.
 - EC4: The contract gets a new schema and the files are not regenerated: CI fails. The same for a schema
   that no operation uses yet.
@@ -160,3 +162,5 @@ will share one contract file and one Go package, so one agent at a time changes 
   generator can fail and still report success; the contract test must check statuses, which `kin-openapi` skips by
   default; generated files are left out of the colour check. EC1, EC2, EC5 and EC8 are more exact; EC11 and EC12 are new.
   The criteria and the scope are unchanged.
+- Round 4, Dev to SA: approach agreed in a trial clone; asked to also refuse an answer with more than one JSON value, which `kin-openapi` accepts.
+- Round 4, SA to Dev: yes, the body must be exactly one JSON value, also for the 404 answers (EC2); approach confirmed, build can start.

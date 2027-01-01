@@ -4,7 +4,7 @@ title: Delivery status
 description: What the agent team is doing now, the story board, and what waits for the owner.
 tags: [delivery, status]
 status: stable
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T19:12:02Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T19:16:53Z" }
 ---
 
 # Delivery status
@@ -15,8 +15,8 @@ results and discussion. See [how the team works](../decisions/0010-agent-deliver
 ## Now
 
 - **Active story:** [S-004](./stories/S-004-api-contract.md) on branch `story/s-004-api-contract`
-- **Step:** Dev is analysing S-004
-- **Next:** the SA answers Dev's questions, then Dev builds
+- **Step:** Dev is building S-004
+- **Next:** the SA reviews the change
 
 ## Board
 
@@ -50,6 +50,8 @@ The plan lists the known
 
 Newest first, one line per step.
 
+- 2027-01-01T19:16:53Z: the SA confirmed Dev's approach; Dev building S-004
+- 2027-01-01T19:16:30Z: Dev analysed S-004 and asked one design question
 - 2027-01-01T19:12:02Z: the SA corrected the S-004 design and briefed Dev; Dev analysing
 - 2027-01-01T19:03:38Z: the owner asked the team to keep building stories (`/team all`), also above the limit of three unmerged story pull requests
 - 2027-01-01T19:03:04Z: the owner asked the team to continue, so S-004 started above the limit, stacked on pull request 5; SA briefing Dev
