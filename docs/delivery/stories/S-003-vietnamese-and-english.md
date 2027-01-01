@@ -4,11 +4,11 @@ title: "S-003: Vietnamese and English interface"
 description: Sellers use the interface in Vietnamese by default and can switch to English.
 tags: [delivery, e01]
 status: draft
-x-dseller-state: building
+x-dseller-state: testing
 x-dseller-epic: E01
 x-dseller-depends-on: [S-002]
 x-dseller-branch: "story/s-003-vietnamese-and-english"
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T15:39:35Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T15:44:17Z" }
 ---
 
 # S-003: Vietnamese and English interface
@@ -19,7 +19,7 @@ generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T15:39:35Z" }
 - [x] PO and SA agreed
 - [x] Dev: analysed, questions answered, approach confirmed by SA
 - [x] Dev: implemented, checks pass
-- [ ] SA: one full code review done, required changes fixed, approved
+- [x] SA: one full code review done, required changes fixed, approved
 - [ ] QA: all criteria and edge cases pass
 - [ ] PO: accepted
 - [ ] Lead: checks rerun, branch pushed, pull request opened
@@ -307,13 +307,15 @@ For QA:
 - **Commit `bd2d8b0` does not pass by itself:** a syntax error in `src/proxy.test.ts` breaks `pnpm test`, `pnpm lint` and `pnpm build`. The next commit, `83a89b2`, repairs it.
 
 ## SA review
-- **Commit reviewed:** `bd8ff6f`, range `16d1f64..bd8ff6f`. **Changes required** on 2027-01-01: R1 and R2, both small and in one file.
+- **Commit reviewed:** `bd8ff6f`, range `16d1f64..bd8ff6f`. Two changes were required, R1 and R2.
+  **Approved at `857dcaa`** on 2027-01-01, before CI ran.
 - **Required changes and result:**
-  - **R1**, `apps/web/checks/no-interface-text.mjs:93` and `:97`, open: the rule misses an accented letter in a type made from a template
-    (`` type T = `Mới ${string}` ``) and in a private name (`#tên`). AC7 promises every accented letter in the code. The selectors need the node types
-    `TSTemplateLiteralType` and `PrivateIdentifier`, and `textOf` needs both too.
-  - **R2**, `apps/web/checks/no-interface-text.mjs:114`, open, a design gap: phrases that start with "A" or "I", such as "A new product" and "I agree", are missed,
-    and the limits do not name them. They are now in the design and EC15.
+  - **R1**, `apps/web/checks/no-interface-text.mjs:93` and `:97`, fixed in `857dcaa`: the rule missed an accented letter in a type made from a template
+    (`` type T = `Mới ${string}` ``) and in a private name (`#tên`). AC7 promises every accented letter in the code. The rule now reads
+    both kinds.
+  - **R2**, `apps/web/checks/no-interface-text.mjs:114`, fixed in `857dcaa`, a design gap: phrases that start with "A" or "I", such as "A new product" and "I agree", were missed,
+    and the limits did not name them. They are now in the design and EC15.
+- **Check of the fix:** the SA read `857dcaa` and reran `pnpm lint`, the 501 web unit tests, the new code forms, and the 12 browser tests of the two changed files.
 - **Rerun by the SA** on `bd8ff6f`: `pnpm lint`, 497 web unit tests with coverage (97 % of lines), 81 browser tests with the production build, and `pnpm audit` (no known
   vulnerabilities). About 90 new code forms against the lint rule; both fixes were tried in a copy with all examples of the rule's test. Not rerun: Go tests (no Go code
   changed), `pnpm dev`, and breaking real files for the other checks.
@@ -325,9 +327,8 @@ For QA:
 - **Experimental `global-not-found`:** accepted. It is used in one file, the Next.js version is exact, and the browser tests check status, first HTML and both languages.
 - **History:** `bd2d8b0` does not pass by itself and is repaired by `83a89b2`. Accepted by the lead.
 - **Optional remarks left open:**
-  - `apps/web/e2e/language-switch.spec.ts:178`: waiting for React's internal name `__reactProps` can break with a React update. It then fails loudly with a timeout, in one helper.
-    A comment there should say so.
-  - `apps/web/e2e/shown-texts.spec.ts:56`: also read `aria-description`, `aria-placeholder`, `aria-roledescription` and `aria-valuetext`, once a screen uses them.
+  - `apps/web/e2e/language-switch.spec.ts:179`: waiting for React's internal name `__reactProps` can break with a React update. It then fails loudly with a timeout, in one helper,
+    and a comment says so.
   - `apps/web/checks/no-interface-text.mjs`: a technical text such as `"GET /products"` is a false alarm. One line with a reason solves it; change the rule only if S-005 meets it often.
 - **For the owner to look at:**
   - The VI/EN switch on a computer and a phone, and the English texts under Scope.
@@ -361,3 +362,5 @@ For QA:
 - Build round 1, SA to Dev: all four accepted as recommended and added to the design; approach confirmed, Dev may build.
 - Build round 2, Dev to SA: built in 7 commits, all checks pass on the final commit with 497 unit and 81 browser tests. `bd2d8b0` fails by itself because of a syntax error in a test, repaired in the next commit; the lead keeps the history as it is.
 - Build round 2, SA to Dev: the application code is fine. Two required changes in the text check: accents in a template type and in a private name (R1), and phrases that start with "A" or "I" (R2). EC15 gains four examples.
+- Build round 2, Dev to SA: R1, R2 and both optional remarks are done in `857dcaa`; 501 unit and 81 browser tests pass.
+- Build round 2, SA to Dev: approved at `857dcaa`; R1 and R2 are fixed.
