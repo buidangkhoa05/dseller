@@ -4,7 +4,7 @@ title: Tech stack
 description: Next.js with TypeScript for the frontend, Go for the backend, PostgreSQL for data.
 tags: [decision, tech-stack]
 status: stable
-generated: { by: claude-code/claude-sonnet-5-6, at: "2027-01-01T05:00:44Z" }
+generated: { by: claude-code/claude-sonnet-5-6, at: "2027-01-01T12:30:00Z" }
 ---
 
 # Tech stack
@@ -20,7 +20,8 @@ The iKho stack (.NET and Angular) is not adopted. See the
 
 Image storage is covered in [object storage](./0007-object-storage.md).
 
+Go libraries are proposed in [backend libraries](./0009-backend-libraries.md).
+
 ## Still open
 
-- Go web framework, database access and migration tools
 - Where to host

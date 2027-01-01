@@ -1,6 +1,7 @@
 # Update Log
 
 ## 2027-01-01
+- **Update**: The API now uses PostgreSQL with per-module migrations; proposed the backend libraries.
 - **Decision**: Added the 2027 delivery plan (draft) and started the foundations; login and hosting moved into phase 1.
 - **Update**: Added the SonarQube MCP server for local development.
 - **Decision**: Set code quality, commit and documentation rules; added SonarQube Cloud checks in CI.
