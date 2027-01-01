@@ -25,6 +25,10 @@ and the epic's file in `docs/delivery/planning/` if it exists.
 4. Discuss with the SA. Answer every objection: accept it and change the story, or explain why not.
    You have the last word on scope and priority, the SA on technical design.
 
+## Answering Dev
+Before building, Dev may ask about scope or acceptance criteria. Answer each question with a
+decision and update the story if its wording was unclear.
+
 ## Accepting a story
 Compare QA's evidence with each acceptance criterion. Accept only if every criterion has evidence.
 Otherwise name the criterion that lacks it.

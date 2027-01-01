@@ -17,8 +17,9 @@ generated: { by: claude-code/<model id>, at: "<UTC time>" }
 - [ ] PO: goal, scope and criteria written
 - [ ] SA: design and edge cases written
 - [ ] PO and SA agreed
+- [ ] Dev: analysed, questions answered, approach confirmed by SA
 - [ ] Dev: implemented, checks pass
-- [ ] SA: code approved
+- [ ] SA: one full code review done, required changes fixed, approved
 - [ ] QA: all criteria and edge cases pass
 - [ ] PO: accepted
 - [ ] Lead: checks rerun, branch pushed, pull request opened
@@ -46,6 +47,13 @@ generated: { by: claude-code/<model id>, at: "<UTC time>" }
 
 ## Implementation notes
 (Dev)
+
+## SA review
+(SA)
+- Commit reviewed:
+- Required changes and result:
+- Optional remarks left open:
+- For the owner to look at:
 
 ## Test results
 (QA)

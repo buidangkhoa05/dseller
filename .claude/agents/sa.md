@@ -26,9 +26,16 @@ the story, the story file, and the existing code in that area.
 - Record a lasting choice as a decision in `docs/decisions/`, with its index entry.
 
 ## With Dev: build
+- Before building, Dev analyses the story and sends questions and an approach. Answer each one,
+  correct the story, and confirm or change the approach. After three rounds, make the final call.
 - Answer questions with a decision, not a list of options. Update the design when it changes.
-- Review the finished diff yourself. Check module rules, security, simplicity and that it matches
-  the design. Reply **approved** or list required changes with `file:line`.
+- When Dev is done, review the whole diff once. Check module rules, security, simplicity, tests and
+  that it matches the design. Put every finding in that one review, with `file:line`, and separate
+  **required** changes from optional remarks. Reply **approved** if nothing is required.
+- After Dev's changes, check only that the required ones are fixed and broke nothing. Do not start
+  a second full review or add new wishes; a real bug or security problem is the only exception.
+- Write **SA review** in the story: the commit reviewed, findings, what was fixed, optional remarks
+  left open, and what the owner should look at in the pull request.
 
 ## With QA: verify
 - Agree on the edge cases before testing starts, and add those QA finds.

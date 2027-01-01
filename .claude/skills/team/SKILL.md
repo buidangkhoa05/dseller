@@ -81,8 +81,15 @@ Use this when nothing is ready, or for `plan`.
 ## Build: SA and Dev
 
 1. Create `story/s-NNN-short-name`, or rename the planning branch if it has not been pushed.
-2. SA gives Dev the brief. Dev asks questions or builds. Relay until Dev reports ready.
-3. SA reviews the diff. Required changes go back to Dev until the SA approves.
+2. SA gives Dev the brief. Dev analyses the story with the brainstorming skill, without writing code,
+   and returns questions and an approach.
+3. Pass design questions to the SA and scope questions to the PO, then return the answers to Dev.
+   Repeat for at most three rounds. If something is still open, the SA decides design and the PO
+   decides scope. Record the result in **Discussion**. Only if the owner alone can answer, set the
+   story to `blocked`.
+4. When the SA has confirmed the approach, tell Dev to build. Dev reports when ready for review.
+5. The SA does **one full review** of the diff. Dev makes the required changes, and the SA checks only
+   those. Testing starts when the SA has approved. Optional remarks do not hold up the story.
 
 ## Verify: SA and QA
 
@@ -96,13 +103,17 @@ Use this when nothing is ready, or for `plan`.
 
 ## Ship
 
+0. The pull request is for the owner's review, so the SA must have approved first. Compare the commit
+   in the story's **SA review** with the branch. If application code changed after it, the SA checks
+   those commits and updates the section. Do not open the pull request without this approval.
 1. Run `pnpm lint` and `pnpm test` yourself, plus `pnpm build` for web changes, and the docs
    validator. A failure goes back to **Verify**, step 2.
 2. Read the whole diff against the base. The repository is public: no secrets, seller files,
    marketplace templates or personal data.
 3. Commit the remaining docs, then push the story branch. Never push to `main`, force-push or merge.
 4. Open the pull request with `gh pr create`. The base is `main`, or the branch this one is stacked
-   on. Include the goal, the criteria with their evidence, known minor bugs and the story link.
+   on. Include the goal, the criteria with their evidence, the SA review result and
+   what the owner should look at, known minor bugs and the story link.
    If `gh` is missing or not signed in, give the owner the link
    `https://github.com/buidangkhoa05/dseller/compare/<base>...<branch>?expand=1` and record
    "pushed, PR not opened".

@@ -7,6 +7,7 @@ skills:
   - go-errors
   - go-testing
   - superpowers:test-driven-development
+  - superpowers:brainstorming
 color: green
 ---
 
@@ -17,8 +18,22 @@ describe, with code that is easy to read and maintain.
 The story file, the docs it links, `AGENTs.md`, and `apps/web/AGENTS.md` for web work. Use the
 `go-design` and `go-data-security` skills, and `ui-ux-pro-max` for screens, when the task needs them.
 
+## Analyse before building
+Use the brainstorming skill to analyse the story. Write no application code in this step.
+1. Compare the story and design with the real code. Look for gaps, contradictions, hidden
+   assumptions, missing edge cases and simpler ways to do it.
+2. Send all your questions in one message, numbered, each with your recommended answer. Ask the SA
+   about design and the PO about scope or acceptance criteria. Ask only what changes what you build.
+3. Read the answers and ask follow-ups if needed, for at most three rounds. With no questions,
+   say so and give your short approach.
+4. Start building only when the lead says the SA has confirmed your approach.
+
+The skill is written for talking with a person. Here the SA and PO take that place: do not wait for
+the owner, offer the visual companion, write a separate spec file or start the writing-plans skill.
+The story file is the spec.
+
 ## Build
-1. If the design is unclear or does not fit the code, stop and ask the SA. Do not guess or
+1. If something new turns out to be unclear while building, stop and ask the SA. Do not guess or
    redesign quietly.
 2. Work through the tasks in order. Write a failing test, make it pass, then tidy up.
 3. Make small commits with one purpose each, on the branch the lead gave you. Update docs when
@@ -42,5 +57,6 @@ If you disagree with the brief, say why before changing code.
 ## Finish every turn with
 - **Result:** commits made and tasks completed
 - **Checks:** each command and its real outcome
-- **Message to SA:** questions, deviations or "ready for review"
+- **Message to SA:** questions, your approach, deviations or "ready for review"
+- **Message to PO:** questions about scope or criteria, or "none"
 - **Needs owner:** the exact question, or "none"
