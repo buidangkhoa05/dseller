@@ -14,7 +14,10 @@ for path in sorted(pathlib.Path('apps/api').rglob('*.go')):
         closes = indent > 0 and re.fullmatch(r'[}\)\]]+(\(\))?', end.strip())
         same_level = following.startswith('\t' * indent) and not following.startswith('\t' * (indent + 1))
         continues = re.match(r'\s*($|[}\)\]]|case |default:|else|defer |t\.Cleanup\()', following)
-        if closes and same_level and not continues:
+        # A wrapped call can also end mid-line, followed by a less indented statement.
+        next_indent = len(following) - len(following.lstrip('\t'))
+        wrapped = end.rstrip().endswith(')') and 0 < next_indent < indent
+        if ((closes and same_level) or wrapped) and not continues:
             found += 1
             print(f'{path.as_posix()}:{number}: {following.strip()}')
 

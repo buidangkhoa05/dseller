@@ -44,6 +44,7 @@ func (h *readiness) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.logger.WarnContext(ctx, "database not reachable", "error", err)
 		WriteError(w, http.StatusServiceUnavailable, "unavailable",
 			"the database is not reachable")
+
 		return
 	}
 
