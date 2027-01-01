@@ -8,7 +8,7 @@ x-dseller-state: building
 x-dseller-epic: E01
 x-dseller-depends-on: []
 x-dseller-branch: "story/s-007-startup-migrations-and-jobs"
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T22:33:23Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T22:38:15Z" }
 ---
 
 # S-007: migrations at startup and background jobs
@@ -17,7 +17,7 @@ generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T22:33:23Z" }
 - [x] PO: goal, scope and criteria written
 - [x] SA: design and edge cases written
 - [x] PO and SA agreed
-- [ ] Dev: analysed, questions answered, approach confirmed by SA
+- [x] Dev: analysed, questions answered, approach confirmed by SA
 - [ ] Dev: implemented, checks pass
 - [ ] SA: one full code review done, required changes fixed, approved
 - [ ] QA: all criteria and edge cases pass
@@ -81,10 +81,10 @@ Not tried: `cmd/server` with the runner in it, `pnpm dev`, the browser tests and
 
 | File, in `apps/api` unless it says otherwise | Change |
 |---|---|
-| `internal/platform/database/database.go` | Safe schema creation, shorter lock polling, SQL files in a folder `migrations` |
+| `internal/platform/database/database.go` | Safe schema creation, shorter lock polling, SQL files in a folder `migrations`, and `Close` with a limit |
 | `internal/platform/jobs/migrations/00001_create_job.sql` | New: the table |
 | `internal/platform/jobs/` `migrate.go`, `job.go`, `handlers.go`, `runner.go`, `result.go` | New: `Migrate`; `Type` and `Add`; `Handlers` and `Handle`; the workers; running one job and recording its result |
-| `cmd/server/main.go` | Migrate, listen, run, stop |
+| `cmd/server/main.go`, `serve.go` | Migrate, listen; `serve` starts the runner, serves and stops |
 | `cmd/server/main_test.go` | Uses a throwaway database, no longer the developer's |
 | `compose.yaml`, `package.json`, `.github/workflows/quality.yml` | Build and then start the server; `-race` in both test commands |
 
@@ -131,6 +131,8 @@ func Handle[D any](handlers Handlers, jobType Type[D], handle func(context.Conte
 - `Queryer` has only `QueryRow`, so both `pgx.Tx` and the pool fit. With the caller's transaction, other connections do not see the job before the commit.
 - `Add` refuses an empty type and more than 64 KB of JSON. Jobs carry IDs; files belong in object storage. Its errors never contain the data: do not
   wrap the error of `json.Marshal`, which repeats the text of a type's own `MarshalJSON` error.
+- `Add` replaces invalid UTF-8 in the finished JSON with U+FFFD, before it checks the size. `json.Marshal` does not do this for `json.RawMessage` or a type's own `MarshalJSON`, and
+  PostgreSQL's error would then show bytes of the data.
 - Say at `Type`: use a struct with `int64` or `string`. A `map[string]any` loses digits of large numbers.
 - `Handlers` is a map that `cmd/server` creates and modules fill. `NewRunner` copies it, so a late change has no effect. An empty type, a nil handler or a
   second handler for a type panics, as in `http.ServeMux`: a programmer's mistake, seen at start. Today the map is empty.
@@ -148,10 +150,11 @@ func Handle[D any](handlers Handlers, jobType Type[D], handle func(context.Conte
 - No connection is held while a handler runs. The pool stays at 10.
 - Each handler runs in its own goroutine, which always reports back: a deferred function turns a panic into an error, and `Goexit` leaves a prepared one.
   So neither can end a worker.
-- **Error text:** made with `fmt.Sprint`, which survives an `Error()` that panics. Replace invalid UTF-8 and NUL with U+FFFD, and keep the first 2,000 characters.
-- **Recording** has its own context of 2 seconds. If it fails, go on; the job stays `running`. No second try: S-008 AC10 covers it.
+- **Error text:** made with `fmt.Sprint` in the handler's goroutine, with its own `recover`. `fmt.Sprint` survives most, but not all, `Error()` methods that panic; then the text is
+  "error text could not be read". A panic is stored as `panic: <text>`. Decoding the data happens in this goroutine too. Replace invalid UTF-8 and NUL with U+FFFD, and keep the first 2,000 characters.
+- **Recording** has its own context of 2 seconds. If it fails, or changes no row, go on; the job stays `running`. No second try: S-008 AC10 covers it.
 - **Log:** one line per job with `type`, `id`, `result` (`succeeded`, `failed`, `interrupted`) and `duration`. It always tells
-  the handler's real result. If that could not be recorded, one more line at level error has `type`, `id`, "result not recorded" and the database error. **Never the error or panic text**, because it can contain
+  the handler's real result. If that could not be recorded, one more line at level error has `type`, `id`, "result not recorded" and the database error, if there is one. **Never the error or panic text**, because it can contain
   seller data: it is in the table, found by ID. Errors of the runner's own queries are logged.
 - **Panic position:** for a panic, also log function, file and line of at most 32 calls, read with `runtime.Callers` and `runtime.CallersFrames` in the deferred function.
   Not `debug.Stack`: it also prints arguments as hexadecimal words, so a price or an ID from the data can appear.
@@ -163,9 +166,11 @@ func Handle[D any](handlers Handlers, jobType Type[D], handle func(context.Conte
   PostgreSQL has already saved, and that job would be lost. A claim under way when the stop comes counts as running.
 - `Stop(ctx)` waits for the workers. When `ctx` ends, it cancels the second context; workers then stop waiting for their handler, log `interrupted` and record nothing.
   After a handler returns, check that context first: once it has ended, no result of a handler is recorded, whatever it is. `Stop` returns an error if a job was interrupted.
-- **Every way out of `run` closes the pool with the same limit** of 1 second: a failed or stopped migration, a taken port, failed serving and a normal stop. In QA's trial a plain
+- **`serve(ctx, listener, server, runner)`** starts the runner, serves and stops. Tests call it with their own handler and runner, because `run` has neither a job type nor a slow endpoint.
+- **Every way out of `run` closes the pool with the same limit** of 1 second, with `database.Close(pool)`: a failed first ping in `database.Open`, a failed or stopped migration, a taken port, failed serving and a normal stop. In QA's trial a plain
   `pool.Close` took 15 seconds after a stop during a migration.
-- **Exit code:** 1 when an open request or a job was cut off at the limit, or serving failed; otherwise 0. The runner and the pool are stopped also after an error of the HTTP server.
+- **Exit code:** 1 when an open request or a job was cut off at the limit, or serving failed; otherwise 0. When `Shutdown` returns an error, call `server.Close()`,
+  which cancels the requests that are still open, so that they give their connections back. Then stop the runner and the pool as usual.
 - Log "listening" with the address of the listener, so that tests can use port 0.
 
 | After the stop request | What happens |
@@ -175,7 +180,8 @@ func Handle[D any](handlers Handlers, jobType Type[D], handle func(context.Conte
 | at most 8 s | A result that was just being recorded is saved |
 | at most 9 s | The pool is closed, waiting at most 1 second: `pool.Close` waits for ever for a handler that keeps a connection |
 
-- That stays below the 10 seconds after which Docker kills a container; today's limit alone is 10. When serving fails, the runner stops in the same way, with its own 6 seconds.
+- That stays below the 10 seconds after which Docker kills a container; today's limit alone is 10. When serving fails, the same steps run, with 6 seconds from the failure for open requests and
+  jobs, and the result is always an error.
 - **`compose.yaml`:** `go run` does not pass the stop signal on. Use `sh -c "go build -o /tmp/server ./cmd/server && exec /tmp/server"`.
 
 ### Tests
@@ -215,13 +221,16 @@ lock without a time limit, so a database that stops answering at that moment can
 - EC3: the SQL is wrong, a late lower number appears, or the folder has no SQL: an error that names the schema, and not listening.
   With a failing migration and a taken port, the error is the one of the migration.
 - EC4: an older server starts on a database with newer migrations: it starts.
-- EC5: the database cannot be reached at start: an error within about 10 seconds, and not listening.
+- EC5: the database cannot be reached at start: an error within about 10 seconds, and not listening. Also when it accepts the
+  connection but then does not answer; a stop request then ends the program in under 10 seconds.
 - EC6: the port is taken: the server stops with an error, and waiting jobs stay `waiting`.
-- EC7: data with Vietnamese text, quotes, line breaks and NUL arrives unchanged. Invalid UTF-8 in a string becomes U+FFFD: a documented limit.
+- EC7: data with Vietnamese text, quotes, line breaks and NUL arrives unchanged. Invalid UTF-8 becomes U+FFFD, also from `json.RawMessage` or a
+  type's own `MarshalJSON`: a documented limit.
 - EC8: more than 65,536 bytes of JSON, data that JSON cannot express, a `MarshalJSON` that returns an error containing the data, or an empty type: `Add` returns an error without
   the data, and adds nothing. Exactly 65,536 bytes is accepted.
 - EC9: stored data does not fit the handler's type: failed, and the next job runs.
-- EC10: the handler returns an error, panics, calls `panic(nil)` or `runtime.Goexit`, or its `Error()` panics: failed, and the next job runs.
+- EC10: the handler returns an error, panics, calls `panic(nil)` or `runtime.Goexit`, or its `Error()` panics, also with a value whose own
+  `Error()` panics, or calls `runtime.Goexit`; or the data's own `UnmarshalJSON` panics: failed, and the next job runs.
 - EC11: the error text has NUL, invalid UTF-8 or more than 2,000 Vietnamese letters: recorded, cut between characters.
 - EC12: error and panic texts contain the data, or a handler panics in a function that got a text and a number from the data as arguments: the texts are in the table. The log has neither
   the text nor the number, also not as hexadecimal, but shows the function, file and line of the panic.
@@ -233,15 +242,15 @@ lock without a time limit, so a database that stops answering at that moment can
   Also at once during the wait after a database error. If a claim is under way, the 6 seconds apply.
 - EC17: a stop while a handler does not finish, ignores its context or keeps a connection: the program ends in under 10 seconds with exit code 1,
   and the job stays `running`. A handler that respects its context and returns the cancellation error at the limit is logged as `interrupted`, never recorded as `failed`.
-- EC18: an open request and a running job at the stop: they share the 6 seconds, not one after the other. If the request is cut off, the exit code is 1, and
-  the job is still recorded if it finished in time.
+- EC18: an open request and a running job at the stop: they share the 6 seconds, not one after the other. If the request is cut off, the exit code is 1, its
+  context is cancelled, and the job is still recorded if it finished in time.
 - EC19: `docker compose stop api`: the program stops in order, with exit code 0.
 - EC20: a job added in a transaction that stays open: not run before the commit, and it blocks no other job.
 - EC21: another transaction holds a row lock on the first waiting job: the next waiting job still runs.
 - EC22: a claim is saved but its answer is lost: the job stays `running` without having run, the error is logged, and the runner continues. Accepted here; S-008 picks it up. Checked
   by reading the code.
 - EC23: the stop request comes after the migration but before the runner has started: no job is taken.
-- EC24: serving fails while a job runs: the runner stops as in a normal stop, and the program ends with an error.
+- EC24: serving fails while a job and a request run: both get 6 seconds as in a normal stop, and the program ends with an error.
 
 ## Implementation notes
 (Dev)
@@ -276,3 +285,5 @@ lock without a time limit, so a database that stops answering at that moment can
 - QA to SA, paper check: five gaps (G1 to G5): no time limit for claiming, slow closing after a failed start, a claim whose reply is lost, the log line of a lost result, and the exit code after the limit.
 - Paper check, QA to SA: five gaps, all closed in the design: limits for claiming and closing the pool, a lost claim, the log line of a result that is not recorded, and exit codes. Changed EC2, EC3, EC8 and EC14 to EC18, added EC21 to EC24.
 - QA to SA: the corrected design passes the paper check, with no open points.
+- Dev to SA, before the build: six small points, among them that closing after a failed connection also needs a limit, that an error text can itself crash, and that open requests must be closed at the limit.
+- Analysis, Dev to SA: six questions, all accepted: one limited `Close` in `database`, a testable `serve`, a protected error text, valid UTF-8 in `Add`, closing requests that are cut off, and one way to stop. Changed EC5, EC7, EC10, EC18 and EC24.
