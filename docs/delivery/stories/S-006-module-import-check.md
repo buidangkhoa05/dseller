@@ -4,19 +4,19 @@ title: "S-006: module rules are checked automatically"
 description: A forbidden import between backend modules fails the checks instead of depending on a reviewer.
 tags: [delivery, e01]
 status: draft
-x-dseller-state: draft
+x-dseller-state: building
 x-dseller-epic: E01
 x-dseller-depends-on: []
-x-dseller-branch: ""
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T12:07:00Z" }
+x-dseller-branch: "story/s-006-module-import-check"
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T21:40:48Z" }
 ---
 
 # S-006: module rules are checked automatically
 
 ## Progress
 - [x] PO: goal, scope and criteria written
-- [ ] SA: design and edge cases written
-- [ ] PO and SA agreed
+- [x] SA: design and edge cases written
+- [x] PO and SA agreed
 - [ ] Dev: analysed, questions answered, approach confirmed by SA
 - [ ] Dev: implemented, checks pass
 - [ ] SA: one full code review done, required changes fixed, approved
@@ -33,15 +33,19 @@ imports of another module's `internal/` folder; this story covers the rules it d
 ## Scope
 In: an automated check, run locally and in CI, for these existing rules:
 - `internal/platform` never imports a module
-- Marketplace-neutral modules (catalog, importer, checker, pricing, exporter) do not import a
-  marketplace package
+- Marketplace-neutral modules (every module except `marketplace`; today catalog, importer, checker,
+  pricing and exporter) do not import a marketplace package
 
-Out: new architecture rules, checking SQL for access to another module's tables, other linters or
+To keep both rules from being bypassed through a helper package, only modules and `cmd/server` may import
+a module. For modules other than `marketplace` this is slightly stricter than the architecture text. It is
+the only addition, and the architecture page records it as part of this story.
+
+Out: any other new architecture rule, checking SQL for access to another module's tables, other linters or
 style rules, rules for the web app.
 
 ## Acceptance criteria
-- AC1: A package in `internal/platform` that imports any package in `internal/modules` makes the check
-  fail.
+- AC1: A package in `internal/platform`, or any other package outside `internal/modules` and `cmd/server`,
+  that imports any package in `internal/modules` makes the check fail.
 - AC2: A marketplace-neutral module that imports a package in `internal/modules/marketplace` makes the
   check fail.
 - AC3: The check also covers test files and files with the `integration` build tag.
@@ -53,14 +57,63 @@ style rules, rules for the web app.
   module missing from the list makes the check fail.
 
 ## Technical design
-(SA)
+
+One Go test reads the import lines of every `.go` file in `apps/api` and compares them with two rules. It uses
+only the standard library, and runs with the other backend tests: `pnpm test` (in the container) and the
+existing CI step. No script, workflow or dependency changes.
+
+**File:** `apps/api/internal/architecture/imports_test.go`, with nothing but test code.
+
+**Rules**, each a target and the only directories that may import it, including their subfolders:
+
+| Target | Who may import it |
+|---|---|
+| `internal/modules` | `internal/modules`, `cmd/server` |
+| `internal/modules/marketplace` | `internal/modules/marketplace`, `cmd/server` |
+
+- **No list of modules (AC7).** Every module except `marketplace` counts as neutral, as the architecture says
+  ("no other module imports it"). A new module is covered from its first file.
+- **Direct imports are enough.** Anything outside these lists that imports a module or `marketplace` fails too, such
+  as a helper package `internal/shared`. So there is no allowed package to go through: modules may not pass
+  `marketplace` on, and Go refuses to import `cmd/server` because it is a program.
+- **All files (AC3).** The files are parsed, not built, so test files and every build tag, operating system and
+  `testdata` folder are included. `go list` sees one combination of tags at a time.
+- **Message (AC4).** `file:line:column: <importing package> imports <forbidden package>: <rule>`. All violations are
+  shown at once. A violation of both rules gives two messages.
+- **Module path** is read from `go.mod`, so renaming it cannot silently switch the check off.
+- **Proof that it fails.** The check takes an `fs.FS`. The real test passes `os.DirFS("../..")`; the other tests pass
+  small in-memory trees (`fstest.MapFS`). No forbidden import exists on disk, so `go vet`, SonarQube and the real
+  check never see one.
+- **Cached results.** Go records the files and folders a test opens inside the module. Tried in the container on a
+  Windows folder: adding, changing or removing a file after a cached pass ran the check again.
+
+**Pattern:** none; a table of two rules and plain functions.
+
+**Refused:** `depguard` with golangci-lint (a new tool and configuration for two rules), `go-arch-lint` (a new tool and
+a configuration file of components to maintain), `go list` (one tag combination at a time).
+
+**Risk:** a second program, such as `cmd/worker`, that needs modules fails until it is added to the rules on purpose.
 
 ### Tasks
-- [ ] T1: ...
+- [ ] T1: the check with its in-memory tests and the test on the real code
+- [ ] T2: say in the architecture page, the local environment page and the log that the rules are checked
 
 ## Edge cases
-(SA and QA)
-- EC1: ...
+- EC1: a module that did not exist before, and a package deep inside a module, import `marketplace`: fails, with no
+  list changed.
+- EC2: a forbidden import in `_test.go`, in a file for another operating system, or behind any build tag, also
+  `ignore`: fails.
+- EC3: import with an alias, `_`, `.` or backquotes: fails. The same text in a comment or string: passes.
+- EC4: similar names. `catalog` importing `internal/modules/marketplacefoo` passes; `marketplacefoo` importing
+  `marketplace` fails, and so does `internal/platformfoo` importing a module.
+- EC5: a package outside `platform`, `modules` and `cmd/server` imports a module: fails, so it cannot be a way around.
+- EC6: allowed imports pass: `cmd/server` to every module, one module to another, inside `marketplace`, a module to
+  `platform`, and another repository with the same folder names.
+- EC7: several violations in several files: all are reported in one run.
+- EC8: a `.go` file with unreadable import lines, or a `go.mod` without a module line: fails with the reason, and never
+  passes silently.
+- EC9: after a pass reported as `(cached)`, a forbidden import is added to an existing file or a new folder: the next
+  run fails. After it is removed, the next run passes.
 
 ## Implementation notes
 (Dev)
@@ -89,3 +142,6 @@ style rules, rules for the web app.
 - Round 1, SA to PO: agreed; only `cmd/server` connects `marketplace` to other modules.
 - Round 2, PO to SA: agreed, no change.
 - Round 2, SA to PO: scope and criteria confirmed; a design is needed before building.
+- Round 3, SA to PO: design written. Asked: may only modules and `cmd/server` import a module?
+- Round 3, PO to SA: agreed, yes. It closes the way from `platform` to a module through a helper package. Scope and
+  AC1 now say so; the design is confirmed unchanged.
