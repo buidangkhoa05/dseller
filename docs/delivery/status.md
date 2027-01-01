@@ -4,7 +4,7 @@ title: Delivery status
 description: What the agent team is doing now, the story board, and what waits for the owner.
 tags: [delivery, status]
 status: stable
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T22:33:23Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T22:33:44Z" }
 ---
 
 # Delivery status
@@ -15,8 +15,8 @@ results and discussion. See [how the team works](../decisions/0010-agent-deliver
 ## Now
 
 - **Active story:** [S-007](./stories/S-007-startup-migrations-and-jobs.md) on branch `story/s-007-startup-migrations-and-jobs`
-- **Step:** QA is confirming the corrected S-007 design
-- **Next:** the PO answers one point for S-008, then Dev analyses
+- **Step:** Dev is analysing S-007
+- **Next:** the SA answers Dev's questions, then Dev builds
 
 ## Board
 
@@ -28,7 +28,7 @@ results and discussion. See [how the team works](../decisions/0010-agent-deliver
 | [S-004: one API contract for Go and TypeScript](./stories/S-004-api-contract.md) | E01 | done | - | [pull request 6](https://github.com/buidangkhoa05/dseller/pull/6) |
 | [S-005: the web app calls the API](./stories/S-005-web-calls-api.md) | E01 | done | S-003, S-004 | [pull request 7](https://github.com/buidangkhoa05/dseller/pull/7) |
 | [S-006: module rules are checked automatically](./stories/S-006-module-import-check.md) | E01 | done | - | [pull request 8](https://github.com/buidangkhoa05/dseller/pull/8) |
-| [S-007: migrations at startup and background jobs](./stories/S-007-startup-migrations-and-jobs.md) | E01 | draft | - | |
+| [S-007: migrations at startup and background jobs](./stories/S-007-startup-migrations-and-jobs.md) | E01 | building | - | |
 | [S-008: jobs survive errors and restarts](./stories/S-008-job-retry-and-recovery.md) | E01 | draft | S-007 | |
 | [S-009: the backend stores files in object storage](./stories/S-009-object-storage-adapter.md) | E01 | draft | - | |
 | [S-010: unsafe or oversized images are refused](./stories/S-010-image-upload-limits.md) | E01 | draft | S-009 | |
@@ -54,6 +54,7 @@ The plan lists the known
 
 Newest first, one line per step.
 
+- 2027-01-01T22:33:44Z: QA agreed to the corrected S-007 design; Dev analysing
 - 2027-01-01T22:33:23Z: the SA settled all five gaps in the S-007 design; QA confirming
 - 2027-01-01T22:29:27Z: QA found five gaps in the S-007 design before the build; SA answering
 - 2027-01-01T22:20:02Z: the SA settled the PO's points on S-007; QA checking the design on paper

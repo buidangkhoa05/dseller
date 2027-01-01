@@ -8,7 +8,7 @@ x-dseller-state: draft
 x-dseller-epic: E01
 x-dseller-depends-on: [S-007]
 x-dseller-branch: ""
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T22:20:02Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T22:33:47Z" }
 ---
 
 # S-008: jobs survive errors and restarts
@@ -34,7 +34,7 @@ In:
 - Trying a failed job again, up to a limit, with a growing wait
 - Letting a handler say that trying again is useless, for example for a damaged file
 - Picking up jobs left running by a server that stopped or crashed, also those left by the S-007 version
-- Picking up jobs whose result could not be recorded because the database was away
+- Picking up jobs whose claim or result was lost, for example because the database was away
 
 Out: a screen or command to restart failed jobs, alerts (E17), deleting old jobs, guaranteeing that a
 handler's effects happen only once. A job can run again after a crash, so each handler must be safe to
@@ -59,9 +59,11 @@ repeat; this must be written down for later stories.
   handlers are registered and in the [architecture](../../product/architecture.md).
 - AC9: A job interrupted on its last attempt is not run again. It is recorded as failed, with the reason
   "interrupted".
-- AC10: When a handler ends but its result cannot be recorded because the database is away, the job does not
-  stay running. At most 90 seconds after the database is back, and without a server restart, either the real
-  result is recorded or the job is taken again. The unrecorded run counts as an attempt.
+- AC10: When a claim or a result is lost while the server lives, for example because the database was away, the
+  job does not stay running. At most 90 seconds after the loss, or after the database is back if that is later,
+  and without a server restart, one of these happens: the real result is recorded, the job is taken again by a
+  free worker, or, after its last attempt, it is recorded as failed as in AC9. Every claim counts as an attempt,
+  also when the handler never started.
 - AC11: A job whose type has no handler is tried again like any other failed job, so that a newer server can
   run it. After the last attempt it is recorded as failed, with the reason from S-007 AC8.
 
@@ -69,8 +71,8 @@ repeat; this must be written down for later stories.
 (SA)
 
 Notes from [S-007](./S-007-startup-migrations-and-jobs.md), for this design:
-- S-007 leaves a job `running` when its server is killed, when the shutdown time of 6 seconds ends, and when its
-  result cannot be recorded. Such rows have no claim data, and must be picked up too.
+- S-007 leaves a job `running` when its server is killed, when the shutdown time of 6 seconds ends, and when a
+  claim or result is lost. Such rows have no claim data, and must be picked up too.
 - During a deployment an old server can take a job of a type that only the new one knows (AC11). Say how long the
   waits before the attempts are together, and whether that is enough for old and new servers running side by side.
 - A handler that ends the server, for example by a panic in its own goroutine, stops after the last attempt (AC9).
@@ -114,3 +116,4 @@ Notes from [S-007](./S-007-startup-migrations-and-jobs.md), for this design:
 - Round 2, SA to PO: scope and criteria confirmed; a design is needed before building.
 - From the S-007 design, PO to SA: added AC10 (a result that could not be recorded) and AC11 (unknown job type), and limited AC6 to the time the handler runs. The SA confirms them in the S-008 design.
 - From the S-007 design, SA: S-008 must be released before the first real job type, because a server with the S-007 version does not respect claims or waiting times. The current order ensures this.
+- From QA's check of the S-007 design, PO to SA: accepted; AC10 and the scope now also cover a lost claim and a result lost for another reason, such as busy connections.

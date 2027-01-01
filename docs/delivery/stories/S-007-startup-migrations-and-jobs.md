@@ -4,7 +4,7 @@ title: "S-007: migrations at startup and background jobs"
 description: The server prepares its own database when it starts and can run work in the background.
 tags: [delivery, e01]
 status: draft
-x-dseller-state: draft
+x-dseller-state: building
 x-dseller-epic: E01
 x-dseller-depends-on: []
 x-dseller-branch: "story/s-007-startup-migrations-and-jobs"
@@ -275,3 +275,4 @@ lock without a time limit, so a database that stops answering at that moment can
 - Design, SA to PO: a panic logs only function, file and line (EC12). The owner's database waits for the PO's acceptance. The table and functions still fit S-008 with AC10 and AC11.
 - QA to SA, paper check: five gaps (G1 to G5): no time limit for claiming, slow closing after a failed start, a claim whose reply is lost, the log line of a lost result, and the exit code after the limit.
 - Paper check, QA to SA: five gaps, all closed in the design: limits for claiming and closing the pool, a lost claim, the log line of a result that is not recorded, and exit codes. Changed EC2, EC3, EC8 and EC14 to EC18, added EC21 to EC24.
+- QA to SA: the corrected design passes the paper check, with no open points.
