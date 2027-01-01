@@ -8,7 +8,7 @@ x-dseller-state: building
 x-dseller-epic: E01
 x-dseller-depends-on: [S-002]
 x-dseller-branch: "story/s-003-vietnamese-and-english"
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T16:01:43Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T16:08:53Z" }
 ---
 
 # S-003: Vietnamese and English interface
@@ -313,6 +313,13 @@ Checked by Dev on the owner's computer:
 - **Shown texts:** a page with `const state = "saved"` failed with "saved", and a wrong example address failed with 404.
 - **Switch tests** ran eight times each in parallel without a failure.
 - **`pnpm dev`:** the home page and an unknown address came in both languages, with status 200 and 404.
+
+After QA round 1:
+- **B1, B2 and the false alarm** (`9b24d21`): the rule follows every value of an expression. The test puts 24 kinds of expression in 16 places, and each kind
+  inside every other. 279 tests failed with the previous rule. A new kind is one more line in `kindsOfExpression`.
+- **Also found:** `<p>{...["save"]}</p>` is a node type of its own between tags, so the rule's selector names it too.
+- **B3** (`keepalive`): EC24 has a browser test. It puts a slow server, `e2e/slow-server.ts`, in front of the app, because `page.route()` would hold the
+  request inside the browser. Without `keepalive` it failed five of five times, with it it passed eight of eight.
 
 For QA:
 - **Not checked:** Safari, Firefox, a real phone, a screen reader, and a page restored from the back/forward memory.
