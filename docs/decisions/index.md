@@ -7,3 +7,4 @@
 - [Monorepo](./0005-monorepo.md) - pnpm workspaces with apps/web and apps/api
 - [UI languages, design tokens and assisted UI](./0006-ui-languages-and-design-tokens.md) - Vietnamese and English, indigo tokens, charts and suggestions
 - [Object storage for images](./0007-object-storage.md) - Self-hosted MinIO-compatible storage (Silo)
+- [Code quality and working rules](./0008-code-quality.md) - Readable code, small commits, SonarQube Cloud in CI

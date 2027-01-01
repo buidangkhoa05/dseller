@@ -10,6 +10,18 @@ DSeller (Distributed Seller) helps online sellers prepare a product once and lis
 - The backend is a modular monolith. Follow the module rules in `docs/product/architecture.md`.
 - DSeller is a separate, public git repository next to the iKho folder. iKho's stack and conventions do not apply.
 
+## Code quality
+
+- Write code that is easy to read and to maintain later: clear names, small functions and files, one responsibility each. Prefer simple over clever.
+- Solve design problems with a suitable design pattern, and say which one and why. Do not add a pattern where plain code is clearer.
+- Keep quality up on every change: add tests, run `pnpm lint` and `pnpm test`, and leave no new SonarQube issues. See `docs/decisions/0008-code-quality.md`.
+- For Go, use the `go-*` skills in `.claude/skills/`. Run Go in the container, not on the host.
+
+## Commits and docs
+
+- Split work into small commits with one purpose each, so they are easy to read and review. Keep refactoring, features, tooling and docs apart.
+- Update `docs/` as part of the work whenever behaviour, setup or a decision changes.
+
 ## Commands (from the repository root)
 
 - `pnpm install`, then `pnpm dev`, `pnpm build`, `pnpm lint`, `pnpm test`
