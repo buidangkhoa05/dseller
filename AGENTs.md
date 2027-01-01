@@ -22,6 +22,11 @@ DSeller (Distributed Seller) helps online sellers prepare a product once and lis
 - Split work into small commits with one purpose each, so they are easy to read and review. Keep refactoring, features, tooling and docs apart.
 - Update `docs/` as part of the work whenever behaviour, setup or a decision changes.
 
+## Agent team
+
+- `/team` runs the PO, SA, Dev and QA agents on the next story; `/team status` reports progress. See `docs/decisions/0010-agent-delivery-team.md`.
+- Progress is in `docs/delivery/status.md`. Only the team lead (the session running `/team`) edits that page.
+
 ## Commands (from the repository root)
 
 - `pnpm install`, then `pnpm dev`, `pnpm build`, `pnpm lint`, `pnpm test`
