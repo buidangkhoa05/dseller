@@ -8,7 +8,7 @@ x-dseller-state: building
 x-dseller-epic: E01
 x-dseller-depends-on: [S-002]
 x-dseller-branch: "story/s-003-vietnamese-and-english"
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T15:35:00Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T15:39:35Z" }
 ---
 
 # S-003: Vietnamese and English interface
@@ -18,7 +18,7 @@ generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T15:35:00Z" }
 - [x] SA: design and edge cases written
 - [x] PO and SA agreed
 - [x] Dev: analysed, questions answered, approach confirmed by SA
-- [ ] Dev: implemented, checks pass
+- [x] Dev: implemented, checks pass
 - [ ] SA: one full code review done, required changes fixed, approved
 - [ ] QA: all criteria and edge cases pass
 - [ ] PO: accepted
@@ -174,7 +174,7 @@ check what the seller really sees. There is no list of technical names or texts.
 | A text with an accented letter | Everywhere in the code: also class, error text, `console`, comparison, type, property name, variable name and regular expression |
 | Any text with a letter | Between tags, and in `{...}` between tags; in an attribute whose name shows text |
 | A text that starts with a capital letter | Under such a name as property, class field, constant, default value or assignment, also in a group below it, as in `title: { default: "..." }` |
-| A phrase: a first word of two letters or more that starts with a capital letter, and another word | Everywhere else, also as a property name. Not directly in `new ...Error()`, `new ...Exception()`, `super()` and `console` |
+| A phrase: a first word that starts with a capital letter, and another word. The first word has two letters or more, or is "A" or "I" before a word in small letters | Everywhere else, also as a property name. Not directly in `new ...Error()`, `new ...Exception()`, `super()` and `console` |
 
 - **Names that show text:** `alt`, `label`, `title`, `subtitle`, `text`, `message`, `heading`, `description`, `placeholder`, `caption`, `hint`, `tooltip`,
   `summary`, `children`, `textContent`, `innerHTML`, `__html`, the `aria-` texts, and every name that ends in `Label`, `Title`, `Text`, `Message`,
@@ -262,8 +262,8 @@ text must think of that. E17 must keep the `Cache-Control` header when it choose
 - EC15: `pnpm lint` fails and names file and line for each of these:
   - between tags and in attributes: `<p>Lưu</p>`, `<p>save</p>`, `{on ? "Lưu" : null}`, `` {`${n} products`} ``, `aria-label="save"`, `<Card heading="Lưu">`, `helperText="required"`, `confirmLabel="save"`;
   - under a name that shows text: `metadata = { title: "Save" }`, `{ title: { default: "Save" } }`, `const entries = [{ label: "Home" }]`, `document.title = "Lưu"`, `class A { label = "Save" }`;
-  - a phrase: `return "Save product"`, `const sizes = ["Small size"]`, `<VariantPicker sizes={["Small size"]} />`, `product.style = "Modern look"`, `const transform = (row) => "Draft saved"`, `{ "Product name": p.name }`, `` toast(`Saved ${n} products`) ``;
-  - an accented letter: `new Error("Lưu thất bại")`, `console.log("Lưu")`, `x === "Đã đăng"`, `{ "Đã đăng": 1 }`, `/Lưu/`, `type T = "Mới"`, `before:content-['Mới']`, and `const x = "Mới"` with the accents typed as separate characters (NFD).
+  - a phrase: `return "Save product"`, `const sizes = ["Small size"]`, `<VariantPicker sizes={["Small size"]} />`, `product.style = "Modern look"`, `const transform = (row) => "Draft saved"`, `{ "Product name": p.name }`, `` toast(`Saved ${n} products`) ``, `"A new product"`, `"I agree"`;
+  - an accented letter: `` type T = `Mới ${string}` ``, `class A { #tên = 1 }`, `new Error("Lưu thất bại")`, `console.log("Lưu")`, `x === "Đã đăng"`, `{ "Đã đăng": 1 }`, `/Lưu/`, `type T = "Mới"`, `before:content-['Mới']`, and `const x = "Mới"` with the accents typed as separate characters (NFD).
 
   The accent check fails for `content: "Mới"`, `@apply before:content-['Mới']` and `suffix: " bước"` in a `.css` file.
 - EC16: `pnpm lint` accepts "DSeller", "VI", "EN", `className={cn("flex p-2")}`, `const base = "flex p-2"`, `{ title: "text-lg" }`, `event.key !== "Escape"`, `["Escape", "Enter"]`, `new Error("No files")`, `super("API answered 500")`,
@@ -307,11 +307,32 @@ For QA:
 - **Commit `bd2d8b0` does not pass by itself:** a syntax error in `src/proxy.test.ts` breaks `pnpm test`, `pnpm lint` and `pnpm build`. The next commit, `83a89b2`, repairs it.
 
 ## SA review
-(SA)
-- Commit reviewed:
-- Required changes and result:
-- Optional remarks left open:
-- For the owner to look at:
+- **Commit reviewed:** `bd8ff6f`, range `16d1f64..bd8ff6f`. **Changes required** on 2027-01-01: R1 and R2, both small and in one file.
+- **Required changes and result:**
+  - **R1**, `apps/web/checks/no-interface-text.mjs:93` and `:97`, open: the rule misses an accented letter in a type made from a template
+    (`` type T = `Mới ${string}` ``) and in a private name (`#tên`). AC7 promises every accented letter in the code. The selectors need the node types
+    `TSTemplateLiteralType` and `PrivateIdentifier`, and `textOf` needs both too.
+  - **R2**, `apps/web/checks/no-interface-text.mjs:114`, open, a design gap: phrases that start with "A" or "I", such as "A new product" and "I agree", are missed,
+    and the limits do not name them. They are now in the design and EC15.
+- **Rerun by the SA** on `bd8ff6f`: `pnpm lint`, 497 web unit tests with coverage (97 % of lines), 81 browser tests with the production build, and `pnpm audit` (no known
+  vulnerabilities). About 90 new code forms against the lint rule; both fixes were tried in a copy with all examples of the rule's test. Not rerun: Go tests (no Go code
+  changed), `pnpm dev`, and breaking real files for the other checks.
+- **Security of the proxy and `POST /language`**, tried with about 25 requests against the production build:
+  - Only `vi` and `en` are stored; a line break in the value gives 400. The cookie has `HttpOnly`, `SameSite=Lax`, path `/` and one year.
+  - A forged `Host`, `X-Forwarded-Host` or internal Next.js header never made the server call another address. Addresses such as `//evil.example/` lead back to DSeller.
+  - Pages have `no-store` in both languages, also the data requests of the menu links.
+  - Accepted: another website can send this request and change the language. It can do nothing else, and the seller can switch back.
+- **Experimental `global-not-found`:** accepted. It is used in one file, the Next.js version is exact, and the browser tests check status, first HTML and both languages.
+- **History:** `bd2d8b0` does not pass by itself and is repaired by `83a89b2`. Accepted by the lead.
+- **Optional remarks left open:**
+  - `apps/web/e2e/language-switch.spec.ts:178`: waiting for React's internal name `__reactProps` can break with a React update. It then fails loudly with a timeout, in one helper.
+    A comment there should say so.
+  - `apps/web/e2e/shown-texts.spec.ts:56`: also read `aria-description`, `aria-placeholder`, `aria-roledescription` and `aria-valuetext`, once a screen uses them.
+  - `apps/web/checks/no-interface-text.mjs`: a technical text such as `"GET /products"` is a false alarm. One line with a reason solves it; change the rule only if S-005 meets it often.
+- **For the owner to look at:**
+  - The VI/EN switch on a computer and a phone, and the English texts under Scope.
+  - Switching reloads the page, so typed text is lost. Later forms must think of this.
+  - AC7 lists the texts that no check can find, so reviews must look for them.
 
 ## Test results
 (QA)
@@ -338,3 +359,5 @@ For QA:
 - Design round 2, SA to PO: added. A check compares the browser test's list of pages with the page files and names each difference. The design is final.
 - Build round 1, Dev to SA: the design holds in a trial copy. Four questions, each with a recommendation: accents typed as separate characters, class fields, `HttpOnly` on the language cookie, and one browser test that really waits for the 10 seconds.
 - Build round 1, SA to Dev: all four accepted as recommended and added to the design; approach confirmed, Dev may build.
+- Build round 2, Dev to SA: built in 7 commits, all checks pass on the final commit with 497 unit and 81 browser tests. `bd2d8b0` fails by itself because of a syntax error in a test, repaired in the next commit; the lead keeps the history as it is.
+- Build round 2, SA to Dev: the application code is fine. Two required changes in the text check: accents in a template type and in a private name (R1), and phrases that start with "A" or "I" (R2). EC15 gains four examples.
