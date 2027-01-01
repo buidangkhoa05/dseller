@@ -15,5 +15,20 @@
     "title": "Page not found",
     "explanation": "This address is wrong, or the page no longer exists.",
     "homeLink": "Go to the home page"
+  },
+  "errorPage": {
+    "title": "This page has a problem",
+    "explanation": "You did nothing wrong. Please try again, or come back in a few minutes.",
+    "tryAgain": "Try again"
+  },
+  "serviceStatus": {
+    "checking": "Checking the connection…",
+    "available": "DSeller is available.",
+    "tryAgain": "Try again"
+  },
+  "apiProblem": {
+    "unavailable": "DSeller is temporarily unavailable. Please try again in a few minutes.",
+    "unreachable": "DSeller cannot be reached. Please check your connection, or try again in a few minutes.",
+    "general": "Something went wrong. Please try again."
   }
 }

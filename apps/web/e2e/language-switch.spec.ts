@@ -128,7 +128,9 @@ test("leaves the page alone without a connection, and works when it is back", as
   await typeText(page);
 
   await context.setOffline(true);
-  const failed = page.waitForEvent("requestfailed");
+  const failed = page.waitForEvent("requestfailed", (request) =>
+    request.url().includes("/language?"),
+  );
   await press(page, "EN");
   await failed;
   await expectUntouched(page, "VI");

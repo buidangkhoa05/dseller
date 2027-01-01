@@ -1,6 +1,7 @@
 import { AxeBuilder } from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { languages } from "../src/i18n/languages";
+import { openInState, pageStates } from "./page-states";
 import { pages } from "./pages";
 import { computer, menuButton, phone, storeLanguage, unknownAddress } from "./shell";
 
@@ -32,6 +33,19 @@ for (const language of languages) {
       await menuButton(page).click();
       await expect(page.getByRole("navigation")).toBeVisible();
       await expectNoViolations(page);
+    });
+  }
+
+  for (const state of pageStates) {
+    test(`the state "${state.name}" has no accessibility violation, ${language}`, async ({
+      page,
+    }) => {
+      await openInState(page, state, language);
+
+      for (const size of [computer, phone]) {
+        await page.setViewportSize(size);
+        await expectNoViolations(page);
+      }
     });
   }
 }

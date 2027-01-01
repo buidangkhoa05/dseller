@@ -4,7 +4,7 @@ title: Local development environment
 description: Commands, addresses and local-only logins for running DSeller on a developer machine.
 tags: [development, docker, storage]
 status: draft
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T19:21:05Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T20:40:34Z" }
 ---
 
 # Local development environment
@@ -16,7 +16,7 @@ Next.js downloads the interface font and then serves it itself. The services are
 |---|---|
 | `pnpm dev` | Runs the applications |
 | `pnpm test` | Starts PostgreSQL and runs the web unit tests and the backend tests, including integration tests |
-| `pnpm test:e2e` | Builds the web app and runs the browser tests against it on port 3100. Needs no Docker |
+| `pnpm test:e2e` | Builds the web app and runs the browser tests against it with the real backend. Needs Docker |
 | `pnpm contract:generate` | Writes the Go and TypeScript types from the API contract. Needs Docker |
 | `pnpm db:up` | Starts PostgreSQL |
 | `pnpm storage:up` | Starts object storage and creates the image bucket |
@@ -32,6 +32,11 @@ Next.js downloads the interface font and then serves it itself. The services are
 
 The API reads `DATABASE_URL`, and integration tests create throwaway databases on the server in
 `TEST_DATABASE_URL`. `compose.yaml` sets both.
+
+`API_URL` tells the web app where the backend is. The default is `http://127.0.0.1:8080`, so `pnpm dev` needs no
+setting. It must start with `http://` or `https://`; a path in it is ignored. It is read while the server runs, so one
+build works with every backend. The browser calls `/api/...` on the web app's own address, and the web app removes
+`/api` and forwards the rest: `/api/readyz` goes to `/readyz`.
 
 The storage login is also the local `S3_ACCESS_KEY` and `S3_SECRET_KEY`. The bucket is
 `dseller-images`. See [object storage](../decisions/0007-object-storage.md).
@@ -54,7 +59,22 @@ Install Playwright's Chromium once, and again when Playwright is updated:
 pnpm --filter web exec playwright install chromium
 ```
 
-Port 3100 must be free; `pnpm dev` may keep running. If Smart App Control ever blocks Chromium, use the
+The tests need Docker, for the real backend with PostgreSQL. `pnpm dev` may keep running, but these ports must
+be free:
+
+| Port | What runs there during the tests |
+|---|---|
+| 3100 | The web app, with the real backend |
+| 3101 | The same build, for the tests in which the API fails |
+| 3102 | The real backend, in the container `dseller-e2e-api` |
+| 3103 | An API that gives the wrong answers of `service-status.spec.ts` |
+
+- The tests remove their container at the end. After an interrupted run it may stay; the next run removes it, or
+  `docker rm --force dseller-e2e-api`. The PostgreSQL container keeps running, as after `pnpm test`.
+- They use the local database `dseller` and must only read from it. The first test that writes needs its own database.
+- To repeat `service-status.spec.ts` with `--repeat-each`, add `--workers=1`: its tests share port 3103.
+
+If Smart App Control ever blocks Chromium, use the
 installed Microsoft Edge: add `channel: "msedge"` to the project in `apps/web/playwright.config.ts` on that
 computer only, and do not commit it. Do not turn Smart App Control off.
 
