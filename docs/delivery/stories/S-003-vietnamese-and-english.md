@@ -8,7 +8,7 @@ x-dseller-state: building
 x-dseller-epic: E01
 x-dseller-depends-on: [S-002]
 x-dseller-branch: "story/s-003-vietnamese-and-english"
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T15:10:09Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T15:16:28Z" }
 ---
 
 # S-003: Vietnamese and English interface
@@ -17,7 +17,7 @@ generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T15:10:09Z" }
 - [x] PO: goal, scope and criteria written
 - [x] SA: design and edge cases written
 - [x] PO and SA agreed
-- [ ] Dev: analysed, questions answered, approach confirmed by SA
+- [x] Dev: analysed, questions answered, approach confirmed by SA
 - [ ] Dev: implemented, checks pass
 - [ ] SA: one full code review done, required changes fixed, approved
 - [ ] QA: all criteria and edge cases pass
@@ -148,12 +148,13 @@ and the browser tests show a change at once. Title: `` `${notFound.title} - DSel
 - **Why a full reload:** `router.refresh()` also lost typed text and focus, and left the old page hidden in the document, with
   every `id` twice. A server action without a reload left the page in the old language; with a reload it added an extra step to the Back button.
 - **Why the server sets the cookie:** Safari deletes cookies written by JavaScript after 7 days without a visit.[^webkit] One year, path `/`,
-  `SameSite=Lax`. It holds no secret. The route accepts only `vi` and `en` and answers 400 otherwise; it reads the
+  `SameSite=Lax`, `HttpOnly`, because no script reads it. Not `Secure`: local development uses plain http, and it holds no secret. E17 can decide this for production. The route accepts only `vi` and `en` and answers 400 otherwise; it reads the
   query, not the body, so nobody can send it a large body.
 
 ### Message check (AC6)
 A Vitest test in `checks/`. It takes every key that exists in either file. In each language, its value must be a text that is not empty or a
-group that is not empty. Anything else is listed, as `en: notFound.title`. So it also finds a key that is empty or `null` in **both** files. Two small extra checks:
+group that is not empty. Anything else is listed, as `en: notFound.title`. So it also finds a key that is empty or `null` in **both** files. Three small extra checks:
+- a text that is not in Unicode form NFC, with key and language: our font does not draw such accents, as S-002 found;
 - an English text with a letter outside a to z, which means that Vietnamese was copied and not translated. A real name such as "Việt Nam" goes on a list of
   allowed names, which starts empty;
 - a key that is there twice, where the last one would win silently: the number of keys written in the file must equal the number of keys after parsing.
@@ -172,13 +173,14 @@ check what the seller really sees. There is no list of technical names or texts.
 |---|---|
 | A text with an accented letter | Everywhere in the code: also class, error text, `console`, comparison, type, property name, variable name and regular expression |
 | Any text with a letter | Between tags, and in `{...}` between tags; in an attribute whose name shows text |
-| A text that starts with a capital letter | Under such a name as property, constant, default value or assignment, also in a group below it, as in `title: { default: "..." }` |
+| A text that starts with a capital letter | Under such a name as property, class field, constant, default value or assignment, also in a group below it, as in `title: { default: "..." }` |
 | A phrase: a first word of two letters or more that starts with a capital letter, and another word | Everywhere else, also as a property name. Not directly in `new ...Error()`, `new ...Exception()`, `super()` and `console` |
 
 - **Names that show text:** `alt`, `label`, `title`, `subtitle`, `text`, `message`, `heading`, `description`, `placeholder`, `caption`, `hint`, `tooltip`,
   `summary`, `children`, `textContent`, `innerHTML`, `__html`, the `aria-` texts, and every name that ends in `Label`, `Title`, `Text`, `Message`,
   `Heading`, `Description` or `Placeholder`.
 - **In `{...}` and in such a value** the rule looks through conditions, `??`, `&&`, `+`, templates, lists and groups, but not into calls: `{formatDate(d, "short")}` is fine.
+- **Accents typed as separate characters** (Unicode NFD, for example from macOS) count too: the rule and the accent check turn a text into NFC first.
 - **Exceptions:** "DSeller" inside any text, "VI" and "EN" alone, `%s`, character entities, and comments. Tests are not checked.
 - **False alarm:** one line `// eslint-disable-next-line dseller/no-interface-text -- reason`. It is visible in the review, and never allowed for a text that a seller reads.
 
@@ -214,7 +216,7 @@ Except for the last point, all of them are texts **without accents**:
 `i18n/vi.json` and `i18n/en.json`, by exact path, skip the colour name rule and only that rule. They are JSON, so they can hold no styles or code.
 
 ### Tests
-- **Unit:** `toLanguage`, proxy, route, switch (request, reload, failure, second press, no answer), home page and not-found page in both languages, and the checks.
+- **Unit:** `toLanguage`, proxy, route, switch (request, reload, failure, second press, no answer, stopped reload), home page and not-found page in both languages, and the checks.
   Test the rule with ESLint's `Linter` and the parser from `eslint-config-next/typescript`; `typescript-eslint` itself cannot be imported here.
   Replace `next/root-params`, `next/headers` and the font with `vi.mock`. A server component is tested with `render(await Home())`,
   and the whole document with `renderToStaticMarkup`. This worked.
@@ -256,12 +258,12 @@ text must think of that. E17 must keep the `Cache-Control` header when it choose
 - EC13: In both languages, no sideways scroll at 320, 375, 768 and 1280 px, and no axe violation on the home and not-found pages.
 - EC14: The message check fails, and names key and language, for: a key missing in `en`, a key missing in `vi`, a missing group, `""`, `" "`, `null`, a list, an empty group, and a
   text where the other language has a group; also when both files have the same empty value. It also fails for a Vietnamese text in `en.json` and for a key that is there twice.
-  It accepts a final line break, CRLF, a number as key and `\u00a0`.
+  It fails too for "Mới" in NFD form in `vi.json`. It accepts a final line break, CRLF, a number as key and `\u00a0`.
 - EC15: `pnpm lint` fails and names file and line for each of these:
   - between tags and in attributes: `<p>Lưu</p>`, `<p>save</p>`, `{on ? "Lưu" : null}`, `` {`${n} products`} ``, `aria-label="save"`, `<Card heading="Lưu">`, `helperText="required"`, `confirmLabel="save"`;
-  - under a name that shows text: `metadata = { title: "Save" }`, `{ title: { default: "Save" } }`, `const entries = [{ label: "Home" }]`, `document.title = "Lưu"`;
+  - under a name that shows text: `metadata = { title: "Save" }`, `{ title: { default: "Save" } }`, `const entries = [{ label: "Home" }]`, `document.title = "Lưu"`, `class A { label = "Save" }`;
   - a phrase: `return "Save product"`, `const sizes = ["Small size"]`, `<VariantPicker sizes={["Small size"]} />`, `product.style = "Modern look"`, `const transform = (row) => "Draft saved"`, `{ "Product name": p.name }`, `` toast(`Saved ${n} products`) ``;
-  - an accented letter: `new Error("Lưu thất bại")`, `console.log("Lưu")`, `x === "Đã đăng"`, `{ "Đã đăng": 1 }`, `/Lưu/`, `type T = "Mới"`, `before:content-['Mới']`.
+  - an accented letter: `new Error("Lưu thất bại")`, `console.log("Lưu")`, `x === "Đã đăng"`, `{ "Đã đăng": 1 }`, `/Lưu/`, `type T = "Mới"`, `before:content-['Mới']`, and `const x = "Mới"` with the accents typed as separate characters (NFD).
 
   The accent check fails for `content: "Mới"`, `@apply before:content-['Mới']` and `suffix: " bước"` in a `.css` file.
 - EC16: `pnpm lint` accepts "DSeller", "VI", "EN", `className={cn("flex p-2")}`, `const base = "flex p-2"`, `{ title: "text-lg" }`, `event.key !== "Escape"`, `["Escape", "Enter"]`, `new Error("No files")`, `super("API answered 500")`,
@@ -271,8 +273,8 @@ text must think of that. E17 must keep the `Cache-Control` header when it choose
   any other file, also `other/vi.json`.
 - EC18: The font draws both languages, and the browser asks no other server for anything.
 - EC19: The console shows no error, including hydration errors, on the home page in both languages. A 404 for `/favicon.ico` does not count: DSeller has no icon yet.
-- EC20: `POST /language` gets no answer: the page stays as it is, and the switch works again after 10 seconds at the latest.
-- EC21: The language is stored, but the seller stops the reload: the page stays as it is, and the switch works again after 10 seconds at the latest.
+- EC20: `POST /language` gets no answer: the page stays as it is, and the switch works again after 10 seconds at the latest. One browser test really waits for this.
+- EC21: The language is stored, but the seller stops the reload: the page stays as it is, and the switch works again after 10 seconds at the latest. Unit test, and by hand by QA.
 - EC22: On every page and the not-found page, in both languages, every shown text comes from the message file of that language. The test fails when a page shows `const state = "saved"`.
 - EC23: A new page, such as `src/app/[language]/san-pham/[id]/page.tsx`, that is not in the list of the browser test makes `pnpm test` fail, and the message names
   `/san-pham/[id]`. The same happens for a page in a folder such as `(nhom)`, and for a page in the list that no longer exists.
@@ -310,3 +312,5 @@ text must think of that. E17 must keep the `Cache-Control` header when it choose
 - Design round 2, SA to QA and PO: the text check has a new basis that reports only what is certain, plus a browser test that compares shown texts with the message file. QA's ordinary API client gives no false alarm now. M1, L2 and the PO's points A and B are in. The PO must agree to new wording for AC7, new limits, and storing the choice again when the selected language is pressed (L1).
 - Design round 2, PO to SA: new AC7 wording, limits and L1 accepted. One addition: CI must fail when a page is missing from the browser test, so a forgotten page cannot lose its protection. Removing an example from EC15 needs the PO's agreement.
 - Design round 2, SA to PO: added. A check compares the browser test's list of pages with the page files and names each difference. The design is final.
+- Build round 1, Dev to SA: the design holds in a trial copy. Four questions, each with a recommendation: accents typed as separate characters, class fields, `HttpOnly` on the language cookie, and one browser test that really waits for the 10 seconds.
+- Build round 1, SA to Dev: all four accepted as recommended and added to the design; approach confirmed, Dev may build.

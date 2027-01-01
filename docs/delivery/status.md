@@ -4,7 +4,7 @@ title: Delivery status
 description: What the agent team is doing now, the story board, and what waits for the owner.
 tags: [delivery, status]
 status: stable
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T15:10:10Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T15:17:24Z" }
 ---
 
 # Delivery status
@@ -15,8 +15,8 @@ results and discussion. See [how the team works](../decisions/0010-agent-deliver
 ## Now
 
 - **Active story:** [S-003](./stories/S-003-vietnamese-and-english.md) on branch `story/s-003-vietnamese-and-english`
-- **Step:** Dev is analysing the design; no code yet
-- **Next:** the SA and PO answer Dev's questions
+- **Step:** Dev is building tasks T1 to T5
+- **Next:** the SA reviews the whole diff once
 
 ## Board
 
@@ -49,6 +49,8 @@ The plan lists the known
 
 Newest first, one line per step.
 
+- 2027-01-01T15:17:24Z: the SA confirmed Dev's approach; Dev building S-003
+- 2027-01-01T15:16:07Z: Dev analysed S-003 and asked four small questions
 - 2027-01-01T15:10:10Z: the S-003 design is final; Dev analysing
 - 2027-01-01T15:08:26Z: the PO accepted the revised S-003 design, with one addition
 - 2027-01-01T15:06:50Z: the SA revised the S-003 design with a simpler text check; PO deciding
