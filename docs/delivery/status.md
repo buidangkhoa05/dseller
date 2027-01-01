@@ -4,7 +4,7 @@ title: Delivery status
 description: What the agent team is doing now, the story board, and what waits for the owner.
 tags: [delivery, status]
 status: stable
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T21:32:56Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T22:02:56Z" }
 ---
 
 # Delivery status
@@ -14,9 +14,9 @@ results and discussion. See [how the team works](../decisions/0010-agent-deliver
 
 ## Now
 
-- **Active story:** [S-005](./stories/S-005-web-calls-api.md) on branch `story/s-005-web-calls-api`
-- **Step:** S-005 is done; S-006 starts next
-- **Next:** the SA designs S-006
+- **Active story:** [S-006](./stories/S-006-module-import-check.md) on branch `story/s-006-module-import-check`
+- **Step:** S-006 is done; the next story starts
+- **Next:** the SA designs the next story
 
 ## Board
 
@@ -27,7 +27,7 @@ results and discussion. See [how the team works](../decisions/0010-agent-deliver
 | [S-003: Vietnamese and English interface](./stories/S-003-vietnamese-and-english.md) | E01 | done | S-002 | [pull request 5](https://github.com/buidangkhoa05/dseller/pull/5) |
 | [S-004: one API contract for Go and TypeScript](./stories/S-004-api-contract.md) | E01 | done | - | [pull request 6](https://github.com/buidangkhoa05/dseller/pull/6) |
 | [S-005: the web app calls the API](./stories/S-005-web-calls-api.md) | E01 | done | S-003, S-004 | [pull request 7](https://github.com/buidangkhoa05/dseller/pull/7) |
-| [S-006: module rules are checked automatically](./stories/S-006-module-import-check.md) | E01 | draft | - | |
+| [S-006: module rules are checked automatically](./stories/S-006-module-import-check.md) | E01 | done | - | [pull request 8](https://github.com/buidangkhoa05/dseller/pull/8) |
 | [S-007: migrations at startup and background jobs](./stories/S-007-startup-migrations-and-jobs.md) | E01 | draft | - | |
 | [S-008: jobs survive errors and restarts](./stories/S-008-job-retry-and-recovery.md) | E01 | draft | S-007 | |
 | [S-009: the backend stores files in object storage](./stories/S-009-object-storage-adapter.md) | E01 | draft | - | |
@@ -42,6 +42,7 @@ results and discussion. See [how the team works](../decisions/0010-agent-deliver
 - Review and merge [pull request 5](https://github.com/buidangkhoa05/dseller/pull/5) (S-003) after pull request 4.
 - Review and merge [pull request 6](https://github.com/buidangkhoa05/dseller/pull/6) (S-004) after pull request 5.
 - Review and merge [pull request 7](https://github.com/buidangkhoa05/dseller/pull/7) (S-005) after pull request 6.
+- Review and merge [pull request 8](https://github.com/buidangkhoa05/dseller/pull/8) (S-006) after pull request 7.
 - Before the first pilot shop: listen to the home page with a real screen reader and try Firefox. The agents could test neither.
 - Recommended: enable the ruleset for `main` and require the `quality` check. Today GitHub still allows merging
   when it fails.
@@ -53,6 +54,17 @@ The plan lists the known
 
 Newest first, one line per step.
 
+- 2027-01-01T22:02:56Z: S-006 done: QA passed it, the PO accepted it and [pull request 8](https://github.com/buidangkhoa05/dseller/pull/8) is ready for review
+- 2027-01-01T22:02:08Z: QA passed S-006 with no bugs; CI passed on the draft [pull request 8](https://github.com/buidangkhoa05/dseller/pull/8)
+- 2027-01-01T21:52:56Z: the SA approved S-006; QA testing started
+- 2027-01-01T21:51:36Z: Dev split the file in S-006; SA checking it
+- 2027-01-01T21:50:13Z: the SA reviewed S-006 and asked to split one long file; no change in behaviour
+- 2027-01-01T21:47:33Z: Dev finished S-006; SA review started
+- 2027-01-01T21:43:38Z: the SA closed the gaps Dev found; Dev building S-006
+- 2027-01-01T21:42:23Z: Dev found a way around the S-006 rules before the build; SA answering
+- 2027-01-01T21:40:48Z: the PO confirmed the S-006 design and widened AC1: only modules and `cmd/server` may import a module; Dev analysing
+- 2027-01-01T21:39:58Z: the SA designed S-006 as one small Go test without a new tool; PO confirming
+- 2027-01-01T21:33:41Z: S-006 started, stacked on pull request 7; SA designing
 - 2027-01-01T21:32:56Z: S-005 done: QA passed it, the PO accepted it and [pull request 7](https://github.com/buidangkhoa05/dseller/pull/7) is ready for review
 - 2027-01-01T21:31:23Z: QA passed S-005 with no bugs; CI passed on the draft [pull request 7](https://github.com/buidangkhoa05/dseller/pull/7)
 - 2027-01-01T21:08:24Z: the SA approved S-005; QA testing started

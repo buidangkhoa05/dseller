@@ -4,7 +4,7 @@ title: Local development environment
 description: Commands, addresses and local-only logins for running DSeller on a developer machine.
 tags: [development, docker, storage]
 status: draft
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T20:40:34Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T21:45:46Z" }
 ---
 
 # Local development environment
@@ -15,7 +15,7 @@ Next.js downloads the interface font and then serves it itself. The services are
 | Command (repository root) | What it does |
 |---|---|
 | `pnpm dev` | Runs the applications |
-| `pnpm test` | Starts PostgreSQL and runs the web unit tests and the backend tests, including integration tests |
+| `pnpm test` | Starts PostgreSQL and runs the web unit tests and the backend tests, including integration tests and the check of the [module rules](../product/architecture.md) |
 | `pnpm test:e2e` | Builds the web app and runs the browser tests against it with the real backend. Needs Docker |
 | `pnpm contract:generate` | Writes the Go and TypeScript types from the API contract. Needs Docker |
 | `pnpm db:up` | Starts PostgreSQL |
