@@ -4,7 +4,7 @@ title: Delivery status
 description: What the agent team is doing now, the story board, and what waits for the owner.
 tags: [delivery, status]
 status: stable
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T22:02:56Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T22:20:02Z" }
 ---
 
 # Delivery status
@@ -14,9 +14,9 @@ results and discussion. See [how the team works](../decisions/0010-agent-deliver
 
 ## Now
 
-- **Active story:** [S-006](./stories/S-006-module-import-check.md) on branch `story/s-006-module-import-check`
-- **Step:** S-006 is done; the next story starts
-- **Next:** the SA designs the next story
+- **Active story:** [S-007](./stories/S-007-startup-migrations-and-jobs.md) on branch `story/s-007-startup-migrations-and-jobs`
+- **Step:** QA is checking the S-007 design on paper
+- **Next:** the SA answers and briefs Dev
 
 ## Board
 
@@ -54,6 +54,10 @@ The plan lists the known
 
 Newest first, one line per step.
 
+- 2027-01-01T22:20:02Z: the SA settled the PO's points on S-007; QA checking the design on paper
+- 2027-01-01T22:18:05Z: the PO confirmed the S-007 design and asked that no job data can reach the log through a crash report
+- 2027-01-01T22:16:35Z: the SA designed S-007 after trying it in a prototype; PO confirming
+- 2027-01-01T22:03:41Z: S-007 started, stacked on pull request 8; SA designing
 - 2027-01-01T22:02:56Z: S-006 done: QA passed it, the PO accepted it and [pull request 8](https://github.com/buidangkhoa05/dseller/pull/8) is ready for review
 - 2027-01-01T22:02:08Z: QA passed S-006 with no bugs; CI passed on the draft [pull request 8](https://github.com/buidangkhoa05/dseller/pull/8)
 - 2027-01-01T21:52:56Z: the SA approved S-006; QA testing started
