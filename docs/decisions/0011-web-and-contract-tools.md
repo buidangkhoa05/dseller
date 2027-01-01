@@ -4,7 +4,7 @@ title: Web test and API contract tools
 description: Vitest and Playwright for the web app, and one OpenAPI file that generates Go and TypeScript types.
 tags: [decision, tech-stack, frontend, testing, api]
 status: draft
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T15:34:13Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T19:21:05Z" }
 sources:
   - id: openapi-typescript
     resource: https://github.com/openapi-ts/openapi-typescript
@@ -33,14 +33,15 @@ The story that adds a tool moves it to "In use".
   - Unknown addresses use Next.js's experimental `global-not-found`, because the usual way sends an empty first HTML.
   - **Interface text in the code** is found by a small ESLint rule of our own. It reports only what is certain, and a browser test compares
     the shown texts with the message files. `react/jsx-no-literals` skips conditions, constants and metadata.
-
-## Chosen, not in use yet
-
 - **API contract (S-004):** one OpenAPI 3.0 file, `apps/api/contract/openapi.yaml`, written by hand.
+  `pnpm contract:generate` writes the types of both sides, and CI fails when they do not match the contract.
 - **Go types (S-004):** `oapi-codegen`, models only, run in the Go container. Routes stay in `net/http`.
 - **TypeScript types (S-004):** `@hey-api/openapi-ts`, types only, with an exact version because it is below 1.0.
   `openapi-typescript` is in maintenance mode.[^openapi-typescript]
-- **Contract tests (S-004):** `kin-openapi`, in Go tests only.
+- **Contract tests (S-004):** `kin-openapi`, in Go tests only. They compare the real answers with the contract.
+
+## Chosen, not in use yet
+
 - **Browser to API (S-005):** through the web app's own address under `/api`, forwarded to the backend. This
   needs no CORS. The backend address is read when the server starts.
 

@@ -31,6 +31,7 @@ DSeller (Distributed Seller) helps online sellers prepare a product once and lis
 
 - `pnpm install`, then `pnpm dev`, `pnpm build`, `pnpm lint`, `pnpm test`
 - `pnpm test:e2e` runs the browser tests. It needs Chromium, installed once: see `docs/development/local-environment.md`.
+- `pnpm contract:generate` writes the Go and TypeScript types from `apps/api/contract/openapi.yaml`. It needs Docker. Never edit the generated files.
 - `pnpm storage:up` starts object storage (S3 API on 127.0.0.1:9000, console on 127.0.0.1:9001) and creates the image bucket.
 - `pnpm db:up` starts PostgreSQL on 127.0.0.1:5433. `pnpm dev`, `pnpm test` and `pnpm db:up` need Docker Desktop.
 - Go runs and is tested in a container because Windows Smart App Control blocks locally built programs. Do not turn it off or work around it without asking.

@@ -8,7 +8,7 @@ x-dseller-state: building
 x-dseller-epic: E01
 x-dseller-depends-on: []
 x-dseller-branch: "story/s-004-api-contract"
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T19:16:40Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T19:26:04Z" }
 ---
 
 # S-004: one API contract for Go and TypeScript
@@ -18,7 +18,7 @@ generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T19:16:40Z" }
 - [x] SA: design and edge cases written
 - [x] PO and SA agreed
 - [x] Dev: analysed, questions answered, approach confirmed by SA
-- [ ] Dev: implemented, checks pass
+- [x] Dev: implemented, checks pass
 - [ ] SA: one full code review done, required changes fixed, approved
 - [ ] QA: all criteria and edge cases pass
 - [ ] PO: accepted
@@ -103,11 +103,11 @@ will share one contract file and one Go package, so one agent at a time changes 
 [plan](../../product/plan-2027.md) already says.
 
 ### Tasks
-- [ ] T1: add the contract file, `.gitattributes` and the test that validates it and the current answers (commit 1)
-- [ ] T2: generate the Go types and use them in `httpserver`, with `server_test.go` unchanged (commit 2)
-- [ ] T3: generate the TypeScript types, leave them out of lint and the colour check, and add the root command (commit 3)
-- [ ] T4: add the CI check and the SonarQube exclusions (commit 4)
-- [ ] T5: move the tools to "in use" in decision 0011, and document the command (commit 5)
+- [x] T1: add the contract file, `.gitattributes` and the test that validates it and the current answers (commit 1)
+- [x] T2: generate the Go types and use them in `httpserver`, with `server_test.go` unchanged (commit 2)
+- [x] T3: generate the TypeScript types, leave them out of lint and the colour check, and add the root command (commit 3)
+- [x] T4: add the CI check and the SonarQube exclusions (commit 4)
+- [x] T5: move the tools to "in use" in decision 0011, and document the command (commit 5)
 
 ## Edge cases
 - EC1: The contract is not valid OpenAPI, or refers to a schema that does not exist: the test fails, and so does the
@@ -131,7 +131,18 @@ will share one contract file and one Go package, so one agent at a time changes 
   hand-written file next to the generated folder still does.
 
 ## Implementation notes
-(Dev)
+Built as designed in T1 to T5. After a change of the contract, run `pnpm contract:generate` (needs Docker) and commit the result.
+
+- **Contract test:** `contract_test.go` has one table for the real answers, one for unknown routes, and two with wrong answers that must be
+  refused. Each of those was seen to fail for its own reason.
+- **Health answer in Go:** `contract.HealthStatusStatusOk`. The generator joins the schema and field names, hence the double "Status".
+- **500 after a panic** has the error shape but is not in the contract. S-005 must not assume that only listed statuses arrive.
+- **`gofmt` on Windows** lists files that Git checked out with CRLF. Check their content with LF instead.
+
+For QA:
+- The CI step was run from `quality.yml` in a clone on Windows, not on GitHub. The first pull request run shows it there.
+- To try AC6, change an answer in `server.go` in a way that still compiles. Removing the last use of the `contract` import only gives a
+  build error, which proves nothing.
 
 ## SA review
 (SA)

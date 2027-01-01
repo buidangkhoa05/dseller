@@ -4,7 +4,7 @@ title: Local development environment
 description: Commands, addresses and local-only logins for running DSeller on a developer machine.
 tags: [development, docker, storage]
 status: draft
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T13:44:28Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T19:21:05Z" }
 ---
 
 # Local development environment
@@ -17,6 +17,7 @@ Next.js downloads the interface font and then serves it itself. The services are
 | `pnpm dev` | Runs the applications |
 | `pnpm test` | Starts PostgreSQL and runs the web unit tests and the backend tests, including integration tests |
 | `pnpm test:e2e` | Builds the web app and runs the browser tests against it on port 3100. Needs no Docker |
+| `pnpm contract:generate` | Writes the Go and TypeScript types from the API contract. Needs Docker |
 | `pnpm db:up` | Starts PostgreSQL |
 | `pnpm storage:up` | Starts object storage and creates the image bucket |
 | `pnpm db:down` | Stops the containers; data is kept |
@@ -37,6 +38,13 @@ The storage login is also the local `S3_ACCESS_KEY` and `S3_SECRET_KEY`. The buc
 
 **Local only.** This repository is public, so never use these values anywhere else. Production
 needs its own secrets, kept out of the repository, and a limited access key for the backend.
+
+## API contract
+
+`apps/api/contract/openapi.yaml` describes the API. After a change, run `pnpm contract:generate` and commit the
+result. Never edit the generated files, or add files next to them, in `apps/api/internal/platform/contract/` and
+`apps/web/src/lib/api/generated/`: CI deletes both folders, generates them again and fails on any difference.
+In the contract, set `additionalProperties: false` on every object, so that the tests also find an extra field.
 
 ## Browser tests
 
