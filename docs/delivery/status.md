@@ -4,7 +4,7 @@ title: Delivery status
 description: What the agent team is doing now, the story board, and what waits for the owner.
 tags: [delivery, status]
 status: stable
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T20:20:37Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T20:26:47Z" }
 ---
 
 # Delivery status
@@ -15,8 +15,8 @@ results and discussion. See [how the team works](../decisions/0010-agent-deliver
 ## Now
 
 - **Active story:** [S-005](./stories/S-005-web-calls-api.md) on branch `story/s-005-web-calls-api`
-- **Step:** QA is confirming the corrected S-005 design
-- **Next:** Dev analyses S-005
+- **Step:** Dev is building S-005
+- **Next:** the SA reviews the change
 
 ## Board
 
@@ -26,7 +26,7 @@ results and discussion. See [how the team works](../decisions/0010-agent-deliver
 | [S-002: design tokens and page layout](./stories/S-002-design-tokens-and-layout.md) | E01 | done | S-001 | [pull request 4](https://github.com/buidangkhoa05/dseller/pull/4) |
 | [S-003: Vietnamese and English interface](./stories/S-003-vietnamese-and-english.md) | E01 | done | S-002 | [pull request 5](https://github.com/buidangkhoa05/dseller/pull/5) |
 | [S-004: one API contract for Go and TypeScript](./stories/S-004-api-contract.md) | E01 | done | - | [pull request 6](https://github.com/buidangkhoa05/dseller/pull/6) |
-| [S-005: the web app calls the API](./stories/S-005-web-calls-api.md) | E01 | draft | S-003, S-004 | |
+| [S-005: the web app calls the API](./stories/S-005-web-calls-api.md) | E01 | building | S-003, S-004 | |
 | [S-006: module rules are checked automatically](./stories/S-006-module-import-check.md) | E01 | draft | - | |
 | [S-007: migrations at startup and background jobs](./stories/S-007-startup-migrations-and-jobs.md) | E01 | draft | - | |
 | [S-008: jobs survive errors and restarts](./stories/S-008-job-retry-and-recovery.md) | E01 | draft | S-007 | |
@@ -51,6 +51,9 @@ The plan lists the known
 
 Newest first, one line per step.
 
+- 2027-01-01T20:26:47Z: the SA confirmed Dev's approach; Dev building S-005
+- 2027-01-01T20:25:30Z: Dev analysed S-005 and asked four design questions
+- 2027-01-01T20:21:12Z: QA agreed to the corrected S-005 design; Dev analysing
 - 2027-01-01T20:20:37Z: the SA settled all six gaps in the S-005 design; QA confirming
 - 2027-01-01T20:16:20Z: QA tried the S-005 design in a prototype and found six gaps before the build; SA answering
 - 2027-01-01T20:07:54Z: the PO confirmed the S-005 design and improved two texts; QA checking the design on paper

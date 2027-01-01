@@ -4,11 +4,11 @@ title: "S-005: the web app calls the API"
 description: The home page shows whether DSeller is available, through the first call generated from the contract.
 tags: [delivery, e01]
 status: draft
-x-dseller-state: draft
+x-dseller-state: building
 x-dseller-epic: E01
 x-dseller-depends-on: [S-003, S-004]
 x-dseller-branch: "story/s-005-web-calls-api"
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T20:20:37Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T20:25:50Z" }
 ---
 
 # S-005: the web app calls the API
@@ -17,7 +17,7 @@ generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T20:20:37Z" }
 - [x] PO: goal, scope and criteria written
 - [x] SA: design and edge cases written
 - [x] PO and SA agreed
-- [ ] Dev: analysed, questions answered, approach confirmed by SA
+- [x] Dev: analysed, questions answered, approach confirmed by SA
 - [ ] Dev: implemented, checks pass
 - [ ] SA: one full code review done, required changes fixed, approved
 - [ ] QA: all criteria and edge cases pass
@@ -93,7 +93,7 @@ Not tried: GitHub Actions, a screen reader, `pnpm dev` with both applications, a
 | `apps/web/src/app/[language]/error.tsx`, `apps/web/src/app/global-error.tsx` | New: the error pages |
 | `apps/web/src/app/font.ts`, `components/root-document.tsx` | The font moves to its own file, because `global-error.tsx` needs it too |
 | `apps/web/src/i18n/vi.json`, `en.json` | Groups `serviceStatus`, `apiProblem`, `errorPage` |
-| `apps/web/playwright.config.ts`, `apps/web/e2e/` | Two web servers, `start-api.ts`, `service-status.spec.ts`, `error-page.spec.ts`, `page-states.ts` |
+| `apps/web/playwright.config.ts`, `apps/web/e2e/` | Two web servers, `start-api.ts`, `api.spec.ts`, `service-status.spec.ts`, `error-page.spec.ts`, `page-states.ts` |
 
 Unit tests go next to the new files. `quality.yml`, `compose.yaml` and the Go code do not change.
 
@@ -129,12 +129,14 @@ Unit tests go next to the new files. `quality.yml`, `compose.yaml` and the Go co
 ### Service status (AC1 to AC4)
 - A client component with two states: the result (none means "checking") and the number of the attempt. The first HTML already shows "checking".
 - An effect with the attempt as dependency calls `getReadiness()`. Its cleanup makes an old answer count for nothing and sets the result back to none,
-  so the page also checks again when the seller comes back to it.
+  so the page also checks again when the seller comes back to it. A second effect, with only a cleanup, sets the attempt back to 1 when the page is left: Next.js can keep a
+  hidden page, and coming back is then a first check again, without the button and the minimum time.
 - **At least 1 second of "checking" after a press**, next to the request and not after it, so the limit of 10 seconds stays. Otherwise a fast second failure shows "checking" for
   1 to 3 ms, and nobody notices it. The first check has no minimum.
 - The text is in an element with `role="status"` that always exists, so that a screen reader announces each change. The button is outside it.
 - **The button** appears after the first failure and stays in place while checking again, with `aria-disabled="true"`, a muted look and no effect. Not `disabled`: that
-  loses the focus. It disappears after a success; only if it had the focus then, focus moves to the text (`tabIndex={-1}`).
+  loses the focus. It disappears after a success; only if it had the focus then, focus moves to the text (`tabIndex={-1}`),
+  after the result is drawn with `flushSync`, so that the text with the focus is already the new one.
 - **A press** clears the result itself, and does not leave that to the cleanup, which runs too late for a quick double click. It sets the attempt to the
   shown number plus one, not with an updater function, so presses before the next drawing count as one.
 - The state is told by the text, not by colour alone. Use `text-success`, `text-warning` and `text-danger`.
@@ -155,7 +157,7 @@ Unit tests go next to the new files. `quality.yml`, `compose.yaml` and the Go co
 - `error.tsx` stays inside the layout, so menu, language and colours are there. Its button calls `retry()`.
 - `global-error.tsx` replaces the whole document, so it imports `globals.css` and the font, sets `lang="vi"`, and reads the texts from `vi.json` directly,
   without the language provider, which may be what failed. Title: `errorPage.title` and " - DSeller". Its button reloads the page.
-- Both use `role="alert"` and one `h1`, and never show `error`. Next.js already writes it to the server log or the browser console.
+- Both use `role="alert"` and one `h1`. In `global-error.tsx` the role is on an element inside `<main>`, because on `<main>` it would replace the landmark. Both never show `error`. Next.js already writes it to the server log or the browser console.
 - **Limits:** when a page fails while it is being sent, its status is 200, not 500. Without a connection, "try again" ends on the browser's own offline page. If
   `global-error.tsx` itself fails, the Next.js default page is the last resort.
 
@@ -176,6 +178,7 @@ Unit tests go next to the new files. `quality.yml`, `compose.yaml` and the Go co
 - It works next to `pnpm dev` and uses the local database `dseller`, as `pnpm test` does. That is safe because `/readyz` only reads. **The first
   browser test that writes data needs its own database.**
 - **All tests on port 3100 use the real backend**, not only the one for AC1: the test for an empty browser console fails without an API.
+- **Forwarding to the real backend** (`api.spec.ts`, port 3100): `/api/readyz` gives 200 and `/api/khong-co` the backend's 404 in the error shape (EC11).
 - **Failures with the real forwarding** (`service-status.spec.ts`, port 3101): API stopped and started again, 503, the wrong answers of EC2, and one test of 10
   seconds that opens two pages, one without an answer and one with an endless body. Only this file uses port 3103, and the tests of a file run one after another.
   With `--repeat-each` they do not, so use `--workers=1` there; a comment in the file says so. The replaceable API closes open connections when it stops.
@@ -187,7 +190,9 @@ Unit tests go next to the new files. `quality.yml`, `compose.yaml` and the Go co
   "try again" then gets correct data and must recover. For EC15 change the data requests (header `rsc`) too, so that the cause stays. Always wait for the error page, because the
   status throws only while it reads `messages.serviceStatus.<key>` directly, without copying the group.
 - **Texts and accessibility:** `page-states.ts` lists checking, available, unavailable, unreachable, general, error page and global error page, each with the way to open it (`page.route`
-  is fine here). `shown-texts.spec.ts` and `accessibility.spec.ts` open each in both languages; the global error page is always compared with `vi.json`. Wait
+  is fine here). `shown-texts.spec.ts` and `accessibility.spec.ts` open each in both languages; each state names the text that must be found and the language of
+  its texts, always `vi` for the global error page. Only there, the comparison leaves out the page's `description`, which stays from the failed page and no seller sees. The accessibility test checks
+  both sizes in one visit, and `layout.spec.ts` opens each state at 320 px (EC17). Wait
   for the expected text, not for `networkidle`, which never comes while checking. Colours, accents, messages and lint cover the new files without a change, and the page list stays the same.
 
 Risks:
@@ -271,3 +276,6 @@ Risks:
 - Round 3, SA to QA and PO: all six gaps settled in the design. "Checking" lasts at least 1 second after "try again" (G1); the button stays, without effect, while checking, tried in a copy (G2); both
   guards and cleanups made exact (G3, G5, G6); the identifier may be in the HTML source (G4). EC21 to EC25 added. One difference with QA: a held Enter key may start a new check
   each second. The PO's request about `/api` is in "Forwarding". No criterion changed.
+- Round 5, QA to SA: agreed; QA will check by hand whether Back in a normal browser shows an old failure (EC24).
+- Round 6, Dev to SA: design can be built; asked about coming back to the page, the text test of the global error page, a small API test and the 320 px check.
+- Round 6, SA to Dev: all four recommendations accepted and added to the design, as are Dev's additions; approach confirmed, build can start. Coming back to the page must send exactly one request.
