@@ -6,4 +6,7 @@ __pycache__/
 node_modules/
 .next/
 bin/
+coverage/
 coverage.out
+test-results/
+playwright-report/
