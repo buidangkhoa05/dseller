@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { languages } from "../src/i18n/languages";
+import { openInState, pageStates } from "./page-states";
 import {
   computer,
   menu,
@@ -25,6 +26,17 @@ for (const language of languages) {
       }
 
       await addToContent(page, { text: "x".repeat(400) });
+      expect(await sidewaysScroll(page)).toBe(0);
+    });
+  }
+
+  for (const state of pageStates) {
+    test(`does not scroll sideways at 320 px in the state "${state.name}", ${language}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 320, height: 700 });
+      await openInState(page, state, language);
+
       expect(await sidewaysScroll(page)).toBe(0);
     });
   }

@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { languages } from "../src/i18n/languages";
-import { messagesFor } from "../src/i18n/messages";
+import { messagesFor, type Messages } from "../src/i18n/messages";
+import { openInState, pageStates } from "./page-states";
 import { pages } from "./pages";
 import { storeLanguage, unknownAddress } from "./shell";
 
@@ -35,10 +36,26 @@ for (const language of languages) {
       const shownTexts = await findShownTexts(page);
       expect(shownTexts).toContain(messages.shell.skipToContent); // the search finds something
 
-      const knownTexts = new Set([...listTexts(messages), ...sameInEveryLanguage]);
-      expect(shownTexts.filter((text) => !knownTexts.has(text))).toEqual([]);
+      expect(unknownTexts(shownTexts, messages)).toEqual([]);
     });
   }
+
+  for (const state of pageStates) {
+    test(`the state "${state.name}" shows only known texts, ${language}`, async ({ page }) => {
+      const messages = await openInState(page, state, language);
+
+      const shownTexts = await findShownTexts(page);
+      expect(shownTexts).toContain(state.expectedText(messages)); // the search finds something
+
+      expect(unknownTexts(shownTexts, messages)).toEqual([]);
+    });
+  }
+}
+
+function unknownTexts(shownTexts: string[], messages: Messages): string[] {
+  const knownTexts = new Set([...listTexts(messages), ...sameInEveryLanguage]);
+
+  return shownTexts.filter((text) => !knownTexts.has(text));
 }
 
 type MessageGroup = { [key: string]: string | MessageGroup };
