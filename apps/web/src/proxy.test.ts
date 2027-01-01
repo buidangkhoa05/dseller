@@ -11,7 +11,7 @@ test.each([
   ["/san-pham/5?sort=name", "dseller-language=en", "/en/san-pham/5?sort=name"],
   ["/en", "dseller-language=en", "/en/en"],
   ["/language", "", "/vi/language"],
-])("sends %s with cookie "%s" to %s", (address, cookie, target) => {
+])("sends %s with the cookie '%s' to %s", (address, cookie, target) => {
   const response = proxy(request(address, { cookie, "accept-language": "en" }));
 
   expect(response.headers.get("x-middleware-rewrite")).toBe(`http://localhost${target}`);
