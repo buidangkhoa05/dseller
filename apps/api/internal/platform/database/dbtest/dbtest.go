@@ -27,6 +27,7 @@ func New(t *testing.T) *pgxpool.Pool {
 	if err != nil || serverURL.Host == "" {
 		t.Fatal("TEST_DATABASE_URL must be a postgres:// URL")
 	}
+
 	admin, err := pgx.Connect(ctx, serverURL.String())
 	if err != nil {
 		t.Fatalf("connect to test server: %v", err)
@@ -49,5 +50,6 @@ func New(t *testing.T) *pgxpool.Pool {
 		t.Fatalf("open test database: %v", err)
 	}
 	t.Cleanup(pool.Close)
+
 	return pool
 }

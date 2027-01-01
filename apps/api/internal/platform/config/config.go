@@ -15,8 +15,10 @@ func Load(getenv func(string) string) (Config, error) {
 	if cfg.DatabaseURL == "" {
 		return Config{}, errors.New("DATABASE_URL is not set")
 	}
+
 	if cfg.Addr == "" {
 		cfg.Addr = "127.0.0.1:8080"
 	}
+
 	return cfg, nil
 }

@@ -32,12 +32,15 @@ func Open(ctx context.Context, url string) (*pgxpool.Pool, error) {
 	if err != nil {
 		return nil, fmt.Errorf("create database pool: %w", err)
 	}
+
 	pingCtx, cancel := context.WithTimeout(ctx, connectTimeout)
 	defer cancel()
+
 	if err := pool.Ping(pingCtx); err != nil {
 		pool.Close()
 		return nil, fmt.Errorf("reach database: %w", err)
 	}
+
 	return pool, nil
 }
 
@@ -54,6 +57,7 @@ func Migrate(ctx context.Context, pool *pgxpool.Pool, schema string, files fs.FS
 	if err != nil {
 		return fmt.Errorf("create migration lock: %w", err)
 	}
+
 	db := stdlib.OpenDBFromPool(pool)
 	defer func() { _ = db.Close() }()
 
@@ -63,8 +67,10 @@ func Migrate(ctx context.Context, pool *pgxpool.Pool, schema string, files fs.FS
 	if err != nil {
 		return fmt.Errorf("load migrations of %s: %w", schema, err)
 	}
+
 	if _, err := provider.Up(ctx); err != nil {
 		return fmt.Errorf("migrate %s: %w", schema, err)
 	}
+
 	return nil
 }
