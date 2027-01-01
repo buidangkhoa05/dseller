@@ -53,7 +53,7 @@ jobs:
 
       - name: Test the backend with coverage
         working-directory: apps/api
-        run: go test -tags integration -coverprofile=coverage.out ./...
+        run: go test -tags integration -coverpkg=./... -coverprofile=coverage.out ./...
 
       - name: SonarQube Cloud scan
         if: env.HAS_SONAR_TOKEN == 'true'
