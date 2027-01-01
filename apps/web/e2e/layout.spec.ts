@@ -1,36 +1,41 @@
 import { expect, test, type Page } from "@playwright/test";
-import { computer, menu, menuButton, menuLink, phone } from "./shell";
+import { languages } from "../src/i18n/languages";
+import { computer, menu, menuButton, menuLink, phone, storeLanguage } from "./shell";
 
-for (const width of [320, 375, 768, 1280]) {
-  test(`does not scroll sideways at ${width} px`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 700 });
-    await page.goto("/");
-    expect(await sidewaysScroll(page)).toBe(0);
-
-    if (await menuButton(page).isVisible()) {
-      await menuButton(page).click();
-      await expect(menu(page)).toBeVisible();
+for (const language of languages) {
+  for (const width of [320, 375, 768, 1280]) {
+    test(`does not scroll sideways at ${width} px, ${language}`, async ({ page, context }) => {
+      await storeLanguage(context, language);
+      await page.setViewportSize({ width, height: 700 });
+      await page.goto("/");
       expect(await sidewaysScroll(page)).toBe(0);
-    }
 
-    await addToContent(page, { text: "x".repeat(400) });
-    expect(await sidewaysScroll(page)).toBe(0);
-  });
-}
+      if (await menuButton(page).isVisible()) {
+        await menuButton(page).click();
+        await expect(page.getByRole("navigation")).toBeVisible();
+        expect(await sidewaysScroll(page)).toBe(0);
+      }
 
-for (const [device, viewport] of Object.entries({ phone, computer })) {
-  test(`writes no error to the console on a ${device}`, async ({ page }) => {
-    const errors: string[] = [];
-    page.on("console", (message) => {
-      if (message.type() === "error") errors.push(message.text());
+      await addToContent(page, { text: "x".repeat(400) });
+      expect(await sidewaysScroll(page)).toBe(0);
     });
-    page.on("pageerror", (error) => errors.push(error.message));
-    await page.setViewportSize(viewport);
+  }
 
-    await page.goto("/", { waitUntil: "networkidle" });
+  for (const [device, viewport] of Object.entries({ phone, computer })) {
+    test(`writes no error to the console on a ${device}, ${language}`, async ({ page, context }) => {
+      await storeLanguage(context, language);
+      const errors: string[] = [];
+      page.on("console", (message) => {
+        if (message.type() === "error") errors.push(message.text());
+      });
+      page.on("pageerror", (error) => errors.push(error.message));
+      await page.setViewportSize(viewport);
 
-    expect(errors).toEqual([]);
-  });
+      await page.goto("/", { waitUntil: "networkidle" });
+
+      expect(errors).toEqual([]);
+    });
+  }
 }
 
 test.describe("on a computer", () => {
@@ -88,7 +93,13 @@ test.describe("on a computer", () => {
   test("shows a focus mark on every element", async ({ page }) => {
     await page.goto("/");
 
-    expect(await tabThroughPage(page)).toEqual(["Chuyển đến nội dung", "DSeller", "Trang chủ"]);
+    expect(await tabThroughPage(page)).toEqual([
+      "Chuyển đến nội dung",
+      "DSeller",
+      "VI",
+      "EN",
+      "Trang chủ",
+    ]);
   });
 
   test("leaves focus on a followed menu link", async ({ page }) => {
@@ -119,7 +130,13 @@ test.describe("on a phone", () => {
   });
 
   test("shows a focus mark on every element, and skips the closed menu", async ({ page }) => {
-    expect(await tabThroughPage(page)).toEqual(["Chuyển đến nội dung", "Menu", "DSeller"]);
+    expect(await tabThroughPage(page)).toEqual([
+      "Chuyển đến nội dung",
+      "Menu",
+      "DSeller",
+      "VI",
+      "EN",
+    ]);
 
     await page.reload(); // starts at the top again
     await menuButton(page).click();

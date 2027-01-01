@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { LanguageSwitch } from "@/components/app-shell/language-switch";
 import { MenuLinks } from "@/components/app-shell/menu-links";
 import { useLanguage } from "@/i18n/language-provider";
 
@@ -61,6 +62,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <Link href="/" onNavigate={goToContent} className="text-lg font-semibold">
           DSeller
         </Link>
+        <LanguageSwitch />
       </header>
 
       <nav
