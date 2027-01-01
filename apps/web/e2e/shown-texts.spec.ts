@@ -6,6 +6,17 @@ import { storeLanguage, unknownAddress } from "./shell";
 
 const sameInEveryLanguage = ["DSeller", "VI", "EN"];
 
+const shownAttributes = [
+  "alt",
+  "title",
+  "placeholder",
+  "aria-label",
+  "aria-description",
+  "aria-placeholder",
+  "aria-roledescription",
+  "aria-valuetext",
+];
+
 const openedPages = [
   ...Object.values(pages).map((address) => ({ address, status: 200 })),
   { address: unknownAddress, status: 404 },
@@ -40,7 +51,7 @@ function listTexts(group: MessageGroup): string[] {
 
 /** Every text that a reader or assistive technology can get, also from a closed menu. */
 function findShownTexts(page: Page) {
-  return page.evaluate(() => {
+  return page.evaluate((attributes) => {
     const texts = [
       document.title.replace(/ - DSeller$/, ""),
       document.querySelector("meta[name='description']")?.getAttribute("content"),
@@ -53,11 +64,11 @@ function findShownTexts(page: Page) {
     }
 
     for (const element of document.querySelectorAll("body *")) {
-      for (const attribute of ["aria-label", "title", "alt", "placeholder"]) {
+      for (const attribute of attributes) {
         texts.push(element.getAttribute(attribute));
       }
     }
 
     return texts.flatMap((text) => text?.trim() || []);
-  });
+  }, shownAttributes);
 }

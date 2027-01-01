@@ -175,6 +175,7 @@ async function waitForScripts(page: Page) {
   await page.waitForFunction(() => {
     const button = document.querySelector("[aria-pressed]");
 
+    // Internal to React, so an update of React may need another sign here.
     return button && Object.keys(button).some((key) => key.startsWith("__reactProps"));
   });
 }

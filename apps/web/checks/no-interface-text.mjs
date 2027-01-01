@@ -90,11 +90,12 @@ export const noInterfaceText = {
       AssignmentPattern: (node) => checkNamed(node.left, node.right),
       AssignmentExpression: (node) => checkNamed(node.left.property ?? node.left, node.right),
 
-      ":matches(Literal, TemplateLiteral)"(node) {
+      ":matches(Literal, TemplateLiteral, TSTemplateLiteralType)"(node) {
         check(node, hasAccentedLetter);
         if (!isForDevelopers(node)) check(node, isPhrase);
       },
-      ":matches(Identifier, JSXIdentifier)": (node) => check(node, hasAccentedLetter),
+      ":matches(Identifier, JSXIdentifier, PrivateIdentifier)": (node) =>
+        check(node, hasAccentedLetter),
     };
   },
 };
@@ -107,11 +108,13 @@ function startsWithCapital(text) {
   return /^\P{L}*\p{Lu}/u.test(text);
 }
 
-/** "Save product", but not "M4 6h16", "Content-Type" or "flex p-2". */
+/** "Save product" and "A new product", but not "M4 6h16", "Content-Type" or "flex p-2". */
 function isPhrase(text) {
-  const [firstWord, ...otherWords] = text.split(/\s+/).filter(hasLetter);
+  const otherWords = text.split(/\s+/).filter(hasLetter).slice(1);
 
-  return /^\P{L}*\p{Lu}\p{L}/u.test(firstWord ?? "") && otherWords.some(startsWithLetter);
+  return (
+    /^\P{L}*(?:\p{Lu}\p{L}|[AI]\s+\p{Ll}{2})/u.test(text) && otherWords.some(startsWithLetter)
+  );
 }
 
 function startsWithLetter(word) {
@@ -130,8 +133,10 @@ function textOf(node) {
   switch (node.type) {
     case "Identifier":
     case "JSXIdentifier":
+    case "PrivateIdentifier":
       return node.name;
     case "TemplateLiteral":
+    case "TSTemplateLiteralType":
       // A digit stands for each inserted value, so that it is no letter and no space.
       return node.quasis.map((part) => part.value.cooked).join("0");
     default:
