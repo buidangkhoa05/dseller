@@ -4,7 +4,7 @@ title: Delivery status
 description: What the agent team is doing now, the story board, and what waits for the owner.
 tags: [delivery, status]
 status: stable
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T14:32:04Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T16:20:32Z" }
 ---
 
 # Delivery status
@@ -14,9 +14,9 @@ results and discussion. See [how the team works](../decisions/0010-agent-deliver
 
 ## Now
 
-- **Active story:** [S-002](./stories/S-002-design-tokens-and-layout.md) on branch `story/s-002-design-tokens-and-layout`
-- **Step:** S-002 is done; [pull request 4](https://github.com/buidangkhoa05/dseller/pull/4) waits for the owner's review
-- **Next:** the SA designs S-003
+- **Active story:** none
+- **Step:** S-003 is done. The run is paused: three story pull requests are unmerged, which is the limit
+- **Next:** after the owner merges at least one story pull request, continue with `/team all`: build S-004, which is ready
 
 ## Board
 
@@ -24,7 +24,7 @@ results and discussion. See [how the team works](../decisions/0010-agent-deliver
 |---|---|---|---|---|
 | [S-001: web tests run locally and in CI](./stories/S-001-web-tests-in-ci.md) | E01 | done | - | [pull request 3](https://github.com/buidangkhoa05/dseller/pull/3) |
 | [S-002: design tokens and page layout](./stories/S-002-design-tokens-and-layout.md) | E01 | done | S-001 | [pull request 4](https://github.com/buidangkhoa05/dseller/pull/4) |
-| [S-003: Vietnamese and English interface](./stories/S-003-vietnamese-and-english.md) | E01 | draft | S-002 | |
+| [S-003: Vietnamese and English interface](./stories/S-003-vietnamese-and-english.md) | E01 | done | S-002 | [pull request 5](https://github.com/buidangkhoa05/dseller/pull/5) |
 | [S-004: one API contract for Go and TypeScript](./stories/S-004-api-contract.md) | E01 | ready | - | |
 | [S-005: the web app calls the API](./stories/S-005-web-calls-api.md) | E01 | draft | S-003, S-004 | |
 | [S-006: module rules are checked automatically](./stories/S-006-module-import-check.md) | E01 | draft | - | |
@@ -39,6 +39,7 @@ results and discussion. See [how the team works](../decisions/0010-agent-deliver
 - Review and merge [pull request 2](https://github.com/buidangkhoa05/dseller/pull/2), the plan for E01.
 - Review and merge [pull request 3](https://github.com/buidangkhoa05/dseller/pull/3) (S-001) after pull request 2.
 - Review and merge [pull request 4](https://github.com/buidangkhoa05/dseller/pull/4) (S-002) after pull request 3.
+- Review and merge [pull request 5](https://github.com/buidangkhoa05/dseller/pull/5) (S-003) after pull request 4.
 - Recommended: enable the ruleset for `main` and require the `quality` check. Today GitHub still allows merging
   when it fails.
 
@@ -49,6 +50,28 @@ The plan lists the known
 
 Newest first, one line per step.
 
+- 2027-01-01T16:20:32Z: S-003 done: PO accepted it and [pull request 5](https://github.com/buidangkhoa05/dseller/pull/5) is ready for review; run paused at three unmerged story pull requests
+- 2027-01-01T16:19:07Z: the PO accepted B4 as an exception, and S-003 if QA confirms EC25
+- 2027-01-01T16:17:39Z: the SA recommends accepting B4; PO deciding
+- 2027-01-01T16:16:22Z: QA passed S-003, with one minor bug open (B4); CI passed on the fix
+- 2027-01-01T16:12:36Z: the SA approved the S-003 fixes; QA retesting
+- 2027-01-01T16:09:57Z: Dev fixed the text check and the language request; SA reviewing
+- 2027-01-01T16:01:43Z: the PO confirmed the fix; Dev building it
+- 2027-01-01T16:00:58Z: the SA wrote the fix brief for S-003
+- 2027-01-01T15:55:17Z: QA failed S-003 on AC7: the text check misses text inside templates (fix round 1); CI passed
+- 2027-01-01T15:45:31Z: the SA approved S-003; QA testing started
+- 2027-01-01T15:42:17Z: Dev made the two required changes; SA checking them
+- 2027-01-01T15:40:44Z: the SA reviewed S-003 and asked for two small changes in the text check
+- 2027-01-01T15:36:50Z: Dev finished S-003; SA review started
+- 2027-01-01T15:17:24Z: the SA confirmed Dev's approach; Dev building S-003
+- 2027-01-01T15:16:07Z: Dev analysed S-003 and asked four small questions
+- 2027-01-01T15:10:10Z: the S-003 design is final; Dev analysing
+- 2027-01-01T15:08:26Z: the PO accepted the revised S-003 design, with one addition
+- 2027-01-01T15:06:50Z: the SA revised the S-003 design with a simpler text check; PO deciding
+- 2027-01-01T14:58:13Z: QA checked the S-003 design on paper and found gaps before the build
+- 2027-01-01T14:51:54Z: the PO confirmed S-003 except for two points; QA checking the design
+- 2027-01-01T14:49:47Z: the SA designed S-003; PO confirming
+- 2027-01-01T14:33:04Z: S-003 started, stacked on pull request 4; SA designing
 - 2027-01-01T14:32:04Z: S-002 done: PO accepted it and [pull request 4](https://github.com/buidangkhoa05/dseller/pull/4) is ready for review
 - 2027-01-01T14:30:38Z: QA passed S-002 after two fix rounds
 - 2027-01-01T14:28:07Z: the SA approved the redesigned colour check; QA retesting

@@ -1,8 +1,9 @@
 import { expect, test } from "@playwright/test";
-import { menu, menuLink, phone } from "./shell";
+import { languages } from "../src/i18n/languages";
+import { menu, menuLink, sidewaysScroll, storeLanguage, unknownAddress } from "./shell";
 
 test.beforeEach(async ({ page }) => {
-  const response = await page.goto("/khong-co");
+  const response = await page.goto(unknownAddress);
 
   expect(response?.status()).toBe(404);
 });
@@ -33,10 +34,16 @@ test("keeps the light colours when the computer uses a dark theme", async ({ pag
   await expect(page.locator("body")).toHaveCSS("color", "rgb(23, 22, 58)");
 });
 
-test("does not scroll sideways on a phone", async ({ page }) => {
-  await page.setViewportSize(phone);
+for (const language of languages) {
+  test(`does not scroll sideways, ${language}`, async ({ page, context }) => {
+    await storeLanguage(context, language);
+    await page.reload();
+    await expect(page.locator("html")).toHaveAttribute("lang", language);
 
-  expect(
-    await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
-  ).toBe(0);
-});
+    for (const width of [320, 375, 768, 1280]) {
+      await page.setViewportSize({ width, height: 700 });
+
+      expect(await sidewaysScroll(page), `${width} px`).toBe(0);
+    }
+  });
+}

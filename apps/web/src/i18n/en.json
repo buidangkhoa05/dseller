@@ -1,0 +1,19 @@
+{
+  "shell": {
+    "skipToContent": "Skip to content",
+    "menuButton": "Menu",
+    "mainMenu": "Main menu",
+    "language": "Language"
+  },
+  "menu": {
+    "home": "Home"
+  },
+  "home": {
+    "summary": "Prepare a product once, list it on several marketplaces."
+  },
+  "notFound": {
+    "title": "Page not found",
+    "explanation": "This address is wrong, or the page no longer exists.",
+    "homeLink": "Go to the home page"
+  }
+}

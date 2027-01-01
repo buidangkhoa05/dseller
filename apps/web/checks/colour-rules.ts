@@ -1,6 +1,6 @@
-import { readdirSync, readFileSync } from "node:fs";
-import { join, relative, sep } from "node:path";
 import tailwindColours from "tailwindcss/colors";
+import { messageFiles } from "./message-rules";
+import { readTextFiles } from "./text-files";
 
 /** The only file that may hold literal colours and primitive tokens. */
 const tokensFile = "app/tokens.css";
@@ -77,7 +77,8 @@ const nameInAnyCase = { name: "colour name", pattern: new RegExp(colourName, "gi
 export function findColourProblems(file: string, text: string): string[] {
   // These files hold hardly any ordinary text, so "Red" is a colour there.
   const nameRule = /\.(?:css|svg)$/.test(file) ? nameInAnyCase : nameInLowercase;
-  const fileRules = [...rules, nameRule];
+  // "Kem tan nhanh" is ordinary text in a message file.
+  const fileRules = messageFiles.includes(file) ? rules : [...rules, nameRule];
 
   return text.split(/\r?\n/).flatMap((line, index) => {
     const decodedLine = decode(line);
@@ -101,26 +102,9 @@ function decode(line: string): string {
   );
 }
 
-/** Checks every text file below the folder. Fails when there is none, so a wrong path is noticed. */
+/** Checks every text file below the folder. */
 export function findColourProblemsInFolder(folder: string): string[] {
-  const files = listFiles(folder).filter((file) => file !== tokensFile);
-  if (files.length === 0) {
-    throw new Error(`No files to check in ${folder}`);
-  }
+  const files = readTextFiles(folder, (file) => file !== tokensFile);
 
-  return files.flatMap((file) => {
-    const text = readFileSync(join(folder, file), "utf8");
-
-    return isBinary(text) ? [] : findColourProblems(file, text);
-  });
-}
-
-function listFiles(folder: string): string[] {
-  return readdirSync(folder, { recursive: true, withFileTypes: true })
-    .filter((entry) => entry.isFile())
-    .map((entry) => relative(folder, join(entry.parentPath, entry.name)).split(sep).join("/"));
-}
-
-function isBinary(text: string): boolean {
-  return text.includes("\0");
+  return files.flatMap(({ file, text }) => findColourProblems(file, text));
 }
