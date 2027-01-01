@@ -4,7 +4,7 @@ title: Delivery status
 description: What the agent team is doing now, the story board, and what waits for the owner.
 tags: [delivery, status]
 status: stable
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T11:32:58Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T12:30:48Z" }
 ---
 
 # Delivery status
@@ -15,16 +15,24 @@ results and discussion. See [how the team works](../decisions/0010-agent-deliver
 ## Now
 
 - **Active story:** none
-- **Step:** not started
-- **Next:** the PO and SA split what remains of epic E01 of the
-  [delivery plan](../product/plan-2027.md) into stories. Part of it was already built on
-  `feat/2027-foundations` outside the team; they check what is left.
+- **Step:** planning of epic E01 is finished; the pull request waits for the owner's review
+- **Next:** build S-001, then design S-002. S-004 is also ready
 
 ## Board
 
 | Story | Epic | State | Depends on | Pull request |
 |---|---|---|---|---|
-| No stories yet | | | | |
+| [S-001: web tests run locally and in CI](./stories/S-001-web-tests-in-ci.md) | E01 | ready | - | |
+| [S-002: design tokens and page layout](./stories/S-002-design-tokens-and-layout.md) | E01 | draft | S-001 | |
+| [S-003: Vietnamese and English interface](./stories/S-003-vietnamese-and-english.md) | E01 | draft | S-002 | |
+| [S-004: one API contract for Go and TypeScript](./stories/S-004-api-contract.md) | E01 | ready | - | |
+| [S-005: the web app calls the API](./stories/S-005-web-calls-api.md) | E01 | draft | S-003, S-004 | |
+| [S-006: module rules are checked automatically](./stories/S-006-module-import-check.md) | E01 | draft | - | |
+| [S-007: migrations at startup and background jobs](./stories/S-007-startup-migrations-and-jobs.md) | E01 | draft | - | |
+| [S-008: jobs survive errors and restarts](./stories/S-008-job-retry-and-recovery.md) | E01 | draft | S-007 | |
+| [S-009: the backend stores files in object storage](./stories/S-009-object-storage-adapter.md) | E01 | draft | - | |
+| [S-010: unsafe or oversized images are refused](./stories/S-010-image-upload-limits.md) | E01 | draft | S-009 | |
+| [S-011: two worktrees run side by side](./stories/S-011-parallel-worktrees.md) | E01 | draft | S-005, S-009 | |
 
 ## Waiting for the owner
 
@@ -35,4 +43,9 @@ Nothing raised by the team yet. The plan lists the known
 
 Newest first, one line per step.
 
+- 2027-01-01T12:30:48Z: PO and SA agreed on 11 stories for E01; S-001 and S-004 are ready
+- 2027-01-01T12:28:51Z: PO accepted all requested changes; SA confirming
+- 2027-01-01T12:27:04Z: SA reviewed all 11 stories and designed S-001 and S-004; PO answering
+- 2027-01-01T12:09:06Z: PO drafted S-001 to S-011; SA review started
+- 2027-01-01T12:04:41Z: planning of E01 started; PO drafting stories
 - 2027-01-01T11:32:58Z: team set up; no work started

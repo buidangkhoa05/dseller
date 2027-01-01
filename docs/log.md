@@ -1,6 +1,9 @@
 # Update Log
 
 ## 2027-01-01
+- **Creation**: Planned the rest of epic E01 as stories S-001 to S-011.
+- **Decision**: Proposed the web test and API contract tools (decision 0011, draft).
+- **Update**: The architecture says who may import `marketplace`, and that `platform` may own schemas.
 - **Update**: The SA does one full code review before a pull request goes to the owner.
 - **Update**: The Dev agent analyses each story and checks questions with the SA or PO before coding.
 - **Decision**: Added the agent delivery team (PO, SA, Dev, QA) and the delivery status pages.
