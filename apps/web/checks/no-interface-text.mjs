@@ -48,6 +48,7 @@ export const noInterfaceText = {
 
   create(context) {
     const reported = new Set();
+    const textsForDevelopers = new Set();
 
     /** Reports the text once, when it is of the given kind. */
     function check(node, isKind) {
@@ -77,9 +78,17 @@ export const noInterfaceText = {
     }
 
     return {
+      // ESLint visits a call before its arguments.
+      ":matches(NewExpression, CallExpression)"(node) {
+        if (!isForDevelopers(node)) return;
+
+        for (const text of node.arguments.flatMap(possibleTexts)) textsForDevelopers.add(text);
+      },
+
       JSXText: (node) => check(node, hasLetter),
-      ":matches(JSXElement, JSXFragment) > JSXExpressionContainer": (node) =>
-        checkShown(node, hasLetter),
+      ":matches(JSXElement, JSXFragment) > :matches(JSXExpressionContainer, JSXSpreadChild)": (
+        node,
+      ) => checkShown(node, hasLetter),
       JSXAttribute(node) {
         if (isShownName(nameOf(node.name))) checkShown(node.value, hasLetter);
       },
@@ -92,7 +101,7 @@ export const noInterfaceText = {
 
       ":matches(Literal, TemplateLiteral, TSTemplateLiteralType)"(node) {
         check(node, hasAccentedLetter);
-        if (!isForDevelopers(node)) check(node, isPhrase);
+        if (!textsForDevelopers.has(node)) check(node, isPhrase);
       },
       ":matches(Identifier, JSXIdentifier, PrivateIdentifier)": (node) =>
         check(node, hasAccentedLetter),
@@ -146,37 +155,56 @@ function textOf(node) {
   }
 }
 
-/** The texts that an expression can give. Does not look into calls: `formatDate(d, "short")`. */
+/**
+ * The texts that an expression can give as its value, however deep. Not a condition or a key, which
+ * are no value, and not what is inside a call or a function: `formatDate(d, "short")`.
+ */
 function possibleTexts(node) {
+  if (node?.type === "Literal") return [node];
+  if (node?.type === "TemplateLiteral") return [node, ...node.expressions.flatMap(possibleTexts)];
+
+  return possibleValues(node).flatMap(possibleTexts);
+}
+
+/** The inner expressions of which one can become the value, or a part of it. */
+function possibleValues(node) {
   switch (node?.type) {
-    case "Literal":
-    case "TemplateLiteral":
-      return [node];
     case "JSXExpressionContainer":
+    case "JSXSpreadChild":
+    case "ChainExpression":
     case "TSAsExpression":
     case "TSNonNullExpression":
     case "TSSatisfiesExpression":
-      return possibleTexts(node.expression);
+    case "TSTypeAssertion":
+      return [node.expression];
+    case "AwaitExpression":
+    case "SpreadElement":
+      return [node.argument];
     case "ConditionalExpression":
-      return [node.consequent, node.alternate].flatMap(possibleTexts);
+      return [node.consequent, node.alternate];
     case "LogicalExpression":
-      return [node.left, node.right].flatMap(possibleTexts);
+      // `a && b` shows a only when it is empty.
+      return node.operator === "&&" ? [node.right] : [node.left, node.right];
     case "BinaryExpression":
-      return node.operator === "+" ? [node.left, node.right].flatMap(possibleTexts) : [];
+      return node.operator === "+" ? [node.left, node.right] : [];
+    case "AssignmentExpression":
+      return [node.right];
+    case "SequenceExpression":
+      return [node.expressions.at(-1)];
+    case "MemberExpression":
+      return [node.object]; // { draft: "Draft" }[status]
     case "ArrayExpression":
-      return node.elements.flatMap(possibleTexts);
+      return node.elements;
     case "ObjectExpression":
-      return node.properties.flatMap((property) => possibleTexts(property.value));
+      return node.properties.map((property) => property.value ?? property);
     default:
       return [];
   }
 }
 
-/** Directly in `new Error("...")`, `super("...")` or `console.error("...")`. */
-function isForDevelopers({ parent }) {
-  const { callee } = parent;
-  if (parent.type === "NewExpression") return /(?:Error|Exception)$/.test(nameOf(callee));
-  if (parent.type !== "CallExpression") return false;
+/** A call whose texts only a developer reads: `new Error("...")`, `super("...")`, `console`. */
+function isForDevelopers({ type, callee }) {
+  if (type === "NewExpression") return /(?:Error|Exception)$/.test(nameOf(callee));
 
   return callee.type === "Super" || callee.object?.name === "console";
 }

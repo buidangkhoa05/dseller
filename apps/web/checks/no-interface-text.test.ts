@@ -9,6 +9,17 @@ import { noInterfaceText } from "./no-interface-text.mjs";
 const webFolder = join(import.meta.dirname, "..");
 const ruleName = "dseller/no-interface-text";
 
+// Made once, because the tests check thousands of lines.
+const linter = new Linter();
+const lintConfig: Linter.Config = {
+  files: ["**/*.tsx"],
+  languageOptions: {
+    parser: nextTs.find((config) => config.languageOptions?.parser)?.languageOptions?.parser,
+  },
+  plugins: { dseller: { rules: { "no-interface-text": noInterfaceText } } },
+  rules: { [ruleName]: "error" },
+};
+
 // Reported whatever the text is. TEXT stands for it. A missed place is one more line here.
 const placesThatShowText = [
   "<p>TEXT</p>",
@@ -97,6 +108,59 @@ const placesForDevelopers = [
   'console.error("TEXT")',
 ];
 
+// Each gives VALUE as its value. A missed kind is one more line here.
+const kindsOfExpression = [
+  "`${VALUE}`",
+  "`${n} ${VALUE} ${x}`",
+  "on ? VALUE : x",
+  "on ? x : VALUE",
+  "on && VALUE",
+  "VALUE || x",
+  "x || VALUE",
+  "VALUE ?? x",
+  "x ?? VALUE",
+  "VALUE + x",
+  "x + VALUE",
+  "x = VALUE",
+  "(x, VALUE)",
+  "await VALUE",
+  "VALUE as string",
+  "VALUE satisfies string",
+  "VALUE!",
+  "[x, VALUE]",
+  "[...[VALUE]]",
+  "[VALUE, x][i]",
+  "({ draft: VALUE })[status]",
+  "({ draft: VALUE }).draft",
+  "({ draft: VALUE })?.[status]",
+  "({ ...{ draft: VALUE } })[status]",
+];
+
+const expressionsThatShowText = [
+  "<p>{VALUE}</p>",
+  "<>{VALUE}</>",
+  "<p>{...[VALUE]}</p>",
+  "<a aria-label={VALUE} />",
+  "<Card heading={VALUE} />",
+];
+
+const expressionsWithShownName = [
+  "const label = VALUE;",
+  "const metadata = { title: VALUE };",
+  "const metadata = { title: { default: VALUE } };",
+  "function F({ label = VALUE }) {}",
+  "class A { label = VALUE }",
+  "document.title = VALUE;",
+];
+
+const expressionsForDevelopers = [
+  "new Error(VALUE)",
+  "new DOMException(VALUE)",
+  "class B extends Error { constructor() { super(VALUE); } }",
+  "console.error(VALUE)",
+  'console.warn("No shop", VALUE)',
+];
+
 const allPlaces = [
   ...placesThatShowText,
   ...namesThatShowText,
@@ -124,6 +188,40 @@ describe("reports once", () => {
 
   test.each(placesThatShowText)("any text in %s", (place) => {
     expect(reportedLines(place, "save")).toEqual([lineOfText(place)]);
+  });
+
+  describe.each(kindsOfExpression)("a value of %s", (kind) => {
+    const expression = withValue(kind, '"TEXT"');
+    const nestedExpressions = kindsOfExpression.map((innerKind) =>
+      withValue(kind, withValue(innerKind, '"TEXT"')),
+    );
+
+    test.each(expressionsThatShowText)("in %s", (place) => {
+      expectOneReportEach(place, [expression], "save");
+    });
+
+    test.each(expressionsWithShownName)("in %s", (place) => {
+      expectOneReportEach(place, [expression], "Save");
+    });
+
+    test.each(expressionsForDevelopers)("with an accent, but no phrase, in %s", (place) => {
+      expectOneReportEach(place, [expression], "lưu");
+      expectNoReport(place, [expression], "No product");
+    });
+
+    // One place of each group is enough: the rule looks into an expression in the same way.
+    test("with every other kind inside", () => {
+      expectOneReportEach("<p>{VALUE}</p>", nestedExpressions, "save");
+      expectOneReportEach("const label = VALUE;", nestedExpressions, "Save");
+      expectOneReportEach("new Error(VALUE)", nestedExpressions, "lưu");
+      expectNoReport("new Error(VALUE)", nestedExpressions, "No product");
+    });
+  });
+
+  test("every value that an expression can give", () => {
+    expect(lint('<p>{`${n} ${n === 1 ? "product" : "products"}`}</p>')).toHaveLength(2);
+    expect(lint('<p>{{ draft: "Draft", live: "Live" }[status]}</p>')).toHaveLength(2);
+    expect(lint('<p>{["Draft", "Live"][i]}</p>')).toHaveLength(2);
   });
 
   test.each([
@@ -194,6 +292,21 @@ describe("accepts", () => {
     'const formats = ["VND", "Asia/Ho_Chi_Minh", "HH:mm"];',
     'matchMedia("(min-width: 768px)")',
     "const w = `calc(100% - ${x}px)`;",
+    'new Error("No product " + id)',
+    "new Error(`No product ${id}`)",
+    'new Error(on ? "No product" : "No shop")',
+    '<p>{["new", "old"].includes(s) && <b>{x}</b>}</p>',
+    '<p>{["home", "menu"].map((key) => <b key={key}>{messages[key]}</b>)}</p>',
+    '<p>{kind === "a" && x}</p>',
+    '<p>{"new" in names && x}</p>',
+    '<p>{"a" && x}</p>',
+    '<p>{(log("opened"), x)}</p>',
+    '<p>{messages.status[state ?? "draft"]}</p>',
+    '<p>{messages[on ? "home" : "menu"].title}</p>',
+    '<p>{`${messages.price} ${formatDate(d, "short")}`}</p>',
+    'const title = messages[on ? "Home" : "Menu"];',
+    'const text = input.value.split("T")[0];',
+    'const label = { sm: "text-sm", lg: "text-lg" }[size];',
   ])("%s", (code) => {
     expect(lint(code)).toEqual([]);
   });
@@ -226,18 +339,33 @@ describe("pnpm lint", () => {
 });
 
 function lint(code: string) {
-  const parser = nextTs.find((config) => config.languageOptions?.parser)?.languageOptions?.parser;
+  return linter.verify(code, lintConfig, "example.tsx");
+}
 
-  return new Linter().verify(
-    code,
-    {
-      files: ["**/*.tsx"],
-      languageOptions: { parser },
-      plugins: { dseller: { rules: { "no-interface-text": noInterfaceText } } },
-      rules: { [ruleName]: "error" },
-    },
-    "example.tsx",
-  );
+/** In brackets, because an expression may stand inside another one. */
+function withValue(code: string, value: string) {
+  return code.replace("VALUE", () => `(${value})`);
+}
+
+function expectOneReportEach(place: string, expressions: string[], text: string) {
+  for (const code of putInto(place, expressions)) {
+    expect(reportedLines(code, text), code).toEqual([1]);
+  }
+}
+
+function expectNoReport(place: string, expressions: string[], text: string) {
+  for (const code of putInto(place, expressions)) {
+    expect(reportedLines(code, text), code).toEqual([]);
+  }
+}
+
+/** JavaScript forbids `await` in a default value, a class field and a constructor. */
+function putInto(place: string, expressions: string[]) {
+  const forbidsAwait = /^(?:function|class) /.test(place);
+
+  return expressions
+    .filter((expression) => !(forbidsAwait && expression.includes("await ")))
+    .map((expression) => withValue(place, expression));
 }
 
 /** The lines of this rule's reports, or the parser's error instead. */
