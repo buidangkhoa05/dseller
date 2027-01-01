@@ -8,7 +8,7 @@ x-dseller-state: building
 x-dseller-epic: E01
 x-dseller-depends-on: []
 x-dseller-branch: "story/s-006-module-import-check"
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T21:40:48Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T21:42:43Z" }
 ---
 
 # S-006: module rules are checked automatically
@@ -17,7 +17,7 @@ generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T21:40:48Z" }
 - [x] PO: goal, scope and criteria written
 - [x] SA: design and edge cases written
 - [x] PO and SA agreed
-- [ ] Dev: analysed, questions answered, approach confirmed by SA
+- [x] Dev: analysed, questions answered, approach confirmed by SA
 - [ ] Dev: implemented, checks pass
 - [ ] SA: one full code review done, required changes fixed, approved
 - [ ] QA: all criteria and edge cases pass
@@ -64,23 +64,26 @@ existing CI step. No script, workflow or dependency changes.
 
 **File:** `apps/api/internal/architecture/imports_test.go`, with nothing but test code.
 
-**Rules**, each a target and the only directories that may import it, including their subfolders:
+**Rules**, each a target and a reason. Only the target itself, with its subfolders, and the folder `cmd/server`,
+without its subfolders, may import a target:
 
 | Target | Who may import it |
 |---|---|
-| `internal/modules` | `internal/modules`, `cmd/server` |
-| `internal/modules/marketplace` | `internal/modules/marketplace`, `cmd/server` |
+| `internal/modules` and below | `internal/modules` and below, exactly `cmd/server` |
+| `internal/modules/marketplace` and below | `internal/modules/marketplace` and below, exactly `cmd/server` |
 
 - **No list of modules (AC7).** Every module except `marketplace` counts as neutral, as the architecture says
   ("no other module imports it"). A new module is covered from its first file.
 - **Direct imports are enough.** Anything outside these lists that imports a module or `marketplace` fails too, such
   as a helper package `internal/shared`. So there is no allowed package to go through: modules may not pass
-  `marketplace` on, and Go refuses to import `cmd/server` because it is a program.
+  `marketplace` on, and Go refuses to import `cmd/server` because it is a program. A package below it, such as
+  `cmd/server/wiring`, can be imported, so it may not import a module.
 - **All files (AC3).** The files are parsed, not built, so test files and every build tag, operating system and
   `testdata` folder are included. `go list` sees one combination of tags at a time.
 - **Message (AC4).** `file:line:column: <importing package> imports <forbidden package>: <rule>`. All violations are
   shown at once. A violation of both rules gives two messages.
-- **Module path** is read from `go.mod`, so renaming it cannot silently switch the check off.
+- **Never silently off.** The module path is read from `go.mod`; only the plain form `module <path>` is accepted, and
+  anything else is an error. The test on the real code also fails when the folder of a rule's target does not exist.
 - **Proof that it fails.** The check takes an `fs.FS`. The real test passes `os.DirFS("../..")`; the other tests pass
   small in-memory trees (`fstest.MapFS`). No forbidden import exists on disk, so `go vet`, SonarQube and the real
   check never see one.
@@ -92,7 +95,8 @@ existing CI step. No script, workflow or dependency changes.
 **Refused:** `depguard` with golangci-lint (a new tool and configuration for two rules), `go-arch-lint` (a new tool and
 a configuration file of components to maintain), `go list` (one tag combination at a time).
 
-**Risk:** a second program, such as `cmd/worker`, that needs modules fails until it is added to the rules on purpose.
+**Risk:** a second program, such as `cmd/worker`, or a package below `cmd/server` that needs modules fails until the
+rules are changed on purpose.
 
 ### Tasks
 - [ ] T1: the check with its in-memory tests and the test on the real code
@@ -106,12 +110,14 @@ a configuration file of components to maintain), `go list` (one tag combination 
 - EC3: import with an alias, `_`, `.` or backquotes: fails. The same text in a comment or string: passes.
 - EC4: similar names. `catalog` importing `internal/modules/marketplacefoo` passes; `marketplacefoo` importing
   `marketplace` fails, and so does `internal/platformfoo` importing a module.
-- EC5: a package outside `platform`, `modules` and `cmd/server` imports a module: fails, so it cannot be a way around.
+- EC5: a package outside `platform`, `modules` and `cmd/server`, or one below `cmd/server`, imports a module: fails, so
+  it cannot be a way around.
 - EC6: allowed imports pass: `cmd/server` to every module, one module to another, inside `marketplace`, a module to
   `platform`, and another repository with the same folder names.
 - EC7: several violations in several files: all are reported in one run.
-- EC8: a `.go` file with unreadable import lines, or a `go.mod` without a module line: fails with the reason, and never
-  passes silently.
+- EC8: a `.go` file with unreadable import lines, a `go.mod` that is missing or has no plain `module <path>` line (none,
+  quoted or in a block), or a rule whose target folder does not exist: fails with the reason, and never passes
+  silently. A `go.mod` with Windows line endings works.
 - EC9: after a pass reported as `(cached)`, a forbidden import is added to an existing file or a new folder: the next
   run fails. After it is removed, the next run passes.
 
@@ -145,3 +151,6 @@ a configuration file of components to maintain), `go list` (one tag combination 
 - Round 3, SA to PO: design written. Asked: may only modules and `cmd/server` import a module?
 - Round 3, PO to SA: agreed, yes. It closes the way from `platform` to a module through a helper package. Scope and
   AC1 now say so; the design is confirmed unchanged.
+- Dev to SA, before the build: a package below `cmd/server` could pass a module on; the check could also go silent after a renamed folder or an unusual `go.mod`.
+- SA to Dev: yes to all three. Only the folder `cmd/server` itself may import modules, a missing target folder fails, and
+  only the plain `module` line is accepted. Design, EC5 and EC8 corrected; Dev may build.

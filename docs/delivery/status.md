@@ -4,7 +4,7 @@ title: Delivery status
 description: What the agent team is doing now, the story board, and what waits for the owner.
 tags: [delivery, status]
 status: stable
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T21:40:48Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T21:43:38Z" }
 ---
 
 # Delivery status
@@ -15,8 +15,8 @@ results and discussion. See [how the team works](../decisions/0010-agent-deliver
 ## Now
 
 - **Active story:** [S-006](./stories/S-006-module-import-check.md) on branch `story/s-006-module-import-check`
-- **Step:** Dev is analysing S-006
-- **Next:** the SA confirms the approach, then Dev builds
+- **Step:** Dev is building S-006
+- **Next:** the SA reviews the change
 
 ## Board
 
@@ -53,6 +53,8 @@ The plan lists the known
 
 Newest first, one line per step.
 
+- 2027-01-01T21:43:38Z: the SA closed the gaps Dev found; Dev building S-006
+- 2027-01-01T21:42:23Z: Dev found a way around the S-006 rules before the build; SA answering
 - 2027-01-01T21:40:48Z: the PO confirmed the S-006 design and widened AC1: only modules and `cmd/server` may import a module; Dev analysing
 - 2027-01-01T21:39:58Z: the SA designed S-006 as one small Go test without a new tool; PO confirming
 - 2027-01-01T21:33:41Z: S-006 started, stacked on pull request 7; SA designing
