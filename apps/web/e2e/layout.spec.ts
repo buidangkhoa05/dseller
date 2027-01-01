@@ -85,6 +85,12 @@ test.describe("on a computer", () => {
     }
   });
 
+  test("shows a focus mark on every element", async ({ page }) => {
+    await page.goto("/");
+
+    expect(await tabThroughPage(page)).toEqual(["Chuyển đến nội dung", "DSeller", "Trang chủ"]);
+  });
+
   test("leaves focus on a followed menu link", async ({ page }) => {
     await page.goto("/");
     await menuLink(page).click();
