@@ -1,6 +1,5 @@
-import { readdirSync, readFileSync } from "node:fs";
-import { join, relative, sep } from "node:path";
 import tailwindColours from "tailwindcss/colors";
+import { readTextFiles } from "./text-files";
 
 /** The only file that may hold literal colours and primitive tokens. */
 const tokensFile = "app/tokens.css";
@@ -104,26 +103,9 @@ function decode(line: string): string {
   );
 }
 
-/** Checks every text file below the folder. Fails when there is none, so a wrong path is noticed. */
+/** Checks every text file below the folder. */
 export function findColourProblemsInFolder(folder: string): string[] {
-  const files = listFiles(folder).filter((file) => file !== tokensFile);
-  if (files.length === 0) {
-    throw new Error(`No files to check in ${folder}`);
-  }
+  const files = readTextFiles(folder, (file) => file !== tokensFile);
 
-  return files.flatMap((file) => {
-    const text = readFileSync(join(folder, file), "utf8");
-
-    return isBinary(text) ? [] : findColourProblems(file, text);
-  });
-}
-
-function listFiles(folder: string): string[] {
-  return readdirSync(folder, { recursive: true, withFileTypes: true })
-    .filter((entry) => entry.isFile())
-    .map((entry) => relative(folder, join(entry.parentPath, entry.name)).split(sep).join("/"));
-}
-
-function isBinary(text: string): boolean {
-  return text.includes("\0");
+  return files.flatMap(({ file, text }) => findColourProblems(file, text));
 }

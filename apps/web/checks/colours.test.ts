@@ -1,9 +1,8 @@
 // @vitest-environment node
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
-import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { join } from "node:path";
+import { describe, expect, test } from "vitest";
 import { colourNames, findColourProblems, findColourProblemsInFolder } from "./colour-rules";
+import { useTemporaryFolder } from "./temporary-folder";
 
 const src = join(import.meta.dirname, "../src");
 
@@ -235,49 +234,35 @@ describe("in a message file", () => {
 });
 
 describe("in a folder", () => {
-  let folder: string;
-
-  beforeEach(() => {
-    folder = mkdtempSync(join(tmpdir(), "dseller-colours-"));
-  });
-
-  afterEach(() => {
-    rmSync(folder, { recursive: true });
-  });
+  const folder = useTemporaryFolder();
 
   test("names the file and line, whatever the file type and subfolder", () => {
-    write("new/deep/card.css", ".card {\n  color: red;\n}");
-    write("new/icon.svg", '<svg fill="black" />');
+    folder.write("new/deep/card.css", ".card {\n  color: red;\n}");
+    folder.write("new/icon.svg", '<svg fill="black" />');
 
-    expect(findColourProblemsInFolder(folder).sort()).toEqual([
+    expect(findColourProblemsInFolder(folder.path()).sort()).toEqual([
       "new/deep/card.css:2 colour name: red",
       "new/icon.svg:1 colour name: black",
     ]);
   });
 
   test("allows literal colours only in app/tokens.css", () => {
-    write("app/tokens.css", "a { color: #fff; }");
-    write("other/tokens.css", "a { color: #fff; }");
+    folder.write("app/tokens.css", "a { color: #fff; }");
+    folder.write("other/tokens.css", "a { color: #fff; }");
 
-    expect(findColourProblemsInFolder(folder)).toEqual(["other/tokens.css:1 hex colour: #fff"]);
+    expect(findColourProblemsInFolder(folder.path())).toEqual(["other/tokens.css:1 hex colour: #fff"]);
   });
 
   test("skips binary files", () => {
-    write("photo.png", "\0 #fff");
-    write("page.tsx", "bg-surface");
+    folder.write("photo.png", "\0 #fff");
+    folder.write("page.tsx", "bg-surface");
 
-    expect(findColourProblemsInFolder(folder)).toEqual([]);
+    expect(findColourProblemsInFolder(folder.path())).toEqual([]);
   });
 
   test("fails when there is nothing to read", () => {
-    write("app/tokens.css", "a { color: #fff; }");
+    folder.write("app/tokens.css", "a { color: #fff; }");
 
-    expect(() => findColourProblemsInFolder(folder)).toThrow("No files to check");
+    expect(() => findColourProblemsInFolder(folder.path())).toThrow("No files to check");
   });
-
-  function write(path: string, text: string) {
-    const file = join(folder, path);
-    mkdirSync(dirname(file), { recursive: true });
-    writeFileSync(file, text);
-  }
 });
