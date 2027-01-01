@@ -4,7 +4,7 @@ title: Delivery status
 description: What the agent team is doing now, the story board, and what waits for the owner.
 tags: [delivery, status]
 status: stable
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T13:15:56Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T13:25:30Z" }
 ---
 
 # Delivery status
@@ -14,16 +14,16 @@ results and discussion. See [how the team works](../decisions/0010-agent-deliver
 
 ## Now
 
-- **Active story:** [S-001](./stories/S-001-web-tests-in-ci.md) on branch `story/s-001-web-tests-in-ci`
-- **Step:** S-001 is done; [pull request 3](https://github.com/buidangkhoa05/dseller/pull/3) waits for the owner's review
-- **Next:** the SA designs S-002
+- **Active story:** [S-002](./stories/S-002-design-tokens-and-layout.md) on branch `story/s-002-design-tokens-and-layout`
+- **Step:** Dev is analysing the story; no code yet
+- **Next:** the SA and PO answer Dev's questions
 
 ## Board
 
 | Story | Epic | State | Depends on | Pull request |
 |---|---|---|---|---|
 | [S-001: web tests run locally and in CI](./stories/S-001-web-tests-in-ci.md) | E01 | done | - | [pull request 3](https://github.com/buidangkhoa05/dseller/pull/3) |
-| [S-002: design tokens and page layout](./stories/S-002-design-tokens-and-layout.md) | E01 | draft | S-001 | |
+| [S-002: design tokens and page layout](./stories/S-002-design-tokens-and-layout.md) | E01 | building | S-001 | |
 | [S-003: Vietnamese and English interface](./stories/S-003-vietnamese-and-english.md) | E01 | draft | S-002 | |
 | [S-004: one API contract for Go and TypeScript](./stories/S-004-api-contract.md) | E01 | ready | - | |
 | [S-005: the web app calls the API](./stories/S-005-web-calls-api.md) | E01 | draft | S-003, S-004 | |
@@ -48,6 +48,9 @@ The plan lists the known
 
 Newest first, one line per step.
 
+- 2027-01-01T13:25:30Z: the PO confirmed the S-002 design; Dev analysing
+- 2027-01-01T13:24:51Z: the SA designed S-002; PO confirming
+- 2027-01-01T13:16:53Z: S-002 started, stacked on pull request 3; SA designing
 - 2027-01-01T13:15:56Z: S-001 done: PO accepted it and [pull request 3](https://github.com/buidangkhoa05/dseller/pull/3) is ready for review
 - 2027-01-01T13:14:41Z: QA passed S-001 with no bugs
 - 2027-01-01T13:12:48Z: the SA judged the CI evidence for S-001 sufficient
