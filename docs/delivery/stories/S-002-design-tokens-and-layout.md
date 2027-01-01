@@ -246,8 +246,10 @@ Risks:
 Built as designed in T1 to T6. Small additions to the design:
 - The browser tests are split by subject: `design.spec.ts` (colours, font), `layout.spec.ts`, `not-found.spec.ts` and
   `accessibility.spec.ts`. What they share is in `e2e/shell.ts`.
-- The colour check also finds a colour next to an underscore, as in `[box-shadow:0_0_4px_red]`, and skips binary files.
-  Another limit of rule 5: in `a ? "x" : "red"`, only the first quoted value is read.
+- The colour check skips binary files.
+- **After bugs B1 and B2:** no rule treats `_` as part of a word any more, `%23` counts as `#`, and a colour name is found
+  between value marks and, in a `.css` file, on every line of a value. One colour can be listed more than once, because
+  several rules may find it. Only the check and its examples changed.
 
 How to run: `pnpm test` and `pnpm test:e2e`. The first build needs internet access for the font.
 
