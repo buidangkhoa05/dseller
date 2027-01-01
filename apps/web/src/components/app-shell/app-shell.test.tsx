@@ -1,14 +1,18 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, expect, test } from "vitest";
 import { AppShell } from "@/components/app-shell/app-shell";
+import { LanguageProvider } from "@/i18n/language-provider";
+import { messagesFor } from "@/i18n/messages";
 
 // The CSS is not loaded here, so the browser tests check what is visible.
 beforeEach(() => {
   render(
-    <AppShell>
-      <p>Nội dung</p>
-      <button type="button">Lưu</button>
-    </AppShell>,
+    <LanguageProvider language="vi" messages={messagesFor("vi")}>
+      <AppShell>
+        <p>Nội dung</p>
+        <button type="button">Lưu</button>
+      </AppShell>
+    </LanguageProvider>,
   );
 });
 

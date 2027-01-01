@@ -231,7 +231,7 @@ text must think of that. E17 must keep the `Cache-Control` header when it choose
 
 ### Tasks
 - [x] T1: both message files, `languages.ts`, `messages.ts`, the message check, and the exception in the colour check (commit 1)
-- [ ] T2: proxy, `[language]` folder, provider, root document and not-found page; all text from messages; tests (commit 2)
+- [x] T2: proxy, `[language]` folder, provider, root document and not-found page; all text from messages; tests (commit 2)
 - [ ] T3: the route and the switch, with unit and browser tests (commit 3)
 - [ ] T4: ESLint rule and accent check with their examples, the browser test of shown texts, and the page list with its check (commit 4)
 - [ ] T5: docs: `README.md` ("Add a screen": add texts to both files), decision 0006 (message keys and the checks),

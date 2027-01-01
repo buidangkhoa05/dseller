@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useSelectedLayoutSegment } from "next/navigation";
 import { Suspense } from "react";
 import { menuEntries } from "@/components/app-shell/menu-entries";
+import { useLanguage } from "@/i18n/language-provider";
 
 type MenuLinksProps = {
   onFollow: () => void;
@@ -31,9 +32,11 @@ type MenuListProps = MenuLinksProps & {
 };
 
 function MenuList({ onFollow, currentSegment }: MenuListProps) {
+  const { menu } = useLanguage().messages;
+
   return (
     <ul className="p-2">
-      {menuEntries.map(({ label, href, segment }) => (
+      {menuEntries.map(({ messageKey, href, segment }) => (
         <li key={href}>
           <Link
             href={href}
@@ -41,7 +44,7 @@ function MenuList({ onFollow, currentSegment }: MenuListProps) {
             aria-current={segment === currentSegment ? "page" : undefined}
             className="flex min-h-11 items-center rounded-control px-3 hover:bg-surface-muted aria-[current=page]:bg-menu-current aria-[current=page]:font-semibold aria-[current=page]:text-menu-current-text"
           >
-            {label}
+            {menu[messageKey]}
           </Link>
         </li>
       ))}
