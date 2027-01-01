@@ -3,3 +3,8 @@ packages:
 ignoredBuiltDependencies:
   - sharp
   - unrs-resolver
+# Repaired versions of packages that @hey-api/openapi-ts 0.99.0 pins. Remove them when it is updated.
+overrides:
+  "@hey-api/json-schema-ref-parser>js-yaml": 4.4.0
+  "@hey-api/shared>cross-spawn": 7.1.2
+  "@hey-api/shared>semver": 7.8.6
