@@ -8,7 +8,7 @@ x-dseller-state: building
 x-dseller-epic: E01
 x-dseller-depends-on: []
 x-dseller-branch: "story/s-001-web-tests-in-ci"
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T12:49:35Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T12:57:25Z" }
 ---
 
 # S-001: web tests run locally and in CI
@@ -113,12 +113,12 @@ Risks: CI gets slower by the browser download and a build. The first SonarQube s
 in its log, because a wrong path gives only a warning.
 
 ### Tasks
-- [ ] T1: replace the starter page, icon, images and README (commit 1)
-- [ ] T2: make the development server listen on this computer only (commit 2)
-- [ ] T3: add Vitest, the page test, cleanup, the `test` scripts with `--no-bail` and the ignore rules (commit 3)
-- [ ] T4: add Playwright, `test:e2e` and the home page test (commit 4)
-- [ ] T5: run both in CI and send web coverage to SonarQube (commit 5)
-- [ ] T6: update the local environment page: the web address, both commands, the one-time
+- [x] T1: replace the starter page, icon, images and README (commit 1)
+- [x] T2: make the development server listen on this computer only (commit 2)
+- [x] T3: add Vitest, the page test, cleanup, the `test` scripts with `--no-bail` and the ignore rules (commit 3)
+- [x] T4: add Playwright, `test:e2e` and the home page test (commit 4)
+- [x] T5: run both in CI and send web coverage to SonarQube (commit 5)
+- [x] T6: update the local environment page: the web address, both commands, the one-time
   `pnpm --filter web exec playwright install chromium`, and the Edge fallback. Update decisions 0008
   and 0011 and the commands in `AGENTS.md` (commit 6)
 
@@ -141,7 +141,27 @@ in its log, because a wrong path gives only a warning.
 - EC13: Editing a page while `pnpm dev` runs still updates the browser at `http://localhost:3000`.
 
 ## Implementation notes
-(Dev)
+Built as designed in T1 to T6, with one addition: Playwright's `webServer` has `stdout: "pipe"`. Without
+it a type error failed the command but did not say which file is wrong. The price is that every run
+prints the build output.
+
+How to run: `pnpm test`, `pnpm test:e2e` and `pnpm --filter web test:coverage`. Chromium is installed once, see
+the [local environment page](../../development/local-environment.md).
+
+Checked by Dev on the owner's computer:
+- **New tests first failed** against the starter page (2 unit tests, 3 browser tests), then passed.
+- **AC1, EC1:** with only a web test broken, and with only a Go test broken, `pnpm test` gave exit code 1,
+  showed both results and left no container.
+- **AC7, EC12:** the development server listens on `[::1]:3000` only. The computer's Wi-Fi addresses were
+  refused over IPv4 and IPv6.
+- **EC2 to EC7, EC10 and EC13** behaved as described. For EC3, programs on `127.0.0.1:3100` that answer 200,
+  404 or 500, or are not HTTP, each stopped the run within 2 seconds.
+
+For QA:
+- **Open until CI has run:** AC3, AC5 and EC11. On Windows the coverage report uses backslashes, so judge its
+  paths in CI.
+- Stopping `pnpm dev` from a script can leave the `dseller-api-1` container running; this is not new.
+- The text coverage table leaves out files with full coverage, so `page.tsx` is only in `lcov.info`.
 
 ## SA review
 (SA)
