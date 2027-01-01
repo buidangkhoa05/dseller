@@ -1,6 +1,7 @@
 # Update Log
 
 ## 2027-01-01
+- **Update**: The web app is in Vietnamese and English, with a switch and checks for missing or hard-coded texts (S-003).
 - **Decision**: Proposed how the interface language works, without a translation library (decision 0011, draft).
 - **Update**: The web app has design tokens, Be Vietnam Pro, the shared layout and a check that refuses other colours (S-002).
 - **Update**: The web app has unit and browser tests, also in CI, and its development server listens on this computer only (S-001).

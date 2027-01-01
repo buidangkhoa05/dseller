@@ -4,11 +4,11 @@ title: "S-003: Vietnamese and English interface"
 description: Sellers use the interface in Vietnamese by default and can switch to English.
 tags: [delivery, e01]
 status: draft
-x-dseller-state: testing
+x-dseller-state: done
 x-dseller-epic: E01
 x-dseller-depends-on: [S-002]
 x-dseller-branch: "story/s-003-vietnamese-and-english"
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T16:11:34Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T16:20:32Z" }
 ---
 
 # S-003: Vietnamese and English interface
@@ -20,10 +20,10 @@ generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T16:11:34Z" }
 - [x] Dev: analysed, questions answered, approach confirmed by SA
 - [x] Dev: implemented, checks pass
 - [x] SA: one full code review done, required changes fixed, approved
-- [ ] QA: all criteria and edge cases pass
-- [ ] PO: accepted
-- [ ] Lead: checks rerun, branch pushed, pull request opened
-- [ ] CI passed
+- [x] QA: all criteria and edge cases pass
+- [x] PO: accepted
+- [x] Lead: checks rerun, branch pushed, pull request opened
+- [x] CI passed
 
 ## Goal
 A seller reads the interface in Vietnamese, or switches to English and stays in English. Later
@@ -46,8 +46,13 @@ Accepted behaviour of the switch:
 - When the change fails, also without a connection, the page stays as it is and shows no message. The seller
   can press again. When the server does not answer, this is possible after 10 seconds at the latest.
 - When the connection is lost after the choice is stored but before the reload, the browser shows its own error page.
-- Pressing the language that is already selected stores it again without a reload, so the last press always
-  counts, also in a tab that still shows the old language. Typed text stays.
+- Pressing the language that is already selected stores it again without a reload, so the press counts also in a
+  tab that still shows the old language. Typed text stays.
+- On one page, a press while an earlier one is still running is ignored. The page then shows the language of the
+  earlier press, and the seller can press again.
+- One rare exception to AC3 (B4, EC25): with a slow server, when the seller presses on two different pages or tabs
+  shortly after each other, the older choice can be stored. The seller sees it at the next complete load, and one
+  more press then corrects it.
 - A press before the page's scripts have loaded does nothing. The seller can press again.
 - When the seller presses a language and at once follows a link, before a slow server has answered, the choice is
   still stored. The page that is already loading may be in the old language; a reload or the next complete load
@@ -149,6 +154,8 @@ and the browser tests show a change at once. Title: `` `${notFound.title} - DSel
 - **No answer:** the request gets `AbortSignal.timeout(10_000)`. Every failure leaves the page as it is.
 - **Leaving the page meanwhile:** the request has `keepalive: true`, so the browser finishes it when the seller opens another address before the answer. Without it,
   the choice was lost (B3). The page that is already loading may still be in the old language; the next load has the chosen one.
+- **Limit (B4):** two presses on **different** pages or tabs can be answered in the wrong order. The answer that arrives last is then stored, so an older choice can replace a newer one. The page
+  shows the newer choice until it is loaded again. One more press corrects it. On one page this cannot happen, because a press is ignored while an earlier one is running.
 - **Limit:** a press before the page's scripts have loaded does nothing, as on any button that needs them. The seller presses again.
 - **Why a full reload:** `router.refresh()` also lost typed text and focus, and left the old page hidden in the document, with
   every `id` twice. A server action without a reload left the page in the old language; with a reload it added an extra step to the Back button.
@@ -292,6 +299,8 @@ text must think of that. E17 must keep the `Cache-Control` header when it choose
   `/san-pham/[id]`. The same happens for a page in a folder such as `(nhom)`, and for a page in the list that no longer exists.
 - EC24: (after QA's B3) With a slow server, the seller presses "EN" on the not-found page and at once follows the link to the home page. The choice is stored. The home page that was already loading may still be
   Vietnamese; after a reload or the next complete load it is English. From a normal page, the same steps end in English by themselves.
+- EC25: (after QA's B4, accepted limit) The answer to "EN" is slow, the seller opens another page and presses "VI" there, and the answer to "EN" arrives last: English is stored. No page mixes
+  languages, and pressing "VI" once more stores Vietnamese.
 
 ## Implementation notes
 Built as designed in T1 to T5. Small additions:
@@ -337,7 +346,7 @@ For QA:
   - **R2**, `apps/web/checks/no-interface-text.mjs:114`, fixed in `857dcaa`, a design gap: phrases that start with "A" or "I", such as "A new product" and "I agree", were missed,
     and the limits did not name them. They are now in the design and EC15.
 - **Check of the fix:** the SA read `857dcaa` and reran `pnpm lint`, the 501 web unit tests, the new code forms, and the 12 browser tests of the two changed files.
-- **After QA, fix round 1:** fixed in `9b24d21` (B1, B2, false alarm) and `c14ac14` (B3). **Approved at `c14ac14`** on 2027-01-01, no required changes. CI has not run on it yet.
+- **After QA, fix round 1:** fixed in `9b24d21` (B1, B2, false alarm) and `c14ac14` (B3). **Approved at `c14ac14`** on 2027-01-01, no required changes.
   - **B1, design gap and code bug:** the design named the kinds of expression as a list of examples, and `possibleTexts` followed that list but not the inside of a template. **Decision:** the rule now follows
     the value of an expression, with one written rule for what is a value and what is not.
   - **B2, same cause:** fixed with B1, not made a limit.
@@ -351,6 +360,12 @@ For QA:
   - **Browser test for EC24:** reliable enough for CI. All nine switch tests passed six times each with eight running at once. The test fails only when the next page needs more than 3 seconds to
     load. Its slow server uses a free port of this computer, and is stopped also when the test fails.
   - **925 unit tests:** the whole run took 8.5 seconds. Most are combinations of two short lists, and a failed one names the kind of expression, the place and the exact code.
+- **After QA, round 2:** B4, a design limit, **not fixed**, if the PO agrees to change the sentence "the last press always counts" under Scope.
+  - **Cause:** the server stores what arrives last, and since `keepalive` a request survives the page that sent it. Two tabs could already do this before.
+  - **Why not fix it:** it needs a slow first answer, a page change and a second press before that answer. A fix would have to number the presses across pages and tabs and make the server compare
+    them. That is more code and more ways to fail than this is worth, and one press corrects it. Removing `keepalive` would bring back B3, which is more likely.
+- **CI evidence for the fix**, run 53164099291 (code of `c14ac14`), reported by the lead: 925 web unit tests and 82 browser tests passed, none flaky or skipped. The EC24 test took 4.2 seconds.
+  SonarQube: gate passed, 98.9 % coverage of new code, no issue and no security hotspot.
 - **CI evidence**, run 53160858250 on draft pull request 5 (code of `857dcaa`), reported by the lead: lint, Go tests, 501 web unit tests, 81 browser tests without a flaky or skipped one, and the scan
   passed. `/vi` and `/en` are static pages. SonarQube: gate passed, 98.9 % coverage of new code, no issue and no security hotspot.
 - **Rerun by the SA** on `bd8ff6f`: `pnpm lint`, 497 web unit tests with coverage (97 % of lines), 81 browser tests with the production build, and `pnpm audit` (no known
@@ -375,22 +390,29 @@ For QA:
 ## Test results
 (QA)
 
-**Round 1: fail**, because of AC7 (B1, B2). Everything a seller sees passes. Tested on 2027-01-01 at `857dcaa`, in Chromium, against the production build.
+**Result after round 2: pass.** Retested on 2027-01-01 at `c14ac14`: AC2, AC3, AC6, AC7, EC9, EC15, EC16, EC20, EC21, EC24 and EC25. The other rows are from round 1, because only
+one option of the switch's request changed in the application. B1 to B3 are fixed; B4, minor, is accepted by the PO as a limit.
+- **Commands, all passed:** `pnpm lint`, `pnpm test` (925 web unit tests), `pnpm test:e2e` (82 browser tests, which also build the app).
+- **CI for round 1**, run 53160858250, reported by the lead: everything passed, SonarQube gate passed.
+- **CI for the fix**, run 53164099291 on the code of `c14ac14`, reported by the lead: passed, with 925 unit tests and 82 browser tests. SonarQube: gate OK, 98.9 % coverage of new code, 0 issues, 0 hotspots.
+- **Still not tested:** Safari, Firefox, a real phone, a screen reader, and production over https.
+
+Round 1: **fail**, because of AC7 (B1, B2). Everything a seller sees passes. Tested on 2027-01-01 at `857dcaa`, in Chromium, against the production build.
 - **Commands, all passed:** `pnpm lint`, `pnpm test` (501 web unit tests; the Go results came from Go's test cache), `pnpm build`, `pnpm test:e2e` (81 browser tests).
 - **Tests that fail when the code breaks:** QA broke the switch, proxy, route, default language and not-found page in 16 ways; the unit tests caught all 16.
-- **Not tested:** Safari, Firefox, a real phone, a screen reader, and production over https. Waiting for CI: GitHub Actions and SonarQube.
+- **Not tested:** Safari, Firefox, a real phone, a screen reader, and production over https.
 
 "Own script" is a QA browser script outside the repository. "Real file" means that QA put the problem in `apps/web`, ran the command and restored the file.
 
 | ID | Result | Evidence |
 |---|---|---|
 | AC1 | pass | EC1 |
-| AC2 | pass | Own script: every text under Scope compared in both languages on both pages, with title, page description and the names in the accessibility tree |
-| AC3 | pass | `language-switch.spec.ts`; own script closed and reopened a real browser profile: still English. Cookie: 365 days, `HttpOnly`, `SameSite=Lax`. See B3 for a slow server |
+| AC2 | pass | Round 1, own script: every text under Scope compared in both languages on both pages, with title, page description and the names in the accessibility tree. Round 2: switching still works |
+| AC3 | pass | `language-switch.spec.ts`; own script closed and reopened a real browser profile: still English. Cookie: 365 days, `HttpOnly`, `SameSite=Lax`. Round 2: also kept with a slow server, see EC24; one rare exception is B4 |
 | AC4 | pass | EC3, EC4 |
 | AC5 | pass | EC2 |
-| AC6 | pass | EC14. Waiting for CI for the run in GitHub Actions; the workflow contains the command |
-| AC7 | **fail** | Every form of EC15 and every accented letter tried is found, and EC22 and EC23 pass. But the rule misses two forms that the limits do not list: B1 and B2 |
+| AC6 | pass | EC14. The CI workflow runs this check; its run for round 1 passed |
+| AC7 | pass | Round 2, B1 and B2 in a real file: `pnpm lint` failed and named all eight words ("product", "products", "open", "close", "Draft" and "Live" twice) with file and line. 28 forms in all, among them new nested ones such as `` {n + `(${{ one: "piece" }[k] ?? "pieces"})`} ``: none missed. EC15, EC16, EC22 and EC23 pass |
 | AC8 | pass | EC12; the accessibility tree shows the group "Ngôn ngữ" or "Language" and "pressed" on one button. No screen reader was used |
 | EC1 | pass | `language.spec.ts` with browser language en-US; request with `Accept-Language: en` |
 | EC2 | pass | Requests with all seven values: 200 and `lang="vi"`; `language.spec.ts` |
@@ -400,34 +422,37 @@ For QA:
 | EC6 | pass | Own script: the stale tab followed a link and was completely English; also two tabs pressed at the same moment |
 | EC7 | pass | `counts the last press, also in a tab that still shows the old language` |
 | EC8 | pass | Own script: five orders of quick presses; page, selected button and cookie agree, also after a reload. Presses during a running one are ignored, so EN then VI ends in English |
-| EC9 | pass | `language-switch.spec.ts`; own script: text and cookie unchanged, works again. Also with an answer 500. Connection lost before the reload: seen in the paper check of the prototype only |
+| EC9 | pass | `language-switch.spec.ts`; own script, repeated in round 2: text and cookie unchanged without a connection, works again after it. Also with an answer 500 (round 1). Connection lost before the reload: seen in the paper check of the prototype only |
 | EC10 | pass | Requests with no, empty, `EN`, `fr` and a line break as value, and a wrong name: 400 without cookie |
 | EC11 | pass | `keeps the language after a reload, a link and reopening the browser` starts on `/khong-co` |
 | EC12 | pass | `switches by keyboard...`, `shows a focus mark on every element`, phone menu tests of `layout.spec.ts`; screenshot of the focus mark on "EN" at 375 px |
 | EC13 | pass | `layout.spec.ts`, `not-found.spec.ts`, `accessibility.spec.ts`; own script: four widths, two pages, two languages, no scroll and no axe violation |
 | EC14 | pass | Real files: all failing cases name language and key (a double key names only the language); CRLF, `404` as key and `\u00a0` are accepted |
-| EC15 | pass | Real files: each of the 32 code examples is reported by ESLint on its own line, and `pnpm lint` fails. The accent check names all three `.css` forms with file and line |
-| EC16 | pass | Real file: no false alarm on the examples. `api-client.txt` passes in the unit test. Other ordinary code: see the remarks below |
+| EC15 | pass | Real files: each of the 32 code examples of round 1 is reported by ESLint on its own line, again in round 2. The new examples are found too: those of B1 and B2 and `{[...["save"]]}`, `{(x, "save")}` and `const label` in a real file, `await` in the unit test. The accent check names all three `.css` forms (round 1) |
+| EC16 | pass | Real file: no false alarm on the examples. Round 2: 22 more lines of ordinary code, such as `new Error("No product " + id)` and `{messages.count[n === 1 ? "one" : "many"]}`, gave none. An accented text in the same place, such as `new Error("Lưu " + id)`, is still reported |
 | EC17 | pass | Real files: both phrases accepted, `i18n/en.json:19 hex colour: #fff` and `other/vi.json:2 colour name: tan` reported |
 | EC18 | pass | Own script: only Be Vietnam Pro was drawn and only `localhost` was asked, both pages and languages |
 | EC19 | pass | `layout.spec.ts`; own script in headless mode in both languages, and in a normal window in Vietnamese: no message |
-| EC20 | pass | `works again after 10 seconds without an answer`, which really waits |
-| EC21 | pass | By hand with a slowed server: the reload was stopped and the page and typed text stayed. A press after about 2.4 s was ignored. After 10 s EN worked; in a second run VI worked and stayed after a reload |
+| EC20 | pass | `works again after 10 seconds without an answer`, which really waits; own script in round 2: a press after 9 s sent nothing, after 10 s it worked, typed text stayed |
+| EC21 | pass | By hand with a slowed server, repeated in round 2: the reload was stopped, and page and typed text stayed. An early press was ignored, after 10 s the switch worked. In round 1 also with VI after 10 s |
 | EC22 | pass | Real file: the home page with `const state = "saved"` made the test fail with "saved" in both languages |
 | EC23 | pass | Real files: `/san-pham/[id]`, a page in `(nhom)` and a page that no longer exists were named |
+| EC24 | pass | `stores the choice when the seller leaves the page before the answer`. Own script with an answer after 2 s and after 5 s: on the not-found page press EN, follow the link, the home page is Vietnamese, then the choice is stored and **a reload shows English**. From the home page it ends in English by itself. Also stored when the seller opens another website, closes the tab or reloads before the answer |
+| EC25 | pass | Own script with a slow server, in a normal browser window, three times: B4 was caused and the late answer to EN stored `en`. VI pressed once more stored `vi`, and a reload and the next complete load were Vietnamese. In a fourth run without that press, the reload was completely English, and one press on VI there made it Vietnamese for good. At every step all texts, `lang`, title, page description and selected button were in one language |
 
 Remarks, no bugs:
 - `pnpm dev` shows both pages in both languages, with 200 and 404.
-- **False alarms in ordinary code:** `new Error("No product " + id)`, `invariant(ok, "No provider found")`, `logger.error("API call failed")`, `"GET /products"`. Other kinds of ordinary code gave none.
+- **False alarms in ordinary code**, listed in the design: `invariant(ok, "No provider found")`, `logger.error("API call failed")`, `"GET /products"`. Other kinds of ordinary code gave none.
 
 ## Bugs
 (QA)
 
 | ID | Severity | Steps, expected, actual | State |
 |---|---|---|---|
-| B1 | major | **Steps:** on a page, write `` <p>{`${n} ${n === 1 ? "product" : "products"}`}</p> `` or `` <a aria-label={`${on ? "open" : "close"}`} /> ``, then run `pnpm lint`. **Expected:** it fails: the design says that the rule looks through conditions and templates, and no limit names this form. **Actual:** it passes, also with "Saved" and under `const label`. Cause: `possibleTexts` in `apps/web/checks/no-interface-text.mjs` does not look into the `${...}` of a template. It is the usual way to write a plural. The browser test finds it only when the page shows it as it opens | open |
-| B2 | minor | **Steps:** write `<p>{{ draft: "Draft", live: "Live" }[status]}</p>` or `<p>{["Draft", "Live"][i]}</p>`, then run `pnpm lint`. **Expected:** it fails, as any text in `{...}` between tags, or the limits name this form. **Actual:** it passes | open |
-| B3 | minor | **Steps:** the server needs 2 s for `POST /language`. On `/khong-co` press EN and at once the link to the home page. **Expected:** English, the last choice. **Actual:** the home page is Vietnamese and nothing is stored, because the full page load cancels the request. From the home page, where a link does not load the page completely, it works. `keepalive: true` on the request may solve it (not tried) | open |
+| B1 | major | **Steps:** on a page, write `` <p>{`${n} ${n === 1 ? "product" : "products"}`}</p> `` or `` <a aria-label={`${on ? "open" : "close"}`} /> ``, then run `pnpm lint`. **Expected:** it fails: the design says that the rule looks through conditions and templates, and no limit names this form. **Actual:** it passes, also with "Saved" and under `const label`. Cause: `possibleTexts` in `apps/web/checks/no-interface-text.mjs` does not look into the `${...}` of a template. It is the usual way to write a plural. The browser test finds it only when the page shows it as it opens | fixed in `9b24d21`, retested |
+| B2 | minor | **Steps:** write `<p>{{ draft: "Draft", live: "Live" }[status]}</p>` or `<p>{["Draft", "Live"][i]}</p>`, then run `pnpm lint`. **Expected:** it fails, as any text in `{...}` between tags, or the limits name this form. **Actual:** it passes | fixed in `9b24d21`, retested |
+| B3 | minor | **Steps:** the server needs 2 s for `POST /language`. On `/khong-co` press EN and at once the link to the home page. **Expected:** English, the last choice. **Actual:** the home page is Vietnamese and nothing is stored, because the full page load cancels the request. From the home page, where a link does not load the page completely, it works. `keepalive: true` on the request may solve it (not tried) | fixed in `c14ac14`, retested |
+| B4 | minor | **Steps:** the answer to "EN" is slow. On `/khong-co` press EN, follow the link to the home page, and press VI there, which is answered first. Then the answer to EN arrives. **Expected:** Vietnamese, because the last press counts (Scope). **Actual:** the page shows VI, but `en` is stored, and a reload is English. Possible since the fix of B3. It needs a first request that is slower than the second by more than the time between the presses; one more press on VI corrects it | accepted as a limit, see Scope and EC25 |
 
 ## Discussion
 
@@ -451,3 +476,8 @@ Remarks, no bugs:
 - Verify round 1, PO to SA: both points accepted. With a slow server, one page in the old language is fine, but the choice must never be lost.
 - Verify round 1, Dev to SA: fixed in `9b24d21` (B1, B2, one false alarm) and `c14ac14` (B3), 925 unit and 82 browser tests pass. EC24 now has a browser test with a slow server in front of the app.
 - Verify round 1, SA to Dev and QA: fix approved at `c14ac14` with no required changes.
+- Verify round 2, QA to SA: pass, B1 to B3 are fixed. B4 (minor, rare): after leaving the page, a late answer to an older press can replace a newer choice. QA suggests accepting it. CI passed on the fix.
+- Verify round 2, SA to PO: accept B4 as a limit. A fix needs a number shared by all pages and tabs, which is more risk than this rare case is worth. Scope must then name the exception to "the last press counts".
+- Verify round 2, PO to SA and QA: B4 accepted as a rare exception, now named under Scope. The story is accepted when QA confirms EC25: after the late answer, one more press stores Vietnamese and no page mixes languages.
+- Verify round 2, QA to PO: EC25 passes in a real browser, three runs. The PO's condition is met, so the story is accepted.
+- Lead: lint, tests, build, browser tests and docs validation rerun and passed. CI run 53164099291 passed on the same application code.
