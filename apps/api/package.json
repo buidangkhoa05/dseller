@@ -4,7 +4,7 @@
   "scripts": {
     "dev": "docker compose up api",
     "build": "go build -o bin/ ./cmd/...",
-    "test": "docker compose run --rm api go test ./...",
-    "lint": "go vet ./..."
+    "test": "docker compose run --rm api go test -tags integration ./...",
+    "lint": "go vet -tags integration ./..."
   }
 }
