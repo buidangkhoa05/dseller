@@ -4,11 +4,11 @@ title: "S-004: one API contract for Go and TypeScript"
 description: The API is described once, and the Go and TypeScript types are generated from it and kept in step by CI.
 tags: [delivery, e01]
 status: draft
-x-dseller-state: ready
+x-dseller-state: building
 x-dseller-epic: E01
 x-dseller-depends-on: []
-x-dseller-branch: ""
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T12:28:00Z" }
+x-dseller-branch: "story/s-004-api-contract"
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T19:11:00Z" }
 ---
 
 # S-004: one API contract for Go and TypeScript
@@ -56,60 +56,77 @@ client in a screen (S-005).
 Contract first: one OpenAPI file is the source, and both sides get **types only**. Tools are in
 [decision 0011](../../decisions/0011-web-and-contract-tools.md). Routing stays in `net/http`.
 
-**What the SA tried** on 2027-01-01, outside the repository, with a draft of this contract: both
-generators ran, each twice with identical output. The Go one ran in the `golang:1.26` container and did
-not touch `go.mod`. The TypeScript one ran in Node on the owner's computer. The response check accepted
-correct answers and refused a renamed field, an extra field and an undeclared status. Not tried: the
-combined command and the CI step.
+**Checked again** by the SA on 2027-01-02 against the code after S-003, in a copy outside the repository: both
+generators, the root command, the files after CI's delete step, the failures in EC7 and EC8, lint and the
+checks of S-002 and S-003. Not tried: the step on GitHub itself. What changed is in the discussion, round 3.
 
 | File | Change |
 |---|---|
-| `apps/api/contract/openapi.yaml` | The contract, OpenAPI 3.0.3. It is inside `apps/api` because the Go container sees only that folder |
+| `apps/api/contract/openapi.yaml` | The contract, OpenAPI 3.0.3, without `servers`. It is inside `apps/api` because the Go container sees only that folder |
 | `apps/api/contract/oapi-codegen.yaml` | Models only, `skip-prune`, `always-prefix-enum-values` |
-| `apps/api/internal/platform/contract/contract.gen.go` | Generated Go types |
-| `apps/web/openapi-ts.config.ts`, `apps/web/src/lib/api/generated/` | Only the `@hey-api/typescript` plugin; generated types |
+| `apps/api/internal/platform/contract/contract.gen.go` | Generated Go types. The folder holds nothing else |
+| `apps/web/openapi-ts.config.ts`, `apps/web/src/lib/api/generated/` | Only the `@hey-api/typescript` plugin; `logs.file` and `interactive` off. Generated types |
 | `apps/api/internal/platform/httpserver/` | `errorBody`, `errorDetail` and the health map replaced by the generated types; new `contract_test.go` |
-| `package.json` files | `contract:generate` at the root runs the `generate` script of each application |
-| `.gitattributes` | LF for the contract and generated files, because Git on Windows converts line endings |
-| `quality.yml`, `sonar-project.properties`, `eslint.config.mjs` | CI step; generated files left out of analysis, coverage and lint |
+| `package.json` files | `contract:generate` at the root runs `generate` of `api`, then of `web` |
+| `.gitattributes` (new) | LF for the contract and the two generated folders only, because Git on Windows converts line endings |
+| `quality.yml`, `sonar-project.properties`, `apps/web/eslint.config.mjs` | CI step; generated files left out of analysis, coverage and lint |
+| `apps/web/checks/colour-rules.ts` | Leaves out `lib/api/generated/` |
 
 - **Operations:** `getHealth` (200) and `getReadiness` (200, 503). **Schemas:** `HealthStatus` with `status`
   only `ok`, `ErrorResponse`, and `ErrorDetail` with `code` and `message`. All fields are required and
   `additionalProperties` is false, so an extra field is found too.
 - **Go command:** `docker compose run --rm --no-deps api go run
   github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@v2.9.0 ...`. The fixed version is in the script.
+- **Order:** Go first, then TypeScript, joined with `&&`. The TypeScript generator accepts a reference to a missing
+  schema, and reports success when its input file is missing. The Go one fails on both, so it must run first.
 - **Contract test:** `kin-openapi`, used only in tests, loads and validates the file (AC1), then checks the real
-  answers of `httpserver.New`. An unknown path is not an operation, so its body is checked against
-  `ErrorResponse` and its status against 404.
-- **CI step:** run `pnpm contract:generate`, then fail if `git status --porcelain` is not empty. `git diff`
-  alone would miss a new file.
+  answers of `httpserver.New`. `IncludeResponseStatus` must be on: without it, a status that the contract does not
+  have is accepted. The test also compares the status with the expected one, because a 503 from a healthy `/readyz` does
+  match the contract. An unknown path is not an operation, so its body is checked against `ErrorResponse`
+  and its status against 404. A second table feeds wrong answers to the same helper and expects an error.
+- **CI step:** delete both generated folders, run `pnpm contract:generate`, then fail if `git status --porcelain` for
+  these folders is not empty. Deleting first finds a file added by hand, and a generator that wrote nothing.
+  `git diff` alone would miss a new file.
+- **CI runs the documented command**, in the container, not a second native one: one version, and the command itself
+  is tested. It costs the download of the Go image and about 25 seconds for the generator, in a job of 2.5 minutes.
+  In CI the container writes as root; the files stay readable for later steps.
+- **Colour check:** it reads every file in `src`, and a contract value or description such as `red` would fail it in a
+  file that nobody may edit. The other checks pass: they skip scripts, or read only message files and pages.
 - **Why no generated web client:** it adds about 2,000 lines to this repository, and some fail our lint.
   S-005 writes one small function on top of the types.
 - **Why not `openapi-typescript`:** npm marks it deprecated, without further security fixes.
 
-Risks: `@hey-api/openapi-ts` is below version 1, so pin it exactly; only types depend on it. All modules
+Risks: `@hey-api/openapi-ts` is below version 1, so pin it exactly; only types depend on it. CI now also needs
+Docker Hub and the Go module proxy for this step; the job already uses both. All modules
 will share one contract file and one Go package, so one agent at a time changes them, as the
 [plan](../../product/plan-2027.md) already says.
 
 ### Tasks
-- [ ] T1: add the contract file and the test that validates it and the current answers (commit 1)
+- [ ] T1: add the contract file, `.gitattributes` and the test that validates it and the current answers (commit 1)
 - [ ] T2: generate the Go types and use them in `httpserver`, with `server_test.go` unchanged (commit 2)
-- [ ] T3: generate the TypeScript types and add the root command (commit 3)
-- [ ] T4: add the CI check and the SonarQube and lint exclusions (commit 4)
+- [ ] T3: generate the TypeScript types, leave them out of lint and the colour check, and add the root command (commit 3)
+- [ ] T4: add the CI check and the SonarQube exclusions (commit 4)
 - [ ] T5: move the tools to "in use" in decision 0011, and document the command (commit 5)
 
 ## Edge cases
-- EC1: The contract is not valid OpenAPI, or refers to a schema that does not exist: the test fails.
-- EC2: A field is renamed, added or removed in an answer but not in the contract: the contract test fails.
+- EC1: The contract is not valid OpenAPI, or refers to a schema that does not exist: the test fails, and so does the
+  root command, before it writes TypeScript types.
+- EC2: A field is renamed, added or removed in an answer but not in the contract: the contract test fails. The same for
+  another value, a status that the contract does not have, and another content type.
 - EC3: `/readyz` with the database down gives the 503 shape, and no database detail in the message.
 - EC4: The contract gets a new schema and the files are not regenerated: CI fails. The same for a schema
   that no operation uses yet.
-- EC5: A generated file is edited, deleted or added by hand: CI fails.
+- EC5: A generated file is edited, deleted or added by hand, in either folder or a subfolder: CI fails.
 - EC6: Generating on Windows and on Linux gives no Git change, also with `core.autocrlf` on.
 - EC7: Docker is not running: the command fails with an error and does not report success.
-- EC8: One generator fails: the root command fails.
+- EC8: The contract is missing or broken, or the Go generator fails: the root command fails and the TypeScript types
+  stay as they were. A wrong input path in `openapi-ts.config.ts` is reported as success by the generator itself; its
+  message is shown, and CI fails because the deleted files do not come back.
 - EC9: `POST /healthz` still answers 404 with the error shape, as today.
 - EC10: Two enums with the same value, such as `ok`, do not clash in the Go package.
+- EC11: `/readyz` answers 503 although the database is reachable, or 200 although it is not: the contract test fails.
+- EC12: A colour name, such as `red`, in the contract does not fail the colour check. The same name in a
+  hand-written file next to the generated folder still does.
 
 ## Implementation notes
 (Dev)
@@ -138,3 +155,8 @@ will share one contract file and one Go package, so one agent at a time changes 
 - Round 1, SA to PO: agreed on `/readyz` as first call; AC7 must name decision 0011; design written.
 - Round 2, PO to SA: accepted; clarified AC6 (unknown path answers 404 in the contract's error shape).
 - Round 2, SA to PO: all answers and the design confirmed; ready to build.
+- Round 3, SA, before the build: the design was checked against the code after S-003. Changed: CI deletes the generated
+  folders first, because the Go generator leaves an added file in place; Go runs before TypeScript, because the TypeScript
+  generator can fail and still report success; the contract test must check statuses, which `kin-openapi` skips by
+  default; generated files are left out of the colour check. EC1, EC2, EC5 and EC8 are more exact; EC11 and EC12 are new.
+  The criteria and the scope are unchanged.
