@@ -1,0 +1,12 @@
+---
+okf_version: "0.3"
+title: DSeller Knowledge Bundle
+description: Product, marketplace and decision knowledge for DSeller. Use it before designing or building any DSeller feature.
+---
+
+# DSeller Knowledge Bundle
+
+- [Product](./product/) - What DSeller is, who it is for, and the roadmap
+- [Marketplaces](./marketplaces/) - Access rules and listing constraints per marketplace
+- [Decisions](./decisions/) - Decisions made and still open
+- [Update log](./log.md) - Change history

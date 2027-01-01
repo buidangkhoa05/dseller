@@ -1,0 +1,12 @@
+{
+  "skills": {
+    "okf-open-knowledge-format": {
+      "commit": "18e33f3448d3bf56332f5776b4fda3c0a515e00a",
+      "computedHash": "f74f32e1a52e63945919b2fadd19fdc19933232a5d0fb559394742876504ddcd",
+      "skillPath": "skills/okf-open-knowledge-format/SKILL.md",
+      "source": "fabricioctelles/skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
