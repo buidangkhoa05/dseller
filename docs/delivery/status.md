@@ -4,7 +4,7 @@ title: Delivery status
 description: What the agent team is doing now, the story board, and what waits for the owner.
 tags: [delivery, status]
 status: stable
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T13:02:59Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T13:15:56Z" }
 ---
 
 # Delivery status
@@ -15,14 +15,14 @@ results and discussion. See [how the team works](../decisions/0010-agent-deliver
 ## Now
 
 - **Active story:** [S-001](./stories/S-001-web-tests-in-ci.md) on branch `story/s-001-web-tests-in-ci`
-- **Step:** QA is testing; CI runs on the draft pull request
-- **Next:** the PO checks the evidence for each criterion
+- **Step:** S-001 is done; [pull request 3](https://github.com/buidangkhoa05/dseller/pull/3) waits for the owner's review
+- **Next:** the SA designs S-002
 
 ## Board
 
 | Story | Epic | State | Depends on | Pull request |
 |---|---|---|---|---|
-| [S-001: web tests run locally and in CI](./stories/S-001-web-tests-in-ci.md) | E01 | testing | - | |
+| [S-001: web tests run locally and in CI](./stories/S-001-web-tests-in-ci.md) | E01 | done | - | [pull request 3](https://github.com/buidangkhoa05/dseller/pull/3) |
 | [S-002: design tokens and page layout](./stories/S-002-design-tokens-and-layout.md) | E01 | draft | S-001 | |
 | [S-003: Vietnamese and English interface](./stories/S-003-vietnamese-and-english.md) | E01 | draft | S-002 | |
 | [S-004: one API contract for Go and TypeScript](./stories/S-004-api-contract.md) | E01 | ready | - | |
@@ -37,6 +37,9 @@ results and discussion. See [how the team works](../decisions/0010-agent-deliver
 ## Waiting for the owner
 
 - Review and merge [pull request 2](https://github.com/buidangkhoa05/dseller/pull/2), the plan for E01.
+- Review and merge [pull request 3](https://github.com/buidangkhoa05/dseller/pull/3) (S-001) after pull request 2.
+- Recommended: enable the ruleset for `main` and require the `quality` check. Today GitHub still allows merging
+  when it fails.
 
 The plan lists the known
 [owner dependencies](../product/plan-2027.md); marketplace templates (D-001) block epic E02.
@@ -45,6 +48,10 @@ The plan lists the known
 
 Newest first, one line per step.
 
+- 2027-01-01T13:15:56Z: S-001 done: PO accepted it and [pull request 3](https://github.com/buidangkhoa05/dseller/pull/3) is ready for review
+- 2027-01-01T13:14:41Z: QA passed S-001 with no bugs
+- 2027-01-01T13:12:48Z: the SA judged the CI evidence for S-001 sufficient
+- 2027-01-01T13:10:24Z: QA found no bugs in S-001; CI passed on the draft pull request
 - 2027-01-01T13:02:59Z: the SA approved S-001 with no required changes; QA testing started
 - 2027-01-01T12:59:12Z: Dev finished S-001; SA review started
 - 2027-01-01T12:50:37Z: the SA confirmed Dev's approach; Dev building S-001
