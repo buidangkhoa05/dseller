@@ -11,11 +11,6 @@ export type ApiProblem =
 export function messageKeyFor(problem: ApiProblem): keyof Messages["apiProblem"] {
   if (problem.kind === "unreachable") return "unreachable";
 
-  // Not a lookup in an object: that finds something for a code such as `toString`.
-  switch (problem.code) {
-    case "unavailable":
-      return "unavailable";
-    default:
-      return "general";
-  }
+  // Compared, not looked up in an object: that finds something for a code such as `toString`.
+  return problem.code === "unavailable" ? "unavailable" : "general";
 }
