@@ -8,7 +8,7 @@ x-dseller-state: building
 x-dseller-epic: E01
 x-dseller-depends-on: []
 x-dseller-branch: "story/s-006-module-import-check"
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T21:45:46Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T21:49:14Z" }
 ---
 
 # S-006: module rules are checked automatically
@@ -62,7 +62,8 @@ One Go test reads the import lines of every `.go` file in `apps/api` and compare
 only the standard library, and runs with the other backend tests: `pnpm test` (in the container) and the
 existing CI step. No script, workflow or dependency changes.
 
-**File:** `apps/api/internal/architecture/imports_test.go`, with nothing but test code.
+**Files**, in `apps/api/internal/architecture/`, with nothing but test code: `imports_test.go` holds the rules, the
+check and the test on the real code; `imports_cases_test.go` holds the in-memory tests and their helpers.
 
 **Rules**, each a target and a reason. Only the target itself, with its subfolders, and the folder `cmd/server`,
 without its subfolders, may import a target:
@@ -134,11 +135,24 @@ rules are changed on purpose.
     not pass silently.
 
 ## SA review
-(SA)
-- Commit reviewed:
-- Required changes and result:
-- Optional remarks left open:
-- For the owner to look at:
+
+- **Commit reviewed:** `41e0f1e980b7b48c19387f550df7d5b285938f95`, with the code in `19bb969`. The check matches the
+  design, and its rules and messages are right.
+- **Tried in a container, on a copy:**
+  - Real violations in `platform`, directly in `internal/` and below `cmd/server` were reported in one run; the same
+    import in `cmd/server` passed. A renamed `marketplace` folder failed.
+  - An escaped import path and a linked file were caught. Relative paths, `..`, double slashes and other letter case
+    are not seen by the check, but Go refuses to build them.
+  - Seven deliberate faults in the check each made its tests fail.
+- **Required changes and result:**
+  - R1, open: `imports_test.go` has 477 lines, and the rules and the check sit between and below the test tables.
+    Split it as described in the design, moving code only. The SA's brief had asked for one file.
+- **Optional remarks left open:** none.
+- **Known limits, accepted:** two ways around the check work, and both are deliberate and visible in a pull request: a
+  symbolic link to a folder outside `apps/api`, and a second Go module outside `apps/api` added with `replace` in
+  `go.mod`.
+- **For the owner to look at:** the new rule in the [architecture](../../product/architecture.md): only modules and
+  `cmd/server` may import a module.
 
 ## Test results
 (QA)
