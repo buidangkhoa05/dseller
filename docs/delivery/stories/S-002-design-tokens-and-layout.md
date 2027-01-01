@@ -4,11 +4,11 @@ title: "S-002: design tokens and page layout"
 description: Every later screen gets the same DSeller colours, font and responsive layout.
 tags: [delivery, e01]
 status: draft
-x-dseller-state: building
+x-dseller-state: testing
 x-dseller-epic: E01
 x-dseller-depends-on: [S-001]
 x-dseller-branch: "story/s-002-design-tokens-and-layout"
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T13:44:28Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T13:50:34Z" }
 ---
 
 # S-002: design tokens and page layout
@@ -18,8 +18,8 @@ generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T13:44:28Z" }
 - [x] SA: design and edge cases written
 - [x] PO and SA agreed
 - [x] Dev: analysed, questions answered, approach confirmed by SA
-- [ ] Dev: implemented, checks pass
-- [ ] SA: one full code review done, required changes fixed, approved
+- [x] Dev: implemented, checks pass
+- [x] SA: one full code review done, required changes fixed, approved
 - [ ] QA: all criteria and edge cases pass
 - [ ] PO: accepted
 - [ ] Lead: checks rerun, branch pushed, pull request opened
@@ -225,11 +225,32 @@ For QA:
 - Chromium logs the 404 status of an unknown address as a console error, so EC14 covers only the home page.
 
 ## SA review
-(SA)
-- Commit reviewed:
-- Required changes and result:
-- Optional remarks left open:
-- For the owner to look at:
+- **Commit reviewed:** `3b9a07b`, range `cb2800c..3b9a07b`. **Approved** on 2027-01-01, before CI ran.
+- **Required changes and result:** none.
+- **Rerun by the SA:** `pnpm lint`, the web unit tests with coverage (60 passed) and `pnpm audit` (no known
+  vulnerabilities) in the repository. In a copy outside it, with a temporary second menu entry and a page `/san-pham/[id]`:
+  the production build and all 34 browser tests passed. There the menu marked the right entry when the page was opened directly, after
+  following a link and after going back, without console errors. Home page and not-found page looked right in screenshots at 320, 375, 768 and
+  1280 px. Not rerun: the Go tests (no Go code changed), `pnpm dev`, and breaking each colour rule in a real file.
+- **Additions to the design, accepted:** browser tests split by subject with shared helpers, and the colour check's
+  underscore, binary file and exact path rules.
+- **Optional remarks left open:**
+  - `apps/web/checks/colour-rules.ts:37-44`: a colour name inside CSS `filter: drop-shadow(0 0 2px red)` is not found,
+    because `filter` is not in the list of properties. Adding `[\w-]*filter` closes this.
+  - `apps/web/checks/colour-rules.ts:50`: the known limit for `a ? "x" : "red"`. Hex colours, colour functions and palette
+    classes are found there; only colour names are missed.
+  - `apps/web/checks/colour-rules.ts:57`: `href="/#add"` is reported as a colour. This is a loud false alarm, to be fixed when such a link exists.
+  - `apps/web/e2e/layout.spec.ts:115-122`: the focus marks are tested at 375 px only. The SA saw them at 1280 px too.
+- **If SonarQube's quality gate fails on coverage** (limit: 80 % of new code):
+  - The SA expects about 83 %, because unchanged lines do not count. `layout.tsx` then has one uncovered new line.
+  - If it fails, Dev adds a unit test that the menu marks no entry on a page outside the menu (AC7, EC7), by
+    replacing only `useSelectedLayoutSegment`. The SA tried it: even if all of `src` counted as new, the result is about 80.4 %.
+  - Do not exclude `layout.tsx` or lower the limit. If the gate still fails, the pull request stays a draft and the owner decides.
+- **For the owner to look at:**
+  - The look of the page on a computer and a phone, and the accepted differences from the mockup under Scope.
+  - The Vietnamese texts: "Chuyển đến nội dung", "Trang chủ", "Không tìm thấy trang", "Địa chỉ này không đúng hoặc trang
+    không còn nữa." and "Về trang chủ".
+  - Building the web app now needs internet access to Google Fonts, also in CI.
 
 ## Test results
 (QA)
@@ -254,3 +275,5 @@ For QA:
 - Build round 1, Dev to PO: proposes the text of the unknown-address page and the skip link.
 - Build round 1, SA to Dev: approach confirmed, Dev may build. All five accepted; the colour check reports `black` and `white` after every prefix except `font-`, so nothing is missed by a list.
 - Build round 1, PO to Dev: text accepted as proposed. The skip link says "Chuyển đến nội dung", not the mockup's "Bỏ qua menu", because it says where the seller lands.
+- Build round 2, Dev to SA: built in 8 commits, all local checks pass with 60 unit and 34 browser tests. Dev warns that SonarQube may ask for more unit test coverage, because browser tests are not counted.
+- Build round 2, SA to Dev: approved at `3b9a07b` with no required changes. `layout.tsx` stays in the coverage report; if the SonarQube gate fails, Dev adds a unit test for a page outside the menu.

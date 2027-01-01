@@ -4,7 +4,7 @@ title: Delivery status
 description: What the agent team is doing now, the story board, and what waits for the owner.
 tags: [delivery, status]
 status: stable
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T13:32:58Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T13:51:55Z" }
 ---
 
 # Delivery status
@@ -15,15 +15,15 @@ results and discussion. See [how the team works](../decisions/0010-agent-deliver
 ## Now
 
 - **Active story:** [S-002](./stories/S-002-design-tokens-and-layout.md) on branch `story/s-002-design-tokens-and-layout`
-- **Step:** Dev is building tasks T1 to T6
-- **Next:** the SA reviews the whole diff once
+- **Step:** QA is testing; CI runs on the draft pull request
+- **Next:** the PO checks the evidence for each criterion
 
 ## Board
 
 | Story | Epic | State | Depends on | Pull request |
 |---|---|---|---|---|
 | [S-001: web tests run locally and in CI](./stories/S-001-web-tests-in-ci.md) | E01 | done | - | [pull request 3](https://github.com/buidangkhoa05/dseller/pull/3) |
-| [S-002: design tokens and page layout](./stories/S-002-design-tokens-and-layout.md) | E01 | building | S-001 | |
+| [S-002: design tokens and page layout](./stories/S-002-design-tokens-and-layout.md) | E01 | testing | S-001 | |
 | [S-003: Vietnamese and English interface](./stories/S-003-vietnamese-and-english.md) | E01 | draft | S-002 | |
 | [S-004: one API contract for Go and TypeScript](./stories/S-004-api-contract.md) | E01 | ready | - | |
 | [S-005: the web app calls the API](./stories/S-005-web-calls-api.md) | E01 | draft | S-003, S-004 | |
@@ -48,6 +48,8 @@ The plan lists the known
 
 Newest first, one line per step.
 
+- 2027-01-01T13:51:55Z: the SA approved S-002 with no required changes; QA testing started
+- 2027-01-01T13:47:17Z: Dev finished S-002; SA review started
 - 2027-01-01T13:32:58Z: the PO confirmed the page text; Dev building S-002
 - 2027-01-01T13:32:23Z: the SA answered Dev's questions and confirmed the approach
 - 2027-01-01T13:30:59Z: Dev analysed S-002 with a prototype and asked five design questions
