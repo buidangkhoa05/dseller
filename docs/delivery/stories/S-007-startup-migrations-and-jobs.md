@@ -8,7 +8,7 @@ x-dseller-state: building
 x-dseller-epic: E01
 x-dseller-depends-on: []
 x-dseller-branch: "story/s-007-startup-migrations-and-jobs"
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T23:29:03Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T23:52:36Z" }
 ---
 
 # S-007: migrations at startup and background jobs
@@ -287,20 +287,24 @@ requests and jobs, `server.Close`, and taking jobs after serving failed.
 
 ## SA review
 (SA)
-- **Commit reviewed:** `203df13cbe1f680b2d7ee2dcb211c6c3abb2b4e1`. Result: not approved yet, three required changes.
+- **Commit reviewed:** `203df13cbe1f680b2d7ee2dcb211c6c3abb2b4e1` in full, then the changes up to `6a669e46f212b4fea3ba3f207d38936f93c1f575`. The application
+  code is approved. One correction of a test is still required (4), so the story is not approved yet.
 - **Checked by the SA,** on a copy with its own PostgreSQL 18: all backend tests with `-race` pass in 44 s from an empty build cache. All files, also the
   migration, had Windows line endings there. Module rules, the migration file, contexts, goroutines, the stop order and the log were read line by line.
 - **Required changes and result:**
   1. `internal/platform/jobs/runner.go`, `runNext` and `claim`: a worker that waits for a connection when the stop comes still takes a job, also one added after the stop
-     (3 of 3 times), against AC9. Wait for the connection with the context that ends at the stop; send the `UPDATE` only if it has not ended. Open.
+     (3 of 3 times), against AC9. Wait for the connection with the context that ends at the stop; send the `UPDATE` only if it has not ended. Fixed in `ad89183`.
   2. `internal/platform/jobs/runner_test.go`, `TestRunnerContinuesAfterTheDatabaseFellSilent`: fails at random, 7 of 25 under load. A claim already sent can take the job while its answer is
-     dropped (EC22). Add the job only after a claim has given up; then 0 of 25 failed. Open.
+     dropped (EC22). Add the job only after a claim has given up; then 0 of 25 failed. Fixed in `a1670a9`.
   3. `internal/platform/jobs/runner_test.go`, `TestStopRecordsTheRealResult`: one worker is idle, so a claim already sent at the stop can take the job that must stay waiting. The
-     test run then hung. Keep both workers busy. Open.
+     test run then hung. Keep both workers busy. Fixed in `a1670a9`.
+  4. `internal/platform/jobs/runner_test.go`, `TestJobInAnOpenTransactionWaitsForTheCommit`: found while checking the changes, and missed in the first review. It fails at random, 3 of 300 runs under load,
+     because it compares `started_at` with the other job's `finished_at`. PostgreSQL sets `started_at` when the claim arrives, which can be just before the commit whose job it then sees. Check
+     before the commit that the handler has not got the job; then 0 of 300 failed. Open.
 - **Dev's two points:** the late claim is required change 1. The check without a failing test stays as it is: when the result and the limit arrive together, Go chooses at random, so no reliable
   test exists. The line is correct.
-- **Optional remarks left open:** `runner_test.go` has 555 lines; its helpers could move to a file of their own. `TestStopEndsAtOnceWithoutARunningJob` allows 3 seconds, so it would not
-  notice a stop that waits for the pause of 1 second.
+- **Optional remarks left open:** (the helpers of `runner_test.go` were moved in `6a669e4`) `TestStopEndsAtOnceWithoutARunningJob` allows 3 seconds, so it would not
+  notice a stop that waits for the pause of 1 second. A shorter limit could fail on a slow computer, so it stays.
 - **For the owner to look at:** the migration `00001_create_job.sql`, which cannot be edited after the merge; decision 0012 (own code instead of River); and that `pnpm dev` and `pnpm test:e2e` now create the schema
   `jobs` in the local database.
 
