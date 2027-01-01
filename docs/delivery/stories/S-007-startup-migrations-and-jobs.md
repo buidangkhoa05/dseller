@@ -8,7 +8,7 @@ x-dseller-state: building
 x-dseller-epic: E01
 x-dseller-depends-on: []
 x-dseller-branch: "story/s-007-startup-migrations-and-jobs"
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T23:11:54Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T23:29:03Z" }
 ---
 
 # S-007: migrations at startup and background jobs
@@ -162,8 +162,9 @@ func Handle[D any](handlers Handlers, jobType Type[D], handle func(context.Conte
 
 ### Start and stop (AC9)
 - `run`: open pool, migrate, `net.Listen`, `runner.Start(ctx)`, serve. Listening first means that a server whose port is taken never takes a job.
-- `Start` gives workers two contexts: one to take jobs, which ends with `ctx`, and one for claiming and handlers, which does not. Otherwise a stop could cut off a claim that
-  PostgreSQL has already saved, and that job would be lost. A claim under way when the stop comes counts as running.
+- `Start` gives workers two contexts: one to take jobs, which ends with `ctx`, and one for the claim's `UPDATE` and for handlers, which does not. Otherwise a stop could cut off a claim that
+  PostgreSQL has already saved, and that job would be lost. An `UPDATE` already sent when the stop comes counts as
+  running. Waiting for a connection does not: it uses the first context, ends at once, and no `UPDATE` is sent after the stop (AC9).
 - `Stop(ctx)` waits for the workers. When `ctx` ends, it cancels the second context; workers then stop waiting for their handler, log `interrupted` and record nothing.
   After a handler returns, check that context first: once it has ended, no result of a handler is recorded, whatever it is. `Stop` returns an error if a job was interrupted.
 - **`serve(ctx, listener, server, runner)`** starts the runner, serves and stops. Tests call it with their own handler and runner, because `run` has neither a job type nor a slow endpoint.
@@ -239,7 +240,8 @@ lock without a time limit, so a database that stops answering at that moment can
 - EC15: the database goes away while a handler runs: the job line shows the handler's real result, an error line says
   "result not recorded", the job stays `running`, and the server lives. Accepted here; S-008 AC10 picks it up.
 - EC16: a stop while no job runs: ends at once. While one runs and finishes in time: real result, also `failed`. Waiting jobs stay `waiting`.
-  Also at once during the wait after a database error. If a claim is under way, the 6 seconds apply.
+  Also at once during the wait after a database error. If the `UPDATE` of a claim is under way, the 6 seconds apply. A worker that still
+  waits for a connection stops at once and takes no job, also none that was added after the stop.
 - EC17: a stop while a handler does not finish, ignores its context or keeps a connection: the program ends in under 10 seconds with exit code 1,
   and the job stays `running`. A handler that respects its context and returns the cancellation error at the limit is logged as `interrupted`, never recorded as `failed`.
 - EC18: an open request and a running job at the stop: they share the 6 seconds, not one after the other. If the request is cut off, the exit code is 1, its
@@ -283,10 +285,22 @@ requests and jobs, `server.Close`, and taking jobs after serving failed.
 
 ## SA review
 (SA)
-- Commit reviewed:
-- Required changes and result:
-- Optional remarks left open:
-- For the owner to look at:
+- **Commit reviewed:** `203df13cbe1f680b2d7ee2dcb211c6c3abb2b4e1`. Result: not approved yet, three required changes.
+- **Checked by the SA,** on a copy with its own PostgreSQL 18: all backend tests with `-race` pass in 44 s from an empty build cache. All files, also the
+  migration, had Windows line endings there. Module rules, the migration file, contexts, goroutines, the stop order and the log were read line by line.
+- **Required changes and result:**
+  1. `internal/platform/jobs/runner.go`, `runNext` and `claim`: a worker that waits for a connection when the stop comes still takes a job, also one added after the stop
+     (3 of 3 times), against AC9. Wait for the connection with the context that ends at the stop; send the `UPDATE` only if it has not ended. Open.
+  2. `internal/platform/jobs/runner_test.go`, `TestRunnerContinuesAfterTheDatabaseFellSilent`: fails at random, 7 of 25 under load. A claim already sent can take the job while its answer is
+     dropped (EC22). Add the job only after a claim has given up; then 0 of 25 failed. Open.
+  3. `internal/platform/jobs/runner_test.go`, `TestStopRecordsTheRealResult`: one worker is idle, so a claim already sent at the stop can take the job that must stay waiting. The
+     test run then hung. Keep both workers busy. Open.
+- **Dev's two points:** the late claim is required change 1. The check without a failing test stays as it is: when the result and the limit arrive together, Go chooses at random, so no reliable
+  test exists. The line is correct.
+- **Optional remarks left open:** `runner_test.go` has 555 lines; its helpers could move to a file of their own. `TestStopEndsAtOnceWithoutARunningJob` allows 3 seconds, so it would not
+  notice a stop that waits for the pause of 1 second.
+- **For the owner to look at:** the migration `00001_create_job.sql`, which cannot be edited after the merge; decision 0012 (own code instead of River); and that `pnpm dev` and `pnpm test:e2e` now create the schema
+  `jobs` in the local database.
 
 ## Test results
 (QA)

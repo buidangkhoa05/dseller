@@ -4,7 +4,7 @@ title: Delivery status
 description: What the agent team is doing now, the story board, and what waits for the owner.
 tags: [delivery, status]
 status: stable
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T22:39:16Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T23:30:09Z" }
 ---
 
 # Delivery status
@@ -15,8 +15,8 @@ results and discussion. See [how the team works](../decisions/0010-agent-deliver
 ## Now
 
 - **Active story:** [S-007](./stories/S-007-startup-migrations-and-jobs.md) on branch `story/s-007-startup-migrations-and-jobs`
-- **Step:** Dev is building S-007
-- **Next:** the SA reviews the change
+- **Step:** Dev is making the three changes the SA required for S-007
+- **Next:** the SA checks them, then QA tests
 
 ## Board
 
@@ -54,6 +54,8 @@ The plan lists the known
 
 Newest first, one line per step.
 
+- 2027-01-01T23:30:09Z: the SA reviewed S-007 and asked for three changes: no job may start after the stop, and two unreliable tests
+- 2027-01-01T23:14:52Z: Dev finished S-007; SA review started
 - 2027-01-01T22:39:16Z: the SA confirmed Dev's approach; Dev building S-007
 - 2027-01-01T22:37:44Z: Dev analysed S-007, tried the risky parts and asked six design questions
 - 2027-01-01T22:33:44Z: QA agreed to the corrected S-007 design; Dev analysing
