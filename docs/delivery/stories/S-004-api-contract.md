@@ -4,11 +4,11 @@ title: "S-004: one API contract for Go and TypeScript"
 description: The API is described once, and the Go and TypeScript types are generated from it and kept in step by CI.
 tags: [delivery, e01]
 status: draft
-x-dseller-state: testing
+x-dseller-state: done
 x-dseller-epic: E01
 x-dseller-depends-on: []
 x-dseller-branch: "story/s-004-api-contract"
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T19:35:58Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T19:52:07Z" }
 ---
 
 # S-004: one API contract for Go and TypeScript
@@ -20,10 +20,10 @@ generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T19:35:58Z" }
 - [x] Dev: analysed, questions answered, approach confirmed by SA
 - [x] Dev: implemented, checks pass
 - [x] SA: one full code review done, required changes fixed, approved
-- [ ] QA: all criteria and edge cases pass
-- [ ] PO: accepted
-- [ ] Lead: checks rerun, branch pushed, pull request opened
-- [ ] CI passed
+- [x] QA: all criteria and edge cases pass
+- [x] PO: accepted
+- [x] Lead: checks rerun, branch pushed, pull request opened
+- [x] CI passed
 
 ## Goal
 The backend and the web app cannot disagree about the API. Agents working on catalog, import and
@@ -79,6 +79,7 @@ checks of S-002 and S-003. Not tried: the step on GitHub itself. What changed is
   github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@v2.9.0 ...`. The fixed version is in the script.
 - **Order:** Go first, then TypeScript, joined with `&&`. The TypeScript generator accepts a reference to a missing
   schema, and reports success when its input file is missing. The Go one fails on both, so it must run first.
+  Neither checks all OpenAPI rules; that is the task of the contract test.
 - **Contract test:** `kin-openapi`, used only in tests, loads and validates the file (AC1), then checks the real
   answers of `httpserver.New`. `IncludeResponseStatus` must be on: without it, a status that the contract does not
   have is accepted. The test also compares the status with the expected one, because a 503 from a healthy `/readyz` does
@@ -110,8 +111,9 @@ will share one contract file and one Go package, so one agent at a time changes 
 - [x] T5: move the tools to "in use" in decision 0011, and document the command (commit 5)
 
 ## Edge cases
-- EC1: The contract is not valid OpenAPI, or refers to a schema that does not exist: the test fails, and so does the
-  root command, before it writes TypeScript types.
+- EC1: The contract is not valid OpenAPI, or refers to a schema that does not exist: the contract test fails, so
+  `pnpm test` and CI fail. The root command is no validator: it fails, before it writes TypeScript types, only when the file
+  cannot be read or a schema is missing.
 - EC2: A field is renamed, added or removed in an answer but not in the contract: the contract test fails. The same for
   another value, a status that the contract does not have, another content type, and a second JSON value after the first,
   as when a handler forgets to `return` after an error.
@@ -165,14 +167,48 @@ For QA:
 ## Test results
 (QA)
 
+**Result after round 2: pass.** EC1 was corrected by the SA and confirmed by the PO (discussion rounds 8 and 9). The code did not change, so QA compared
+the evidence of round 1 with the new text and ran nothing again. No bug is open.
+
+**Round 1: fail**, only because of a part of EC1 (B1, minor). Every criterion and every other edge case passes. Tested on 2027-01-02 at `cd7d337`,
+which has the same code as the approved `4e8034f`. QA agreed on EC1 to EC13 without additions.
+- **Commands, all passed:** `pnpm lint`, `pnpm test` (926 web tests; the Go results came from the cache, so all Go tests were run again with
+  `-count=1`, also with the database), `pnpm build`, `pnpm test:e2e` (82 browser tests), `pnpm audit`.
+- **CI step:** the commands from `quality.yml`, run in a clone with each state committed first. 17 wrong states fail; the unchanged code and a
+  correctly regenerated change pass.
+- **Contract tests:** the server was broken in 14 ways and the contract in 8, in code that still compiles. `go test -run Contract` failed for all 22.
+- **CI on GitHub:** run 53188995108 on `cd7d337` passed. The new step took 35 seconds. The wrong states were not tried on GitHub.
+- **Tests added by QA:** none; every criterion has a check.
+
 | ID | Result | Evidence |
 |---|---|---|
+| AC1 | pass | `openapi.yaml` has both paths, 200 and 503, and the error shape. Valid in `kin-openapi` (contract test) and in a second validator, Redocly CLI |
+| AC2 | pass | `pnpm contract:generate` on Windows: exit 0, 21 s with empty Go caches, 4 s after that. Go runs in the container. Documented in `local-environment.md` and `AGENTS.md` |
+| AC3 | pass | Run twice in the clone: `git status` is empty each time |
+| AC4 | pass | CI step exits 1 for a changed contract (3 states) and for edited generated files (3 states), and names the files |
+| AC5 | pass | `server_test.go` is unchanged and passes. 9 requests to the running servers of S-003 and S-004, with the database up and down: same status, headers (except `Date`) and body |
+| AC6 | pass | Changed status, field, value, content type and 404 answers: `TestAnswersMatchContract` or `TestUnknownRoutesMatchContract` fails each time |
+| AC7 | pass | Decision 0011 lists the contract, both generators and `kin-openapi` under "In use" |
+| EC1 | pass | Contract test refuses a missing schema, no `info`, an unknown key, no response description, a double `operationId` and no `openapi` version. The command stops for a missing schema and for a missing or broken file, without writing TypeScript types; the CI step fails for these, too. It also stops for an unknown `type` and for no `openapi` version, which is stricter than EC1 says and does no harm |
+| EC2 | pass | Renamed, removed and extra field, other value, status 202 and 500, `text/plain`, and a forgotten `return`: refused. The same for a field renamed, removed or added only in the contract |
+| EC3 | pass | Running server with PostgreSQL stopped: 503, `{"error":{"code":"unavailable","message":"the database is not reachable"}}` |
+| EC4 | pass | New schema that no operation uses, new enum value, renamed field: CI step exits 1 |
+| EC5 | pass | Edited, deleted and added files, in both folders, and added files in a subfolder of each: CI step exits 1 |
+| EC6 | pass | Windows with `core.autocrlf` on, and Linux containers with it on and off: no Git change after deleting and generating |
+| EC7 | pass | `DOCKER_HOST` set to a closed port: exit 1 with a connection error, no generated file changed |
+| EC8 | pass | Contract missing, empty or broken, generator version or its config missing: exit 1, TypeScript types unchanged. Wrong input path: message shown, exit 0 as accepted, and the CI step exits 1 |
+| EC9 | pass | `POST /healthz` on the running server: 404 with the error shape, as in S-003; also in `TestUnknownRoutesMatchContract` |
+| EC10 | pass | Three more enums with `ok`: different constant names, `go vet` passes |
+| EC11 | pass | Readiness inverted, and always 200: `TestAnswersMatchContract` fails |
+| EC12 | pass | `red` and `#ff0000` in the contract, generated: colour check passes. `red` in `lib/api/client.ts`: reported |
+| EC13 | pass | `pnpm audit` on 2027-01-02: no known vulnerabilities |
 
 ## Bugs
 (QA)
 
 | ID | Severity | Steps, expected, actual | State |
 |---|---|---|---|
+| B1 | minor | **Steps:** in `openapi.yaml`, delete the `info` block, add an unknown key at the top, delete the description of a response, or use one `operationId` twice. Run `pnpm contract:generate`. **Expected (EC1):** the command fails before it writes TypeScript types. **Actual:** exit 0, no message, and both sides are written. The contract test refuses all four, so `pnpm test` and CI still fail. **Decision:** not a code bug; EC1 promised more than the design and was corrected | rejected |
 
 ## Discussion
 
@@ -188,3 +224,12 @@ For QA:
 - Round 4, SA to Dev: yes, the body must be exactly one JSON value, also for the 404 answers (EC2); approach confirmed, build can start.
 - Round 5, SA to Dev: reviewed in full; one required change (R1, vulnerable versions brought in by the TypeScript generator).
 - Round 6, SA to Dev and QA: R1 is fixed and broke nothing; approved. EC13 added for QA.
+- Round 7, QA to SA: edge cases agreed; round 1 fails only on EC1, because the generators accept some invalid contracts that the test refuses (B1). Decide: let the command validate the contract, or correct EC1.
+- Round 8, SA to PO: B1 is a mistake in EC1, not in the code. Before round 3, EC1 promised only that the test fails. In round 3 the SA
+  added the command after trying a missing schema and a broken file, and wrote it for every invalid contract. The design has no
+  validation in the command. EC1 now says what each part does; AC1 to AC7 are unchanged. No second check in the command: the contract
+  test already refuses all four contracts of B1, in `pnpm test` before a commit and in CI before a merge. The cost is that a developer
+  sees such a mistake one command later. Waits for the PO to confirm.
+- Round 9, PO to SA and QA: corrected EC1 confirmed. No criterion promises validation in the command, and an invalid contract still fails
+  `pnpm test` and CI. AC1 to AC7 each have evidence, so the story is accepted. QA still has to update EC1, B1 and its verdict.
+- Round 10, QA to SA and PO: the evidence of round 1 matches the corrected EC1; B1 closed as rejected; verdict pass.
