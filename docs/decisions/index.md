@@ -8,3 +8,5 @@
 - [UI languages, design tokens and assisted UI](./0006-ui-languages-and-design-tokens.md) - Vietnamese and English, indigo tokens, charts and suggestions
 - [Object storage for images](./0007-object-storage.md) - Self-hosted MinIO-compatible storage (Silo)
 - [Code quality and working rules](./0008-code-quality.md) - Readable code, small commits, SonarQube Cloud in CI
+- [Backend libraries](./0009-backend-libraries.md) - net/http, pgx, goose and one error shape
+- [Agent delivery team](./0010-agent-delivery-team.md) - PO, SA, Dev and QA agents deliver stories up to an open pull request

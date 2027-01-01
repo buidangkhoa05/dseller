@@ -1,6 +1,11 @@
 # Update Log
 
 ## 2027-01-01
+- **Update**: The SA does one full code review before a pull request goes to the owner.
+- **Update**: The Dev agent analyses each story and checks questions with the SA or PO before coding.
+- **Decision**: Added the agent delivery team (PO, SA, Dev, QA) and the delivery status pages.
+- **Update**: The API now uses PostgreSQL with per-module migrations; proposed the backend libraries.
+- **Decision**: Added the 2027 delivery plan (draft) and started the foundations; login and hosting moved into phase 1.
 - **Update**: Added the SonarQube MCP server for local development.
 - **Decision**: Set code quality, commit and documentation rules; added SonarQube Cloud checks in CI.
 - **Update**: Added Go coding skills to the repository.

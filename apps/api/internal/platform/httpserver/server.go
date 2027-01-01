@@ -1,14 +1,60 @@
 // Package httpserver builds the HTTP handler shared by all modules.
 package httpserver
 
-import "net/http"
+import (
+	"context"
+	"log/slog"
+	"net/http"
+	"time"
+)
 
-// New returns the root handler.
-func New() http.Handler {
+const readinessTimeout = 2 * time.Second
+
+// Pinger reports whether a dependency is reachable.
+type Pinger interface {
+	Ping(ctx context.Context) error
+}
+
+// New returns the root handler. /healthz says the process is alive; /readyz says
+// it can also reach the database.
+func New(logger *slog.Logger, db Pinger) http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"status":"ok"}`))
-	})
-	return mux
+	mux.HandleFunc("GET /healthz", handleHealth)
+	mux.Handle("GET /readyz", &readiness{logger: logger, db: db})
+	mux.HandleFunc("/", handleNotFound)
+
+	return withLogging(logger, mux)
+}
+
+func handleHealth(w http.ResponseWriter, _ *http.Request) {
+	writeOK(w)
+}
+
+// readiness answers whether the server can reach the database.
+type readiness struct {
+	logger *slog.Logger
+	db     Pinger
+}
+
+func (h *readiness) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), readinessTimeout)
+	defer cancel()
+
+	if err := h.db.Ping(ctx); err != nil {
+		h.logger.WarnContext(ctx, "database not reachable", "error", err)
+		WriteError(w, http.StatusServiceUnavailable, "unavailable",
+			"the database is not reachable")
+
+		return
+	}
+
+	writeOK(w)
+}
+
+func handleNotFound(w http.ResponseWriter, _ *http.Request) {
+	WriteError(w, http.StatusNotFound, "not_found", "no such resource")
+}
+
+func writeOK(w http.ResponseWriter) {
+	WriteJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 }
