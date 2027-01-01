@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/buidangkhoa05/dseller/apps/api/internal/platform/database"
@@ -375,6 +376,63 @@ func TestNoJobIsTakenAfterTheStopRequest(t *testing.T) {
 	requirePromptStop(t, runner)
 
 	requireState(t, pool, id, "waiting")
+}
+
+// Both workers wait for a connection when the stop comes, so neither has sent a claim.
+func TestNoJobIsTakenOnceAConnectionArrivesAfterTheStop(t *testing.T) {
+	pool := newDatabase(t)
+	waiting := make(chan struct{}, 2)
+	proceed := make(chan struct{})
+	slowPool := openSlowPool(t, pool, waiting, proceed)
+
+	logger, logs := logtest.New()
+	runner := jobs.NewRunner(logger, slowPool, handlersFor(succeed))
+	ctx, signal := context.WithCancel(context.Background())
+	t.Cleanup(signal)
+	runner.Start(ctx)
+
+	for range 2 {
+		<-waiting
+	}
+
+	signal()
+	id := mustAdd(t, pool, simpleJob, "after the stop")
+	close(proceed)
+	requirePromptStop(t, runner)
+
+	requireState(t, pool, id, "waiting")
+
+	if text := logs.Text(); text != "" {
+		t.Errorf("got log %s, want none", text)
+	}
+}
+
+// openSlowPool returns a pool that reports each request for a connection, and holds it
+// back until proceed is closed.
+func openSlowPool(
+	t *testing.T, pool *pgxpool.Pool, waiting chan<- struct{}, proceed <-chan struct{},
+) *pgxpool.Pool {
+	t.Helper()
+
+	config := pool.Config()
+	config.PrepareConn = func(context.Context, *pgx.Conn) (bool, error) {
+		select {
+		case waiting <- struct{}{}:
+		default:
+		}
+
+		<-proceed
+
+		return true, nil
+	}
+
+	slowPool, err := pgxpool.NewWithConfig(context.Background(), config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { database.Close(slowPool) })
+
+	return slowPool
 }
 
 func TestStopRecordsTheRealResult(t *testing.T) {

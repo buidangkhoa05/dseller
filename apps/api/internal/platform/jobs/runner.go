@@ -27,6 +27,9 @@ const (
 	resultInterrupted = "interrupted"
 )
 
+// errStopped means that no job was claimed, because no more may be taken.
+var errStopped = errors.New("no more jobs are taken")
+
 // Runner is a worker pool: its workers take waiting jobs from the table and run them.
 type Runner struct {
 	logger   *slog.Logger
@@ -78,7 +81,7 @@ func (r *Runner) Stop(ctx context.Context) error {
 
 func (r *Runner) work(taking, working context.Context) {
 	for taking.Err() == nil {
-		pause := r.runNext(working)
+		pause := r.runNext(taking, working)
 
 		select {
 		case <-time.After(pause):
@@ -88,8 +91,12 @@ func (r *Runner) work(taking, working context.Context) {
 }
 
 // runNext runs one job, and returns how long to wait before the next one.
-func (r *Runner) runNext(ctx context.Context) time.Duration {
-	next, err := r.claim(ctx)
+func (r *Runner) runNext(taking, working context.Context) time.Duration {
+	next, err := r.claim(taking, working)
+	if errors.Is(err, errStopped) {
+		return 0
+	}
+
 	if errors.Is(err, pgx.ErrNoRows) {
 		return idlePause
 	}
@@ -97,7 +104,7 @@ func (r *Runner) runNext(ctx context.Context) time.Duration {
 	if err != nil {
 		r.logger.Error("taking a job failed", "error", err)
 
-		if ctx.Err() != nil {
+		if working.Err() != nil {
 			// PostgreSQL may have saved the claim, so a job can be left running.
 			r.interrupted.Store(true)
 		}
@@ -105,7 +112,7 @@ func (r *Runner) runNext(ctx context.Context) time.Duration {
 		return errorPause
 	}
 
-	r.run(ctx, next)
+	r.run(working, next)
 
 	return 0
 }
@@ -119,8 +126,19 @@ type job struct {
 
 // claim marks the oldest waiting job as running and returns it. Its time limit includes
 // the wait for a connection, and finds a database that no longer answers.
-func (r *Runner) claim(ctx context.Context) (job, error) {
-	ctx, cancel := context.WithTimeout(ctx, claimTimeout)
+//
+// The wait ends with taking. Once the query is sent only working ends it, because
+// PostgreSQL may already have saved the claim.
+func (r *Runner) claim(taking, working context.Context) (job, error) {
+	deadline := time.Now().Add(claimTimeout)
+
+	conn, err := r.acquire(taking, deadline)
+	if err != nil {
+		return job{}, err
+	}
+	defer conn.Release()
+
+	ctx, cancel := context.WithDeadline(working, deadline)
 	defer cancel()
 
 	// "id = (...)", not "id IN (...)", which PostgreSQL may run more than once.
@@ -131,9 +149,26 @@ func (r *Runner) claim(ctx context.Context) (job, error) {
 			ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED) RETURNING id, type, data`
 
 	var claimed job
-	err := r.pool.QueryRow(ctx, query).Scan(&claimed.id, &claimed.jobType, &claimed.data)
+	err = conn.QueryRow(ctx, query).Scan(&claimed.id, &claimed.jobType, &claimed.data)
 
 	return claimed, err
+}
+
+// acquire returns errStopped if taking has ended, also when a connection arrived.
+func (r *Runner) acquire(taking context.Context, deadline time.Time) (*pgxpool.Conn, error) {
+	ctx, cancel := context.WithDeadline(taking, deadline)
+	defer cancel()
+
+	conn, err := r.pool.Acquire(ctx)
+	if taking.Err() == nil {
+		return conn, err
+	}
+
+	if err == nil {
+		conn.Release()
+	}
+
+	return nil, errStopped
 }
 
 func (r *Runner) run(ctx context.Context, claimed job) {

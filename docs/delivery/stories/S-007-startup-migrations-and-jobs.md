@@ -279,7 +279,7 @@ requests and jobs, `server.Close`, and taking jobs after serving failed.
 **For QA**
 - Not covered by a failing test: ignoring a handler's result that arrives just after the limit. The tests pass without that check, because the
   worker normally sees the limit first. Checked by reading.
-- A worker that is still waiting for a connection when the stop comes can claim one more job afterwards, for at most 5 seconds. The design counts this as a claim under way.
+- A worker that only waits for a connection when the stop comes takes no job. An `UPDATE` that was already sent still counts as running.
 - Checked by hand in the separate project: the schema, a second start, a job of an unknown type, and `docker compose stop api` with exit code 0.
 - Not tried: GitHub Actions, and EC17, EC18 and EC24 in the real program, which has no job type and no slow endpoint. Tests cover them through `serve`.
 
