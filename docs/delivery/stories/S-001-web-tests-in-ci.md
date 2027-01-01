@@ -4,11 +4,11 @@ title: "S-001: web tests run locally and in CI"
 description: The web app gets unit and browser tests that block a pull request when they fail.
 tags: [delivery, e01]
 status: draft
-x-dseller-state: ready
+x-dseller-state: building
 x-dseller-epic: E01
 x-dseller-depends-on: []
-x-dseller-branch: ""
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T12:29:39Z" }
+x-dseller-branch: "story/s-001-web-tests-in-ci"
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T12:49:35Z" }
 ---
 
 # S-001: web tests run locally and in CI
@@ -17,7 +17,7 @@ generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T12:29:39Z" }
 - [x] PO: goal, scope and criteria written
 - [x] SA: design and edge cases written
 - [x] PO and SA agreed
-- [ ] Dev: analysed, questions answered, approach confirmed by SA
+- [x] Dev: analysed, questions answered, approach confirmed by SA
 - [ ] Dev: implemented, checks pass
 - [ ] SA: one full code review done, required changes fixed, approved
 - [ ] QA: all criteria and edge cases pass
@@ -67,15 +67,17 @@ code 1. `next dev --hostname localhost` answered on `localhost` and refused the 
 address. Not tried: GitHub Actions, the SonarQube upload, and `pnpm test` with both applications.
 
 **If Chromium is blocked later:** set `channel: "msedge"` in the Playwright project, on that computer
-only. Edge is signed and already installed, so a container is not needed. Do not turn Smart App
+only. Edge is already installed and started here, so a container is not needed. Do not turn Smart App
 Control off.
 
 | File | Change |
 |---|---|
 | `apps/web/package.json` | `dev` becomes `next dev --hostname localhost` (AC7). Scripts `test` (`vitest run`), `test:coverage`, `test:e2e` (`playwright test`); dev dependencies; `@types/node` from 20 to 22, which Vitest 5 requires and CI's Node 22 matches |
-| `package.json` | `test:e2e`, which runs the web script. `pnpm test` needs no change: it runs every `test` script |
+| `package.json` | `test:e2e`, which runs the web script. `test` becomes `pnpm -r --no-bail run test` |
 | `apps/web/vitest.config.mts` | happy-dom; only `src/**/*.test.{ts,tsx}`; `resolve.tsconfigPaths` for `@/`; coverage of all of `src`, as text and lcov |
-| `apps/web/playwright.config.ts` | `testDir: "e2e"`, Chromium only, no retries, `forbidOnly` in CI, one constant for the address |
+| `apps/web/vitest.setup.ts` | Runs Testing Library's `cleanup` after each test, because Vitest globals stay off |
+| `apps/web/playwright.config.ts` | `testDir: "e2e"`, Chromium only, no retries, `forbidOnly` in CI, one constant for the port |
+| `docs/decisions/` 0008 and 0011, `AGENTS.md` | The new checks, and the two web test tools moved to "In use" |
 | `apps/web/e2e/home.spec.ts` | AC4 |
 | `apps/web/src/app/` | `page.tsx` and `layout.tsx` replaced, `page.test.tsx` added, starter `favicon.ico` removed (it is the Next.js logo) |
 | `apps/web/public/*.svg`, `apps/web/README.md` | Five unused starter images deleted; README replaced by a short pointer to the local environment page |
@@ -83,9 +85,13 @@ Control off.
 | `.gitignore`, `eslint.config.mjs` | Ignore `coverage/`, `test-results/`, `playwright-report/` |
 
 - **Use happy-dom, not jsdom:** jsdom 31 needs Node 24.15 and this computer has 24.13.1.
+- **`--no-bail` in `pnpm test`:** without it, a web failure stops pnpm at once, hides the Go result and
+  leaves the test container running. With `-r`, pnpm still returns a failure at the end, although its
+  help text says otherwise; the SA and Dev both checked this with pnpm 10.30.0.
 - **Browser tests use the production build.** Playwright's `webServer` runs
-  `pnpm build && pnpm start --hostname localhost --port 3100`, with `reuseExistingServer: false`. Port
-  3100 leaves a running `pnpm dev` alone. The build also type-checks the web app in CI.
+  `pnpm build && pnpm start --hostname localhost --port 3100`, with `reuseExistingServer: false` and a 120 s
+  limit that includes the build. Wait for `port`, not `url`: with `url`, a program on port 3100 that
+  answers 404 or 500 is not noticed. Port 3100 leaves a running `pnpm dev` alone. The build also type-checks the web app in CI.
 - **Keep `localhost` in both the command and `baseURL`.** With `--hostname 127.0.0.1`, an internal
   rewrite in Next.js 16.5.3 calls itself until it fails, and S-003 needs such a rewrite.
 - **Development server (AC7):** `next dev` listens on all network interfaces by default. With
@@ -109,16 +115,18 @@ in its log, because a wrong path gives only a warning.
 ### Tasks
 - [ ] T1: replace the starter page, icon, images and README (commit 1)
 - [ ] T2: make the development server listen on this computer only (commit 2)
-- [ ] T3: add Vitest, the page test, the `test` scripts and the ignore rules (commit 3)
+- [ ] T3: add Vitest, the page test, cleanup, the `test` scripts with `--no-bail` and the ignore rules (commit 3)
 - [ ] T4: add Playwright, `test:e2e` and the home page test (commit 4)
 - [ ] T5: run both in CI and send web coverage to SonarQube (commit 5)
 - [ ] T6: update the local environment page: the web address, both commands, the one-time
-  `pnpm --filter web exec playwright install chromium`, and the Edge fallback (commit 6)
+  `pnpm --filter web exec playwright install chromium`, and the Edge fallback. Update decisions 0008
+  and 0011 and the commands in `AGENTS.md` (commit 6)
 
 ## Edge cases
 - EC1: A failing web unit test makes `pnpm test` fail even when all Go tests pass, and the reverse.
+  Both results are shown, and no test container is left running.
 - EC2: `pnpm dev` is running on port 3000: the browser tests still pass and test their own build.
-- EC3: Port 3100 is taken: the browser tests stop with an error, and never test the other program.
+- EC3: Port 3100 is taken, also by a program that answers 404 or 500 or is not HTTP: the browser tests stop with an error, and never test the other program.
 - EC4: Chromium is not installed: the command fails and says what to install. It does not skip tests.
 - EC5: The web app does not build or has a type error: the browser test command fails.
 - EC6: A committed `test.only` in a browser test fails CI.
@@ -159,3 +167,6 @@ in its log, because a wrong path gives only a warning.
 - Round 1, SA to PO: asked to cover the tab icon in AC4 and add AC7 (dev server reachable from this computer only); design written.
 - Round 2, PO to SA: accepted AC4 and AC7; asked the SA to add the AC7 fix to the design.
 - Round 2, SA to PO: all answers and the design confirmed; ready to build.
+- Build, SA to Dev: brief sent with working tool versions, known traps and the checks the SA has not run. AC3 and AC5 can only be proven in CI.
+- Build round 1, Dev to SA: four questions, each with a tested recommendation: let `pnpm test` finish both sides after a failure, check the port instead of the URL, clean up between unit tests, and update decisions 0008 and 0011 and `AGENTS.md`.
+- Build round 1, SA to Dev: all four accepted and added to the design; approach confirmed, Dev may build. No acceptance criterion changed.
