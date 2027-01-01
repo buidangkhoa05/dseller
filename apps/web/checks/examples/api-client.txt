@@ -1,0 +1,47 @@
+"use client";
+import { useEffect, useState } from "react";
+import type { paths } from "@/api/types";
+import { useLanguage } from "@/i18n/language-provider";
+type Health = paths["/readyz"]["get"];
+const timeoutMs = 10_000;
+const jsonHeaders = { Accept: "application/json", "Content-Type": "application/json" };
+const errorTexts = { IMAGE_TOO_LARGE: "imageTooLarge", UNAUTHORIZED: "signInAgain" } as const;
+export class ApiError extends Error {
+  constructor(readonly code: string, readonly status: number) {
+    super(`API answered ${status} ${code}`);
+    this.name = "ApiError";
+  }
+}
+export async function request(path: string, init?: RequestInit) {
+  const response = await fetch(`/api${path}`, { ...init, headers: jsonHeaders, signal: AbortSignal.timeout(timeoutMs), credentials: "same-origin" });
+  if (!response.headers.get("Content-Type")?.startsWith("application/json")) throw new ApiError("BAD_RESPONSE", response.status);
+  const body = await response.json();
+  if (!response.ok) throw new ApiError(body.error?.code ?? "UNKNOWN", response.status);
+  return body;
+}
+export const deleteProduct = (id: string) => request(`/products/${id}`, { method: "DELETE" });
+export const saveProduct = (id: string, p: object) => request(`/products/${id}`, { method: "PUT", body: JSON.stringify(p) });
+export function toKey(error: unknown) {
+  if (error instanceof DOMException && error.name === "TimeoutError") return "timeout";
+  if (error instanceof ApiError && error.code in errorTexts) return errorTexts[error.code as keyof typeof errorTexts];
+  return "general";
+}
+const tones = { ok: "bg-success-soft text-success", danger: "bg-danger-soft text-danger" };
+export function Status({ tone = "ok" }: { tone?: keyof typeof tones }) {
+  const { messages } = useLanguage();
+  const [state, setState] = useState<"loading" | "done">("loading");
+  useEffect(() => { request("/readyz").then(() => setState("done"), (e) => console.error("Status failed", e)); }, []);
+  useEffect(() => {
+    const close = (e: KeyboardEvent) => { if (["Escape", "Enter"].includes(e.key)) setState("done"); };
+    window.addEventListener("keydown", close);
+    return () => window.removeEventListener("keydown", close);
+  }, []);
+  return (
+    <section role="status" aria-live="polite" aria-busy={state === "loading"} className={`rounded-control p-4 ${tones[tone]}`}>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden="true"><path d="M5 13l4 4L19 7" /></svg>
+      <p className="text-sm">{messages.status[state]}</p>
+      <input type="file" accept="image/jpeg, image/png" aria-label={messages.status.file} />
+      <button type="button" onClick={() => setState("loading")} className="size-11 px-4">{messages.status.again}</button>
+    </section>
+  );
+}

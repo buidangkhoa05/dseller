@@ -1,5 +1,8 @@
 import { hasAccentedLetter } from "./accented-letters.mjs";
 
+/** Hold only ordinary text, so the colour check and the accent check make an exception for them. */
+export const messageFiles = ["i18n/vi.json", "i18n/en.json"];
+
 /** Names with accents that may stand in an English text, such as "Việt Nam". */
 const allowedNames: string[] = [];
 
@@ -16,7 +19,9 @@ export function findMessageProblems(files: Record<string, string>): string[] {
   const allKeys = new Set(messages.flatMap(({ entries }) => entries.map(({ key }) => key)));
 
   return messages.flatMap(({ language, file, content, entries }) => {
-    const texts = entries.flatMap(({ key, value }) => (isText(value) ? [{ key, text: value }] : []));
+    const texts = entries.flatMap(({ key, value }) =>
+      isText(value) ? [{ key, text: value }] : [],
+    );
     const keysWithText = new Set(texts.map(({ key }) => key));
     const missingKeys = [...allKeys].filter((key) => !keysWithText.has(key));
 

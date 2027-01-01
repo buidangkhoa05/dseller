@@ -6,7 +6,7 @@ import { languages, type Language } from "@/i18n/languages";
 
 const maxWaitMs = 10_000;
 
-/** Stores the chosen language on the server and reloads the page, which then comes in that language. */
+/** Stores the chosen language and reloads the page, which the server then sends in that language. */
 export function LanguageSwitch() {
   const { language, messages } = useLanguage();
   const busyUntil = useRef(0);
@@ -43,7 +43,7 @@ export function LanguageSwitch() {
   );
 }
 
-/** Whether it worked. Every failure counts the same: the page stays and the seller can press again. */
+/** Returns false for every failure, also when the server does not answer in time. */
 async function storeLanguage(language: Language): Promise<boolean> {
   try {
     const response = await fetch(`/language?value=${language}`, {

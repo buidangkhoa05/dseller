@@ -250,7 +250,9 @@ describe("in a folder", () => {
     folder.write("app/tokens.css", "a { color: #fff; }");
     folder.write("other/tokens.css", "a { color: #fff; }");
 
-    expect(findColourProblemsInFolder(folder.path())).toEqual(["other/tokens.css:1 hex colour: #fff"]);
+    expect(findColourProblemsInFolder(folder.path())).toEqual([
+      "other/tokens.css:1 hex colour: #fff",
+    ]);
   });
 
   test("skips binary files", () => {

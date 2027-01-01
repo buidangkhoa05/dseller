@@ -1,11 +1,9 @@
 import tailwindColours from "tailwindcss/colors";
+import { messageFiles } from "./message-rules";
 import { readTextFiles } from "./text-files";
 
 /** The only file that may hold literal colours and primitive tokens. */
 const tokensFile = "app/tokens.css";
-
-/** Only ordinary text, such as "Kem tan nhanh", so colour names are allowed there. */
-const messageFiles = ["i18n/vi.json", "i18n/en.json"];
 
 const notInPalette = ["inherit", "current", "transparent", "black", "white"];
 const shadedColours = Object.keys(tailwindColours)
@@ -79,6 +77,7 @@ const nameInAnyCase = { name: "colour name", pattern: new RegExp(colourName, "gi
 export function findColourProblems(file: string, text: string): string[] {
   // These files hold hardly any ordinary text, so "Red" is a colour there.
   const nameRule = /\.(?:css|svg)$/.test(file) ? nameInAnyCase : nameInLowercase;
+  // "Kem tan nhanh" is ordinary text in a message file.
   const fileRules = messageFiles.includes(file) ? rules : [...rules, nameRule];
 
   return text.split(/\r?\n/).flatMap((line, index) => {

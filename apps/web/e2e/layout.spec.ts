@@ -1,6 +1,14 @@
 import { expect, test, type Page } from "@playwright/test";
 import { languages } from "../src/i18n/languages";
-import { computer, menu, menuButton, menuLink, phone, storeLanguage } from "./shell";
+import {
+  computer,
+  menu,
+  menuButton,
+  menuLink,
+  phone,
+  sidewaysScroll,
+  storeLanguage,
+} from "./shell";
 
 for (const language of languages) {
   for (const width of [320, 375, 768, 1280]) {
@@ -188,10 +196,6 @@ test.describe("on a phone", () => {
     await expect(menu(page)).toBeVisible();
   });
 });
-
-function sidewaysScroll(page: Page) {
-  return page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-}
 
 function contentTop(page: Page) {
   return page.getByRole("main").evaluate((main) => main.getBoundingClientRect().top);

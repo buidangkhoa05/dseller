@@ -49,7 +49,8 @@ test("keeps the language after a reload, a link and reopening the browser", asyn
   await expectSelected(page, "EN");
 
   const savedCookies = (await context.cookies()).filter(({ expires }) => expires > 0);
-  const reopened = await browser.newContext({ storageState: { cookies: savedCookies, origins: [] } });
+  const storageState = { cookies: savedCookies, origins: [] };
+  const reopened = await browser.newContext({ storageState });
   const newPage = await reopened.newPage();
   await newPage.goto("/");
   await expectSelected(newPage, "EN");
@@ -169,7 +170,7 @@ async function press(page: Page, name: "VI" | "EN") {
   await languageButton(page, name).click();
 }
 
-/** A press before React has taken over the button does nothing, and the first HTML looks the same. */
+/** A press before React has taken over does nothing, and the first HTML looks the same. */
 async function waitForScripts(page: Page) {
   await page.waitForFunction(() => {
     const button = document.querySelector("[aria-pressed]");
