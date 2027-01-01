@@ -4,7 +4,7 @@ title: Delivery status
 description: What the agent team is doing now, the story board, and what waits for the owner.
 tags: [delivery, status]
 status: stable
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T14:28:07Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T14:32:04Z" }
 ---
 
 # Delivery status
@@ -15,15 +15,15 @@ results and discussion. See [how the team works](../decisions/0010-agent-deliver
 ## Now
 
 - **Active story:** [S-002](./stories/S-002-design-tokens-and-layout.md) on branch `story/s-002-design-tokens-and-layout`
-- **Step:** QA is retesting the redesigned colour check; CI runs on it
-- **Next:** the PO checks the evidence for each criterion
+- **Step:** S-002 is done; [pull request 4](https://github.com/buidangkhoa05/dseller/pull/4) waits for the owner's review
+- **Next:** the SA designs S-003
 
 ## Board
 
 | Story | Epic | State | Depends on | Pull request |
 |---|---|---|---|---|
 | [S-001: web tests run locally and in CI](./stories/S-001-web-tests-in-ci.md) | E01 | done | - | [pull request 3](https://github.com/buidangkhoa05/dseller/pull/3) |
-| [S-002: design tokens and page layout](./stories/S-002-design-tokens-and-layout.md) | E01 | testing | S-001 | |
+| [S-002: design tokens and page layout](./stories/S-002-design-tokens-and-layout.md) | E01 | done | S-001 | [pull request 4](https://github.com/buidangkhoa05/dseller/pull/4) |
 | [S-003: Vietnamese and English interface](./stories/S-003-vietnamese-and-english.md) | E01 | draft | S-002 | |
 | [S-004: one API contract for Go and TypeScript](./stories/S-004-api-contract.md) | E01 | ready | - | |
 | [S-005: the web app calls the API](./stories/S-005-web-calls-api.md) | E01 | draft | S-003, S-004 | |
@@ -38,6 +38,7 @@ results and discussion. See [how the team works](../decisions/0010-agent-deliver
 
 - Review and merge [pull request 2](https://github.com/buidangkhoa05/dseller/pull/2), the plan for E01.
 - Review and merge [pull request 3](https://github.com/buidangkhoa05/dseller/pull/3) (S-001) after pull request 2.
+- Review and merge [pull request 4](https://github.com/buidangkhoa05/dseller/pull/4) (S-002) after pull request 3.
 - Recommended: enable the ruleset for `main` and require the `quality` check. Today GitHub still allows merging
   when it fails.
 
@@ -48,6 +49,8 @@ The plan lists the known
 
 Newest first, one line per step.
 
+- 2027-01-01T14:32:04Z: S-002 done: PO accepted it and [pull request 4](https://github.com/buidangkhoa05/dseller/pull/4) is ready for review
+- 2027-01-01T14:30:38Z: QA passed S-002 after two fix rounds
 - 2027-01-01T14:28:07Z: the SA approved the redesigned colour check; QA retesting
 - 2027-01-01T14:26:24Z: Dev built the redesigned colour check; SA reviewing
 - 2027-01-01T14:23:21Z: the redesign is final; Dev building it

@@ -4,7 +4,7 @@ title: "S-002: design tokens and page layout"
 description: Every later screen gets the same DSeller colours, font and responsive layout.
 tags: [delivery, e01]
 status: draft
-x-dseller-state: testing
+x-dseller-state: done
 x-dseller-epic: E01
 x-dseller-depends-on: [S-001]
 x-dseller-branch: "story/s-002-design-tokens-and-layout"
@@ -20,10 +20,10 @@ generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T14:27:07Z" }
 - [x] Dev: analysed, questions answered, approach confirmed by SA
 - [x] Dev: implemented, checks pass
 - [x] SA: one full code review done, required changes fixed, approved
-- [ ] QA: all criteria and edge cases pass
-- [ ] PO: accepted
-- [ ] Lead: checks rerun, branch pushed, pull request opened
-- [ ] CI passed
+- [x] QA: all criteria and edge cases pass
+- [x] PO: accepted
+- [x] Lead: checks rerun, branch pushed, pull request opened
+- [x] CI passed
 
 ## Goal
 A seller sees one consistent DSeller application on a computer and on a phone. Later stories add a
@@ -347,20 +347,24 @@ For QA:
   - Building the web app now needs internet access to Google Fonts, also in CI.
 
 ## Test results
-Tested on 2027-01-01 at `3b9a07b` in Chromium, against the production build. Verdict: **fail**, because of B1.
+**Result after round 3: pass.** Tested on 2027-01-01 at `2f5d9d3`: AC2, B1 to B3, EC10 to EC12 and EC15 to EC18. The other rows are from
+round 1, because both fixes change only `apps/web/checks/`. `pnpm lint`, `pnpm test` (123 web unit tests), the build and `pnpm test:e2e`
+(35 browser tests) pass. No bug is open. CI run 53151846015 passed on this fix.
 
-**Retest** on 2027-01-01 of the fix `50ef96d`: B1, B2, AC2, EC10 to EC12, EC15 and EC16. Verdict: **fail**, because of B3. The other
+Round 1: tested on 2027-01-01 at `3b9a07b` in Chromium, against the production build. Verdict: **fail**, because of B1.
+
+Round 2: retest on 2027-01-01 of the fix `50ef96d`: B1, B2, AC2, EC10 to EC12, EC15 and EC16. Verdict: **fail**, because of B3. The other
 rows are from the first round, because the fix changes only `apps/web/checks/`. `pnpm lint`, `pnpm test` (84 web unit tests), the
 build and `pnpm test:e2e` (35 browser tests) pass again.
 
-First round:
+Checks in round 1:
 `pnpm lint`, `pnpm test` (60 web unit tests), the build and `pnpm test:e2e` (34 browser tests, 35 with the one QA added) pass.
 "By QA" means QA's own browser script with temporary pages and a second menu entry, all removed afterwards.
 
 | ID | Result | Evidence |
 |---|---|---|
 | AC1 | pass | Three layers read in `tokens.css`; `design.spec.ts`: `--color-primary` is `rgb(79, 70, 229)` |
-| AC2 | fail | Retest: B1 and B2 are fixed, but B3: a colour name in a template text or in the second part of a condition is missed in `style={{ ... }}`. `src` itself passes the check. CI: run 53147729223 passed for `3b9a07b`; for the fix: confirmed by lead at shipping |
+| AC2 | pass | Round 3 by QA, in real files in `src`: every colour of B1 to B3 and of the table of places that QA tried made the check fail on the right line. `src` itself passes. CI: run 53147729223 passed for `3b9a07b`; run 53151846015 passed for the final fix `2f5d9d3` |
 | AC3 | pass | `layout.spec.ts`: "shows the menu next to the content", "hides the menu until the button opens it"; by QA: the change is exactly between 1023 and 1024 px |
 | AC4 | pass | `layout.spec.ts`: three Escape tests and `aria-expanded`; also `app-shell.test.tsx` |
 | AC5 | pass | `layout.spec.ts`: "does not scroll sideways" at all four widths; by QA also on the not-found page |
@@ -377,17 +381,20 @@ First round:
 | EC7 | pass | `not-found.spec.ts`; by QA: `/a/b/c` also answers 404, and the HTML from the server marks no entry |
 | EC8 | pass | `design.spec.ts` and `not-found.spec.ts`; by QA also the top bar |
 | EC9 | pass | `design.spec.ts`: weight 600 with "₫", and "asks no other server for anything" |
-| EC10 | pass | Retest by QA: each example in real `.tsx`, `.css` and `.svg` files in a new folder in `src`; the run failed and named every file and line |
-| EC11 | pass | `colours.test.ts`; retest by QA: the examples in a real `.tsx` file were not reported |
+| EC10 | pass | `colours.test.ts`; round 3 by QA: each example in real `.tsx`, `.css` and `.svg` files in a new folder in `src`; the run failed and named every file and line |
+| EC11 | pass | `colours.test.ts`; round 3 by QA: the examples in a real `.tsx` file were not reported |
 | EC12 | pass | `colours.test.ts`: "fails when there is nothing to read"; it fails when the rule is removed |
 | EC13 | pass | By QA with reduced motion: no running animation, and no element with an animation, transition or smooth scrolling |
 | EC14 | pass | `layout.spec.ts`: "writes no error to the console" at both widths; by QA also with the development server |
-| EC15 | pass | `colours.test.ts`; retest by QA: every example in real files in `src`, both multi-line values on the line of the colour |
-| EC16 | pass | `colours.test.ts`; retest by QA: the examples in a real `.css` file. Only the file name in `background-image` was reported, which is an accepted false alarm |
+| EC15 | pass | `colours.test.ts`; round 3 by QA: every example in real files in `src`, both multi-line values on the line of the colour |
+| EC16 | pass | `colours.test.ts`; round 3 by QA: nothing in a real `.css` file was reported, also not `background: url(/img/red.png)` |
+| EC17 | pass | `colours.test.ts` combines six kinds of colour with every place; round 3 by QA: the five forms of B3, two imports of `tailwindcss/colors` and most places, in real files |
+| EC18 | pass | `colours.test.ts`; round 3 by QA: all six encoded forms in a real `.css` file and in a class; the three accepted forms were not reported |
 
 **Do the tests notice broken behaviour?** QA broke 15 things in the application and 2 in the colour check, such as the focus
 mark, Escape focus, scroll margin, word break, font weight, contrast, `onNavigate` and `aria-current`. Tests failed for each one.
 In the retest, QA undid five parts of the fix, one at a time. Tests failed for each.
+In round 3, QA broke the new check in seven ways, such as no decoding and a name only after a quote. Tests failed for each.
 
 **Not tested:** a real screen reader, a real phone, a build without internet, and other browsers than Chromium.
 
@@ -396,14 +403,14 @@ In the retest, QA undid five parts of the fix, one at a time. Tests failed for e
 - The colour check also misses a colour name in `mask-image`, `ctx.fillStyle = "red"` and `setProperty("color", "red")`,
   and the colour function `device-cmyk(`. This is like the remark about `filter` in the SA review.
 
-**From the retest, for the SA to judge:** `const tone = colors.red[500]`, with `colors` from `tailwindcss/colors`, is not found.
+**From round 2:** `const tone = colors.red[500]` is not found by itself. The check now reports the import of `tailwindcss/colors` instead.
 
 ## Bugs
 | ID | Severity | Steps, expected, actual | State |
 |---|---|---|---|
 | B1 | major | **Steps:** in a page in `src`, use the class `bg-[linear-gradient(#fff_0%,#000_100%)]` or `shadow-[0_0_4px_#f00_inset]`, then run `pnpm test`. **Expected:** the colour check fails (AC2). **Actual:** it passes, and the browser draws the literal colours. Cause: in `apps/web/checks/colour-rules.ts`, the hex rule ends with `(?![\w-])`, and `\w` includes the `_` that a class writes for a space | fixed in `50ef96d`, retested |
 | B2 | minor | **Steps:** in a `.css` file in `src`, use `url("data:image/svg+xml,<svg fill='%236b7280'/>")`, then run `pnpm test`. **Expected:** the check fails, because `%23` is `#`. **Actual:** it passes | fixed in `50ef96d`, retested |
-| B3 | major | **Steps:** in a page in `src`, write `style={{ border: isNew ? "none" : "1px solid red" }}` or ``style={{ boxShadow: `0 0 ${size}px red` }}``, then run `pnpm test`. **Expected:** the check fails (AC2): the name is on the same line as a known colour property, so no accepted limit covers it. **Actual:** it passes, and the browser draws red. Also missed: ``outline: `${width}px solid red` ``, `background: 'url("/a.png") red'` and `const gradient = "linear-gradient(90deg, red 10px, transparent)"`. Cause: `startOfValue` in `apps/web/checks/colour-rules.ts` stops at the second quote and at `{` or `}` | open |
+| B3 | major | **Steps:** in a page in `src`, write `style={{ border: isNew ? "none" : "1px solid red" }}` or ``style={{ boxShadow: `0 0 ${size}px red` }}``, then run `pnpm test`. **Expected:** the check fails (AC2): the name is on the same line as a known colour property, so no accepted limit covers it. **Actual:** it passes, and the browser draws red. Also missed: ``outline: `${width}px solid red` ``, `background: 'url("/a.png") red'` and `const gradient = "linear-gradient(90deg, red 10px, transparent)"`. Cause: `startOfValue` in `apps/web/checks/colour-rules.ts` stops at the second quote and at `{` or `}` | fixed in `2f5d9d3`, retested |
 
 ## Discussion
 
@@ -431,3 +438,6 @@ In the retest, QA undid five parts of the fix, one at a time. Tests failed for e
 - Verify round 2, SA to QA and Dev: G1 is closed by turning percent codes back into characters before the rules run, so encoded images read like normal text. The brief is final.
 - Verify round 2, Dev to SA: built in `2f5d9d3` as in the brief, 123 web tests pass. The new test tries every kind of colour in 54 places.
 - Verify round 2, SA to Dev and QA: redesign approved at `2f5d9d3` with no required changes.
+- Verify round 3, QA to PO: pass, B1, B2 and B3 are fixed and no bug is open. Not tested: a real screen reader, a real phone, a build without internet, and browsers other than Chromium.
+- Verify round 3, PO to lead: accepted at `2f5d9d3`, all nine criteria have evidence, on condition that CI passes on the fix.
+- Lead: lint, tests, build, browser tests and docs validation rerun and passed. CI run 53151846015 passed on the fix: 123 unit and 35 browser tests, SonarQube gate passed with 84.1 % coverage of new code.
