@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="vi">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Kết nối gian hàng · DSeller</title><link rel="stylesheet" href="styles.css"></head>
+<body data-page="channels">
+<main>
+  <div class="head"><div><h1>Kết nối gian hàng</h1><p>Cho phép DSeller đăng và cập nhật sản phẩm thay bạn (giai đoạn 3)</p></div></div>
+  <div class="stack">
+    <div class="grid">
+      <section class="card stack" aria-labelledby="tt">
+        <div class="row between"><h2 id="tt">TikTok Shop</h2><span class="badge ok"><i data-i="check"></i>Đã kết nối</span></div>
+        <div><b>Mộc Beauty Official</b><p class="sub">Quyền hết hạn sau 5 ngày</p></div>
+        <div class="actions"><button class="btn primary" data-toast="Đã gia hạn quyền (mô phỏng)">Gia hạn</button><button class="btn" data-open="dlg-off">Ngắt kết nối</button></div>
+      </section>
+      <section class="card stack" aria-labelledby="sp">
+        <div class="row between"><h2 id="sp">Shopee</h2><span class="badge">Chưa kết nối</span></div>
+        <p class="sub">Bạn sẽ được chuyển sang Shopee để đăng nhập và đồng ý. DSeller không nhìn thấy mật khẩu.</p>
+        <button class="btn primary" data-open="dlg-on">Kết nối Shopee</button>
+      </section>
+      <section class="card stack" aria-labelledby="lz">
+        <div class="row between"><h2 id="lz">Lazada</h2><span class="badge info">Sắp có</span></div>
+        <p class="sub">Trong lúc chờ, bạn vẫn dùng được file Excel.</p>
+        <button class="btn" data-toast="Đã ghi nhận, sẽ báo khi có (mô phỏng)">Báo cho tôi khi có</button>
+      </section>
+    </div>
+  </div>
+  <dialog id="dlg-on" aria-labelledby="on"><div>
+    <h2 id="on">Kết nối Shopee</h2>
+    <p>DSeller sẽ được phép:</p>
+    <ul style="margin:0;padding-left:18px"><li>Xem và đăng sản phẩm</li><li>Cập nhật giá và tồn kho</li></ul>
+    <p class="sub">DSeller không xin quyền xem đơn hàng hay thông tin người mua.</p>
+    <footer><button class="btn" data-close>Hủy</button><button class="btn primary" data-close data-toast="Đã mở trang ủy quyền (mô phỏng)">Tiếp tục đến Shopee</button></footer>
+  </div></dialog>
+  <dialog id="dlg-off" aria-labelledby="off"><div>
+    <h2 id="off">Ngắt kết nối TikTok Shop?</h2>
+    <p>Sản phẩm đã đăng vẫn còn trên sàn. DSeller sẽ không cập nhật được nữa cho đến khi bạn kết nối lại.</p>
+    <footer><button class="btn" data-close>Giữ kết nối</button><button class="btn danger" data-close data-toast="Đã ngắt kết nối (mô phỏng)">Ngắt kết nối</button></footer>
+  </div></dialog>
+</main>
+<script src="data.js"></script>
+<script src="i18n.js"></script>
+<script src="app.js"></script>
+<script src="charts.js"></script>
+</body>
+</html>

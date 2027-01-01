@@ -8,7 +8,7 @@ DSeller (Distributed Seller) helps online sellers prepare a product once and lis
 - Validate with `bash .claude/skills/okf-open-knowledge-format/scripts/validate.sh docs`.
 - Stack: Next.js with TypeScript (frontend), Go (backend), PostgreSQL. See `docs/decisions/0002-tech-stack.md`.
 - The backend is a modular monolith. Follow the module rules in `docs/product/architecture.md`.
-- DSeller is a separate, public git repository inside the iKho folder. iKho's stack and conventions do not apply.
+- DSeller is a separate, public git repository next to the iKho folder. iKho's stack and conventions do not apply.
 
 ## Commands (from the repository root)
 

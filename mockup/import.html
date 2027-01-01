@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="vi">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Nhập từ Excel · DSeller</title><link rel="stylesheet" href="styles.css"></head>
+<body data-page="import">
+<main>
+  <div class="head"><div><h1>Nhập từ Excel</h1><p>Dùng file của bạn hoặc file xuất từ Shopee, TikTok Shop</p></div></div>
+  <section data-step id="step1" class="stack" aria-labelledby="h1s">
+    <ol class="steps"><li aria-current="step"><b>1</b>Tải file</li><li><b>2</b>Ghép cột</li><li><b>3</b>Kết quả</li></ol>
+    <div class="card stack">
+      <h2 id="h1s">Chọn file</h2>
+      <div class="drop">
+        <i data-i="upload"></i>
+        <label for="file"><b>Chọn file .xlsx hoặc .csv</b></label>
+        <input id="file" type="file" accept=".xlsx,.csv" style="max-width:320px">
+        <p class="sub">Tối đa 10 MB, 2.000 dòng</p>
+      </div>
+      <div class="row between">
+        <button class="btn ghost" data-toast="Tải file mẫu chưa hoạt động trong mockup"><i data-i="download"></i>Tải file mẫu</button>
+        <button class="btn primary" data-swap="step1:step2">Dùng file ví dụ và tiếp tục</button>
+      </div>
+    </div>
+  </section>
+  <section data-step id="step2" class="stack" aria-labelledby="h2s" hidden>
+    <ol class="steps"><li class="done"><b>1</b>Tải file</li><li aria-current="step"><b>2</b>Ghép cột</li><li><b>3</b>Kết quả</li></ol>
+    <div class="card flush">
+      <div class="card-head"><h2 id="h2s">kho-moc-beauty.xlsx · 132 dòng</h2><span class="sub">Kiểm tra lại các cột đã tự ghép</span></div>
+      <div class="table-wrap"><table class="cards">
+        <thead><tr><th>Cột trong file</th><th>Dữ liệu ví dụ</th><th>Ghép với trường</th><th>Trạng thái</th></tr></thead>
+        <tbody>
+          <tr><td>Tên hàng</td><td>Serum Vitamin C 15%</td><td><select data-map aria-label="Ghép cột Tên hàng"><option>Tên sản phẩm</option><option value="skip">Bỏ qua</option></select></td><td data-map-state></td></tr>
+          <tr><td>Mã</td><td>SR-VC15-30</td><td><select data-map aria-label="Ghép cột Mã"><option>SKU</option><option value="skip">Bỏ qua</option></select></td><td data-map-state></td></tr>
+          <tr><td>Giá nhập</td><td>72000</td><td><select data-map aria-label="Ghép cột Giá nhập"><option>Giá vốn</option><option value="skip">Bỏ qua</option></select></td><td data-map-state></td></tr>
+          <tr><td>Giá bán</td><td>189000</td><td><select data-map aria-label="Ghép cột Giá bán"><option>Giá bán chung</option><option value="skip">Bỏ qua</option></select></td><td data-map-state></td></tr>
+          <tr><td>SL</td><td>140</td><td><select data-map aria-label="Ghép cột SL"><option>Tồn kho</option><option value="skip">Bỏ qua</option></select></td><td data-map-state></td></tr>
+          <tr><td>TL</td><td>0.12</td><td><select data-map aria-label="Ghép cột TL"><option value="">Chọn trường…</option><option>Cân nặng (kg)</option><option>Cân nặng (gram)</option><option value="skip">Bỏ qua</option></select></td><td data-map-state></td></tr>
+        </tbody>
+      </table></div>
+    </div>
+    <div id="map-err" class="note-box bad" role="alert" hidden><i data-i="alert"></i><span>Còn cột chưa ghép. Hãy chọn trường hoặc chọn “Bỏ qua”.</span></div>
+    <label class="check"><input type="checkbox" checked><span>Nhớ cách ghép này cho lần nhập sau</span></label>
+    <div class="card flush">
+      <div class="card-head"><h2>3 dòng cần sửa</h2><span class="sub">Sửa ngay tại đây, hoặc để trống để bỏ qua</span></div>
+      <div class="table-wrap"><table class="cards">
+        <thead><tr><th>Dòng</th><th>Vấn đề</th><th>Giá trị mới</th></tr></thead>
+        <tbody>
+          <tr><td>14</td><td>Thiếu SKU</td><td><input aria-label="SKU cho dòng 14" placeholder="Ví dụ: TN-HC100"></td></tr>
+          <tr><td>57</td><td>Giá vốn đang là chữ “liên hệ”</td><td><input aria-label="Giá vốn cho dòng 57" type="number" min="0" inputmode="numeric"></td></tr>
+          <tr><td>88</td><td>Trùng SKU SON-KL-03</td><td><input aria-label="SKU mới cho dòng 88" placeholder="Ví dụ: SON-KL-09"></td></tr>
+        </tbody>
+      </table></div>
+    </div>
+    <div class="row between"><button class="btn" data-swap="step2:step1">Quay lại</button><button class="btn primary" data-map-next="step2:step3">Nhập dữ liệu</button></div>
+  </section>
+  <section data-step id="step3" class="stack" aria-labelledby="h3s" hidden>
+    <ol class="steps"><li class="done"><b>1</b>Tải file</li><li class="done"><b>2</b>Ghép cột</li><li aria-current="step"><b>3</b>Kết quả</li></ol>
+    <div class="note-box ok" role="status"><i data-i="check"></i><span id="h3s"><b>Đã nhập 129 dòng</b> thành 47 sản phẩm. 3 dòng chưa nhập được.</span></div>
+    <div class="card flush">
+      <div class="card-head"><h2>Dòng chưa nhập</h2><button class="btn sm" data-toast="Đã tải file lỗi (mô phỏng)"><i data-i="download"></i>Tải file lỗi</button></div>
+      <div class="table-wrap"><table class="cards">
+        <thead><tr><th>Dòng</th><th>Lý do</th><th>Cách sửa</th></tr></thead>
+        <tbody>
+          <tr><td>14</td><td>Thiếu SKU</td><td>Điền mã riêng cho dòng này</td></tr>
+          <tr><td>57</td><td>Giá vốn là chữ “liên hệ”</td><td>Chỉ nhập số</td></tr>
+          <tr><td>88</td><td>Trùng SKU SON-KL-03</td><td>Đổi mã hoặc xóa dòng trùng</td></tr>
+        </tbody>
+      </table></div>
+    </div>
+    <div class="row between"><button class="btn" data-swap="step3:step1">Nhập file khác</button><a class="btn primary" href="check.html">Kiểm lỗi sản phẩm vừa nhập</a></div>
+  </section>
+</main>
+<script src="data.js"></script>
+<script src="i18n.js"></script>
+<script src="app.js"></script>
+<script src="charts.js"></script>
+</body>
+</html>

@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="vi">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Sản phẩm · DSeller</title><link rel="stylesheet" href="styles.css"></head>
+<body data-page="products">
+<main>
+  <div class="head">
+    <div><h1>Sản phẩm</h1><p>Bản gốc dùng chung cho mọi sàn</p></div>
+    <div class="actions"><a class="btn" href="import.html"><i data-i="upload"></i>Nhập từ Excel</a><a class="btn primary" href="product-edit.html"><i data-i="plus"></i>Thêm sản phẩm</a></div>
+  </div>
+  <section class="card flush" aria-label="Danh sách sản phẩm">
+    <div class="toolbar row between">
+      <div class="chips" data-for="tbl" role="group" aria-label="Lọc theo trạng thái">
+        <button class="chip" data-chip="" aria-pressed="true">Tất cả</button>
+        <button class="chip" data-chip="ready" aria-pressed="false">Sẵn sàng</button>
+        <button class="chip" data-chip="error" aria-pressed="false">Bị chặn</button>
+        <button class="chip" data-chip="warn" aria-pressed="false">Cảnh báo</button>
+        <button class="chip" data-chip="draft" aria-pressed="false">Nháp</button>
+      </div>
+      <div style="width:min(100%,280px)"><label class="sr" for="q">Tìm theo tên hoặc SKU</label><input id="q" type="search" placeholder="Tìm tên hoặc SKU" data-filter="tbl"></div>
+    </div>
+    <label class="check only-sm" style="padding:10px 16px;border-bottom:1px solid var(--color-border)"><input type="checkbox" data-selectall><span>Chọn tất cả</span></label>
+    <div class="bulk" data-bulk="tbl" hidden>
+      <b>Đã chọn <span data-count>0</span></b>
+      <a class="btn sm" href="check.html">Kiểm lỗi</a>
+      <button class="btn sm" data-open="dlg-price">Đổi giá hàng loạt</button>
+      <a class="btn sm" href="export.html">Xuất file</a>
+    </div>
+    <div class="table-wrap">
+      <table class="cards" id="tbl">
+        <thead><tr><th class="tight"><input type="checkbox" data-selectall aria-label="Chọn tất cả"></th><th data-sort="text"><button type="button">Sản phẩm</button></th><th class="num">Phân loại</th><th class="num" data-sort="num"><button type="button">Giá Shopee</button></th><th class="num" data-sort="num"><button type="button">Giá TikTok</button></th><th>Shopee</th><th>TikTok Shop</th></tr></thead>
+        <tbody>
+          <tr data-tags="error"><td class="tight"><input type="checkbox" aria-label="Chọn Serum Vitamin C"></td><td class="main-cell"><div class="prod"><span class="thumb"><i data-i="image"></i></span><span><a href="product-edit.html">Serum Vitamin C 15% 30ml</a><small>SR-VC15</small></span></div></td><td class="num">2</td><td class="num">189.000₫</td><td class="num">195.000₫</td><td><span class="badge bad"><i data-i="x"></i>1 lỗi</span></td><td><span class="badge bad"><i data-i="x"></i>2 lỗi</span></td></tr>
+          <tr data-tags="error"><td class="tight"><input type="checkbox" aria-label="Chọn Son kem lì"></td><td class="main-cell"><div class="prod"><span class="thumb"><i data-i="image"></i></span><span><a href="product-edit.html">Son kem lì Mộc 4g</a><small>SON-KL</small></span></div></td><td class="num">8</td><td class="num">129.000₫</td><td class="num">135.000₫</td><td><span class="badge ok"><i data-i="check"></i>Sẵn sàng</span></td><td><span class="badge bad"><i data-i="x"></i>1 lỗi</span></td></tr>
+          <tr data-tags="ready"><td class="tight"><input type="checkbox" aria-label="Chọn Toner hoa cúc"></td><td class="main-cell"><div class="prod"><span class="thumb"><i data-i="image"></i></span><span><a href="product-edit.html">Toner hoa cúc 200ml</a><small>TN-HC200</small></span></div></td><td class="num">1</td><td class="num">159.000₫</td><td class="num">165.000₫</td><td><span class="badge ok"><i data-i="check"></i>Sẵn sàng</span></td><td><span class="badge ok"><i data-i="check"></i>Sẵn sàng</span></td></tr>
+          <tr data-tags="warn"><td class="tight"><input type="checkbox" aria-label="Chọn Kem chống nắng"></td><td class="main-cell"><div class="prod"><span class="thumb"><i data-i="image"></i></span><span><a href="product-edit.html">Kem chống nắng SPF50+ 50ml</a><small>KCN-50</small></span></div></td><td class="num">2</td><td class="num">149.000₫</td><td class="num">152.000₫</td><td><span class="badge warn"><i data-i="alert"></i>Giá lỗ</span></td><td><span class="badge warn"><i data-i="alert"></i>Giá lỗ</span></td></tr>
+          <tr data-tags="ready"><td class="tight"><input type="checkbox" aria-label="Chọn Sữa rửa mặt"></td><td class="main-cell"><div class="prod"><span class="thumb"><i data-i="image"></i></span><span><a href="product-edit.html">Sữa rửa mặt trà xanh 120ml</a><small>SRM-TX</small></span></div></td><td class="num">1</td><td class="num">99.000₫</td><td class="num">105.000₫</td><td><span class="badge ok"><i data-i="check"></i>Sẵn sàng</span></td><td><span class="badge ok"><i data-i="check"></i>Sẵn sàng</span></td></tr>
+          <tr data-tags="draft"><td class="tight"><input type="checkbox" aria-label="Chọn Mặt nạ đất sét"></td><td class="main-cell"><div class="prod"><span class="thumb"><i data-i="image"></i></span><span><a href="product-edit.html">Mặt nạ đất sét 100g</a><small>MN-DS100</small></span></div></td><td class="num">3</td><td class="num">Chưa đặt</td><td class="num">Chưa đặt</td><td><span class="badge">Nháp</span></td><td><span class="badge">Nháp</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="empty" data-empty="tbl" hidden><i data-i="box"></i><b>Không có sản phẩm phù hợp</b><p class="sub">Thử từ khóa khác hoặc chọn “Tất cả”.</p></div>
+    <div class="row between" style="padding:10px 16px;border-top:1px solid var(--color-border)"><span class="sub">Hiển thị 6 trong 48 sản phẩm</span><span class="actions"><button class="btn sm" disabled>Trước</button><button class="btn sm" data-toast="Trang 2 chưa có trong mockup">Sau</button></span></div>
+  </section>
+  <dialog id="dlg-price" aria-labelledby="dp"><div>
+    <h2 id="dp">Đổi giá hàng loạt</h2>
+    <div class="field"><label for="mode">Cách đổi</label><select id="mode"><option>Đặt bằng giá tối thiểu + lãi mong muốn</option><option>Tăng theo phần trăm</option><option>Cộng thêm số tiền</option></select></div>
+    <div class="field"><label for="val">Lãi mong muốn (%)</label><input id="val" type="number" value="10" inputmode="numeric"></div>
+    <footer><button class="btn" data-close>Hủy</button><button class="btn primary" data-close data-toast="Đã cập nhật giá (mô phỏng)">Áp dụng</button></footer>
+  </div></dialog>
+</main>
+<script src="data.js"></script>
+<script src="i18n.js"></script>
+<script src="app.js"></script>
+<script src="charts.js"></script>
+</body>
+</html>

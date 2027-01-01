@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="vi">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Sửa sản phẩm · DSeller</title><link rel="stylesheet" href="styles.css"></head>
+<body data-page="product-edit">
+<main>
+  <p style="margin-bottom:8px"><a class="back" href="products.html">← Danh sách sản phẩm</a></p>
+  <form data-validate data-done="Đã lưu sản phẩm (mô phỏng)">
+    <div class="head">
+      <div><h1>Serum Vitamin C 15% 30ml</h1><p><span class="badge bad"><i data-i="x"></i><span id="total-err">Còn 3 lỗi trước khi đăng</span></span></p></div>
+      <div class="actions"><span class="badge warn" data-dirty role="status" hidden>Chưa lưu</span><button type="button" class="btn" data-open="dlg-ai"><i data-i="spark"></i>Gợi ý AI</button><button class="btn primary">Lưu</button></div>
+    </div>
+    <div class="tabs" role="tablist" aria-label="Phần thông tin sản phẩm">
+      <button type="button" role="tab" id="t1" aria-controls="info">Thông tin</button>
+      <button type="button" role="tab" id="t2" aria-controls="variants">Phân loại và giá</button>
+      <button type="button" role="tab" id="t3" aria-controls="channel">Theo từng sàn<span class="badge bad" id="tab-err">3</span></button>
+    </div>
+    <div class="cols">
+      <div class="stack">
+        <section role="tabpanel" id="info" aria-labelledby="t1" class="stack">
+          <div class="card stack">
+            <div class="field"><label for="name">Tên sản phẩm</label><input id="name" required value="Serum Vitamin C 15% 30ml"><span class="hint">Tên gốc. Có thể đặt tên riêng cho từng sàn.</span></div>
+            <div class="fields">
+              <div class="field"><label for="brand">Thương hiệu</label><input id="brand" value="Mộc"></div>
+              <div class="field"><label for="sku">Mã SKU gốc</label><input id="sku" required value="SR-VC15"></div>
+            </div>
+            <div class="field"><label for="desc">Mô tả</label><textarea id="desc" required rows="5">Serum vitamin C 15% giúp da trông sáng và đều màu hơn. Dùng buổi tối, sau bước toner.</textarea></div>
+          </div>
+          <div class="card stack">
+            <div class="card-head" style="margin:0"><h2>Thuộc tính ngành hàng</h2><button type="button" class="btn sm" id="fill"><i data-i="spark"></i>Điền gợi ý</button></div>
+            <div class="fields">
+              <div class="field"><label for="skin">Loại da</label><select id="skin"><option value="">Chưa chọn</option><option>Mọi loại da</option><option>Da dầu</option><option>Da khô</option></select></div>
+              <div class="field"><label for="origin">Xuất xứ</label><select id="origin"><option>Việt Nam</option><option>Hàn Quốc</option><option>Khác</option></select></div>
+              <div class="field"><label for="shelf">Hạn sử dụng (tháng)</label><input id="shelf" type="number" min="1" value="24" inputmode="numeric"></div>
+            </div>
+          </div>
+          <div class="card stack">
+            <h2>Hình ảnh</h2>
+            <div class="photos"><div>Ảnh bìa</div><div>Ảnh 2</div><div>Ảnh 3</div><button type="button" data-toast="Chọn ảnh chưa hoạt động trong mockup"><span><i data-i="plus"></i><br>Thêm ảnh</span></button></div>
+          </div>
+          <div class="card stack">
+            <h2>Đóng gói</h2>
+            <div class="fields">
+              <div class="field"><label for="w">Cân nặng (gram)</label><input id="w" type="number" min="1" required value="120" inputmode="numeric"></div>
+              <div class="field"><label for="l">Dài (cm)</label><input id="l" type="number" min="1" value="5" inputmode="numeric"></div>
+              <div class="field"><label for="wd">Rộng (cm)</label><input id="wd" type="number" min="1" value="5" inputmode="numeric"></div>
+              <div class="field"><label for="h">Cao (cm)</label><input id="h" type="number" min="1" value="12" inputmode="numeric"></div>
+            </div>
+          </div>
+        </section>
+        <section role="tabpanel" id="variants" aria-labelledby="t2" class="card flush">
+          <div class="card-head"><h2>Phân loại: Dung tích</h2><button type="button" class="btn sm" data-toast="Thêm phân loại chưa hoạt động trong mockup"><i data-i="plus"></i>Thêm</button></div>
+          <div class="row" style="padding:12px 16px;border-bottom:1px solid var(--color-border);align-items:flex-end">
+            <div class="field" style="flex:1 1 120px"><label for="b1">Giá Shopee (₫)</label><input id="b1" type="number" min="0" data-bulk-value="ps" inputmode="numeric"></div>
+            <div class="field" style="flex:1 1 120px"><label for="b2">Giá TikTok (₫)</label><input id="b2" type="number" min="0" data-bulk-value="pt" inputmode="numeric"></div>
+            <div class="field" style="flex:1 1 120px"><label for="b3">Tồn kho</label><input id="b3" type="number" min="0" data-bulk-value="st" inputmode="numeric"></div>
+            <button type="button" class="btn" data-apply-all>Áp dụng cho tất cả</button>
+          </div>
+          <p class="note-box warn" id="price-warn" role="status" hidden></p>
+          <div class="table-wrap"><table class="cards">
+            <thead><tr><th>Phân loại</th><th>SKU</th><th>Giá vốn (₫)</th><th>Giá Shopee (₫)</th><th>Giá TikTok (₫)</th><th>Tồn</th><th><span class="sr">Xóa</span></th></tr></thead>
+            <tbody>
+              <tr><td>30ml</td><td><input aria-label="SKU 30ml" value="SR-VC15-30"></td><td><input aria-label="Giá vốn 30ml" type="number" value="72000"></td><td><input data-col="ps" aria-label="Giá Shopee 30ml" type="number" value="189000"></td><td><input data-col="pt" aria-label="Giá TikTok 30ml" type="number" value="195000"></td><td><input data-col="st" aria-label="Tồn 30ml" type="number" value="140"></td><td class="tight"><button type="button" class="btn ghost icon" aria-label="Xóa phân loại 30ml" data-remove><i data-i="x"></i></button></td></tr>
+              <tr><td>15ml</td><td><input aria-label="SKU 15ml" value="SR-VC15-15"></td><td><input aria-label="Giá vốn 15ml" type="number" value="41000"></td><td><input data-col="ps" aria-label="Giá Shopee 15ml" type="number" value="109000"></td><td><input data-col="pt" aria-label="Giá TikTok 15ml" type="number" value="115000"></td><td><input data-col="st" aria-label="Tồn 15ml" type="number" value="85"></td><td class="tight"><button type="button" class="btn ghost icon" aria-label="Xóa phân loại 15ml" data-remove><i data-i="x"></i></button></td></tr>
+            </tbody>
+          </table></div>
+          <div class="stack" style="padding:12px 16px;border-top:1px solid var(--color-border);gap:8px">
+            <div class="row between"><b>Tầng phân loại 2 và 3</b><button type="button" class="btn sm" data-toast="Thêm tầng phân loại chưa hoạt động trong mockup"><i data-i="plus"></i>Thêm tầng</button></div>
+            <p class="sub">Shopee thường cho 2 tầng, TikTok Shop cho 3. Nếu có tầng thứ 3, DSeller sẽ đề xuất gộp vào tầng 2 khi xuất cho Shopee để bạn duyệt.</p>
+          </div>
+        </section>
+        <section role="tabpanel" id="channel" aria-labelledby="t3" class="stack">
+          <div class="card stack">
+            <h2>Dùng chung cho các sàn</h2>
+            <div class="field"><label for="reg">Số công bố mỹ phẩm</label><input id="reg" placeholder="Ví dụ: 1234/24/CBMP-HN" aria-invalid="true" aria-describedby="reg-h"><span class="err" id="reg-err">Thiếu số công bố. Bắt buộc trên Shopee và TikTok Shop.</span><span class="hint" id="reg-h">Bắt buộc với ngành này. <a href="documents.html">Chọn từ giấy tờ đã lưu</a></span></div>
+          </div>
+          <div class="card stack">
+            <div class="card-head" style="margin:0"><h2>Shopee</h2><span class="badge bad" id="n-s"><i data-i="x"></i>1 lỗi</span></div>
+            <div class="field"><label for="sname">Tên trên Shopee</label><input id="sname" value="Serum Vitamin C 15% Mộc 30ml sáng da"></div>
+            <div class="field"><label for="scat">Ngành hàng</label><select id="scat"><option>Sắc đẹp › Chăm sóc da mặt › Serum</option><option>Sắc đẹp › Chăm sóc da mặt › Kem dưỡng</option></select></div>
+          </div>
+          <div class="card stack">
+            <div class="card-head" style="margin:0"><h2>TikTok Shop</h2><span class="badge bad" id="n-t"><i data-i="x"></i>2 lỗi</span></div>
+            <div class="field"><label for="tname">Tên trên TikTok Shop</label><input id="tname" value="Serum Vitamin C 15% trị thâm 30ml"><span class="err" id="tname-err">“trị thâm” có thể bị coi là quảng cáo công dụng điều trị. Gợi ý: “làm đều màu da”.</span><span id="fix-wrap"><button type="button" class="btn sm" id="fix-name">Dùng tên gợi ý</button></span></div>
+            <div class="field"><label for="tcat">Ngành hàng</label><select id="tcat"><option>Làm đẹp › Chăm sóc da › Serum và tinh chất</option></select></div>
+          </div>
+        </section>
+      </div>
+      <aside class="card" aria-labelledby="sum">
+        <h2 id="sum">Giá tối thiểu để không lỗ</h2>
+        <div class="kv"><span>30ml trên Shopee</span><span>99.000₫</span></div>
+        <div class="kv"><span>30ml trên TikTok</span><span>100.000₫</span></div>
+        <div class="kv"><span>15ml trên Shopee</span><span>61.000₫</span></div>
+        <div class="kv"><span>15ml trên TikTok</span><span>61.000₫</span></div>
+        <p class="sub" style="margin:10px 0">Theo bảng phí minh họa.</p>
+        <a class="btn block" href="pricing.html">Xem cách tính</a>
+      </aside>
+    </div>
+  </form>
+  <dialog id="dlg-ai" aria-labelledby="ai-h"><div>
+    <h2 id="ai-h">Gợi ý AI</h2>
+    <p class="sub">Xem lại trước khi dùng. Không có gì thay đổi cho đến khi bạn bấm “Dùng gợi ý”.</p>
+    <label class="check"><input type="checkbox" checked><span><b>Tên trên TikTok Shop</b><br>Serum Vitamin C 15% làm đều màu da 30ml</span></label>
+    <label class="check"><input type="checkbox" checked><span><b>Thuộc tính “Loại da”</b><br>Mọi loại da</span></label>
+    <label class="check"><input type="checkbox"><span><b>Mô tả ngắn hơn</b><br>Vitamin C 15% cho làn da trông tươi sáng. Dùng buổi tối, 2–3 giọt.</span></label>
+    <p class="sub">Còn 46 / 50 lượt AI tháng này.</p>
+    <footer><button class="btn" data-close>Bỏ qua</button><button class="btn primary" id="ai-apply" data-close data-toast="Đã áp dụng gợi ý (mô phỏng)">Dùng gợi ý</button></footer>
+  </div></dialog>
+</main>
+<script src="data.js"></script>
+<script src="i18n.js"></script>
+<script src="app.js"></script>
+<script src="charts.js"></script>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const badge = (el, n) => { el.className = "badge " + (n ? "bad" : "ok"); el.textContent = n ? `${n} lỗi` : "Sẵn sàng"; };
+  // Error counts follow what the seller has actually fixed.
+  const recount = () => {
+    const noReg = !$("reg").value.trim(), risky = /trị thâm/i.test($("tname").value);
+    const s = +noReg, t = +noReg + +risky, total = s + t;
+    badge($("n-s"), s); badge($("n-t"), t);
+    $("reg-err").hidden = !noReg; $("reg").setAttribute("aria-invalid", noReg);
+    $("tname-err").hidden = $("fix-wrap").hidden = !risky;
+    $("tab-err").hidden = !total; $("tab-err").textContent = total;
+    $("total-err").parentElement.className = "badge " + (total ? "bad" : "ok");
+    $("total-err").textContent = total ? `Còn ${total} lỗi trước khi đăng` : "Sẵn sàng đăng";
+  };
+  $("reg").addEventListener("input", recount); $("tname").addEventListener("input", recount);
+  $("fix-name").onclick = () => { $("tname").value = "Serum Vitamin C 15% làm đều màu da 30ml"; $("tname").dispatchEvent(new Event("input", { bubbles: true })); };
+  $("fill").onclick = () => { $("skin").value = "Mọi loại da"; $("skin").dispatchEvent(new Event("input", { bubbles: true })); mock.toast("Đã điền thuộc tính gợi ý, hãy kiểm tra lại"); };
+  $("ai-apply").addEventListener("click", () => {
+    const [name, skin] = document.querySelectorAll("#dlg-ai input");
+    if (name.checked) $("fix-name").click();
+    if (skin.checked) $("fill").click();
+  });
+  // Warn as soon as a price is typed below break-even.
+  const guard = () => {
+    const bad = [];
+    document.querySelectorAll("#variants tbody tr:not([hidden])").forEach((tr) => {
+      const cost = +tr.querySelector('[aria-label^="Giá vốn"], [data-cost]').value;
+      for (const c of ["s", "t"]) {
+        const input = tr.querySelector(`[data-col="p${c}"]`);
+        const low = cost > 0 && input.value !== "" && +input.value < DS.breakeven(cost, DS.fees[c]);
+        input.setAttribute("aria-invalid", low);
+        if (low) bad.push(`${tr.cells[0].textContent} ${c === "s" ? "Shopee" : "TikTok"}: ${Charts.vnd(DS.breakeven(cost, DS.fees[c]))}`);
+      }
+    });
+    const panel = document.querySelectorAll('[aria-labelledby="sum"] .kv span:last-child');
+    document.querySelectorAll("#variants tbody tr").forEach((tr, row) => {
+      const cost = +tr.querySelector("[data-cost]").value;
+      ["s", "t"].forEach((c, i) => { const el = panel[row * 2 + i]; if (el) el.textContent = cost > 0 && !tr.hidden ? Charts.vnd(DS.breakeven(cost, DS.fees[c])) : "—"; });
+    });
+    $("price-warn").hidden = !bad.length;
+    $("price-warn").textContent = bad.length ? "Giá thấp hơn hòa vốn. Giá tối thiểu: " + bad.join(" · ") : "";
+  };
+  document.querySelectorAll('#variants tbody tr td:nth-child(3) input').forEach((i) => (i.dataset.cost = ""));
+  $("variants").addEventListener("input", guard);
+  recount(); guard();
+</script>
+</body>
+</html>

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="vi">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Gói cước · DSeller</title><link rel="stylesheet" href="styles.css"></head>
+<body data-page="plans">
+<main>
+  <div class="head"><div><h1>Gói cước</h1><p>Bạn đang dùng gói Miễn phí. Giá trong mockup chỉ để minh họa.</p></div></div>
+  <div class="stack">
+    <section class="card" aria-labelledby="use">
+      <h2 id="use">Đã dùng tháng này</h2>
+      <div class="kv"><span>Sản phẩm</span><span>48 / 50</span></div><div class="progress" role="progressbar" aria-label="Đã dùng 48 trên 50 sản phẩm" aria-valuenow="48" aria-valuemin="0" aria-valuemax="50"><i style="width:96%;background:var(--chart-warning)"></i></div>
+      <div class="kv"><span>Lượt gợi ý AI</span><span>4 / 50</span></div><div class="progress" role="progressbar" aria-label="Đã dùng 4 trên 50 lượt AI" aria-valuenow="4" aria-valuemin="0" aria-valuemax="50"><i style="width:8%"></i></div>
+    </section>
+    <div class="grid">
+      <section class="card stack" aria-labelledby="a"><h2 id="a">Miễn phí</h2><div class="price">0₫</div><ul style="margin:0;padding-left:18px"><li>50 sản phẩm</li><li>Kiểm lỗi và tính giá</li><li>50 lượt AI</li></ul><button class="btn block" disabled>Gói hiện tại</button></section>
+      <section class="card stack" aria-labelledby="b" style="border:2px solid var(--color-primary)"><div class="row between"><h2 id="b">Shop</h2><span class="badge info">Phù hợp với bạn</span></div><div class="price">199.000₫<span class="sub" style="font-size:14px;font-weight:400"> / tháng</span></div><ul style="margin:0;padding-left:18px"><li>1.000 sản phẩm</li><li>Nhắc hạn giấy tờ</li><li>500 lượt AI</li></ul><button class="btn primary block" data-open="dlg-buy">Nâng lên gói Shop</button></section>
+      <section class="card stack" aria-labelledby="c"><h2 id="c">Nhiều shop</h2><div class="price">499.000₫<span class="sub" style="font-size:14px;font-weight:400"> / tháng</span></div><ul style="margin:0;padding-left:18px"><li>5.000 sản phẩm</li><li>5 gian hàng, 5 thành viên</li><li>2.000 lượt AI</li></ul><button class="btn block" data-open="dlg-buy">Chọn gói Nhiều shop</button></section>
+    </div>
+  </div>
+  <dialog id="dlg-buy" aria-labelledby="bh"><div>
+    <h2 id="bh">Thanh toán bằng chuyển khoản QR</h2>
+    <p class="sub">Mockup không hiển thị mã thật và không thu tiền.</p>
+    <div class="drop"><i data-i="card"></i><span>Vị trí mã QR</span></div>
+    <footer><button class="btn" data-close>Đóng</button></footer>
+  </div></dialog>
+</main>
+<script src="data.js"></script>
+<script src="i18n.js"></script>
+<script src="app.js"></script>
+<script src="charts.js"></script>
+</body>
+</html>

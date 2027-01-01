@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="vi">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Lãi theo SKU · DSeller</title><link rel="stylesheet" href="styles.css"></head>
+<body data-page="reports">
+<main>
+  <div class="head">
+    <div><h1>Lãi theo SKU</h1><p>Lãi ước tính trên mỗi sản phẩm bán ra, theo giá hiện tại (giai đoạn 4)</p></div>
+    <div style="width:min(100%,200px)"><label class="sr" for="ch">Chọn sàn</label><select id="ch" ><option value="s">Shopee</option><option value="t">TikTok Shop</option></select></div>
+  </div>
+  <div class="stack">
+    <section class="card stack" aria-labelledby="ch-h"><h2 id="ch-h">Lãi mỗi sản phẩm, xếp từ thấp đến cao</h2><div id="pchart"></div></section>
+    <section id="s" class="card flush" aria-label="Lãi trên Shopee">
+      <div class="table-wrap"><table class="cards">
+        <thead><tr><th data-sort="text"><button type="button">SKU</button></th><th class="num" data-sort="num"><button type="button">Giá bán</button></th><th class="num" data-sort="num"><button type="button">Giá vốn</button></th><th class="num" data-sort="num"><button type="button">Lãi / sản phẩm</button></th><th>Đánh giá</th></tr></thead>
+        <tbody>
+          <tr><td>KCN-50</td><td class="num">149.000₫</td><td class="num">116.000₫</td><td class="num">−2.565₫</td><td><span class="badge bad"><i data-i="x"></i>Đang lỗ</span></td></tr>
+          <tr><td>SRM-TX</td><td class="num">99.000₫</td><td class="num">62.000₫</td><td class="num">10.685₫</td><td><span class="badge warn"><i data-i="alert"></i>Lãi mỏng</span></td></tr>
+          <tr><td>TN-HC200</td><td class="num">159.000₫</td><td class="num">78.000₫</td><td class="num">43.585₫</td><td><span class="badge ok"><i data-i="check"></i>Tốt</span></td></tr>
+          <tr><td>SR-VC15-30</td><td class="num">189.000₫</td><td class="num">72.000₫</td><td class="num">74.035₫</td><td><span class="badge ok"><i data-i="check"></i>Tốt</span></td></tr>
+          <tr><td>SR-VC15-15</td><td class="num">109.000₫</td><td class="num">41.000₫</td><td class="num">39.835₫</td><td><span class="badge ok"><i data-i="check"></i>Tốt</span></td></tr>
+        </tbody>
+      </table></div>
+    </section>
+    <section id="t" class="card flush" aria-label="Lãi trên TikTok Shop" hidden>
+      <div class="table-wrap"><table class="cards">
+        <thead><tr><th data-sort="text"><button type="button">SKU</button></th><th class="num" data-sort="num"><button type="button">Giá bán</button></th><th class="num" data-sort="num"><button type="button">Giá vốn</button></th><th class="num" data-sort="num"><button type="button">Lãi / sản phẩm</button></th><th>Đánh giá</th></tr></thead>
+        <tbody>
+          <tr><td>KCN-50</td><td class="num">152.000₫</td><td class="num">116.000₫</td><td class="num">−1.640₫</td><td><span class="badge bad"><i data-i="x"></i>Đang lỗ</span></td></tr>
+          <tr><td>SRM-TX</td><td class="num">105.000₫</td><td class="num">62.000₫</td><td class="num">14.525₫</td><td><span class="badge ok"><i data-i="check"></i>Tốt</span></td></tr>
+          <tr><td>TN-HC200</td><td class="num">165.000₫</td><td class="num">78.000₫</td><td class="num">46.825₫</td><td><span class="badge ok"><i data-i="check"></i>Tốt</span></td></tr>
+          <tr><td>SR-VC15-30</td><td class="num">195.000₫</td><td class="num">72.000₫</td><td class="num">76.975₫</td><td><span class="badge ok"><i data-i="check"></i>Tốt</span></td></tr>
+          <tr><td>SR-VC15-15</td><td class="num">115.000₫</td><td class="num">41.000₫</td><td class="num">43.575₫</td><td><span class="badge ok"><i data-i="check"></i>Tốt</span></td></tr>
+        </tbody>
+      </table></div>
+    </section>
+    <p class="sub">Lãi dưới 12% giá bán được đánh dấu “mỏng”. Chưa gồm quảng cáo, mã giảm giá và hàng hoàn.</p>
+    <div class="row"><a class="btn primary" href="pricing.html">Tính lại giá</a></div>
+  </div>
+</main>
+<script src="data.js"></script>
+<script src="i18n.js"></script>
+<script src="app.js"></script>
+<script src="charts.js"></script>
+<script>
+  const ch = document.getElementById("ch");
+  const draw = () => {
+    for (const c of ["s", "t"]) document.getElementById(c).hidden = ch.value !== c;
+    document.getElementById("pchart").innerHTML = Charts.profitBars(ch.value);
+  };
+  ch.addEventListener("change", draw); draw();
+</script>
+</body>
+</html>

@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="vi">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Giấy tờ · DSeller</title><link rel="stylesheet" href="styles.css"></head>
+<body data-page="documents">
+<main>
+  <div class="head">
+    <div><h1>Giấy tờ sản phẩm</h1><p>Lưu một lần, dùng cho mọi sàn, được nhắc trước khi hết hạn</p></div>
+    <button class="btn primary" data-open="dlg-doc"><i data-i="plus"></i>Thêm giấy tờ</button>
+  </div>
+  <div class="stack">
+    <div class="note-box"><i data-i="info"></i><span>DSeller chỉ nhắc và cảnh báo, không xác nhận giấy tờ đúng quy định pháp luật.</span></div>
+    <section class="card flush" aria-label="Danh sách giấy tờ">
+      <div class="table-wrap"><table class="cards titled">
+        <thead><tr><th>Giấy tờ</th><th>Sản phẩm</th><th>Hết hạn</th><th>Tình trạng</th><th><span class="sr">Thao tác</span></th></tr></thead>
+        <tbody>
+          <tr><td>Phiếu công bố mỹ phẩm</td><td>Toner hoa cúc 200ml</td><td>13/01/2027</td><td><span class="badge warn"><i data-i="clock"></i>Còn 12 ngày</span></td><td class="tight"><button class="btn sm" data-open="dlg-doc">Cập nhật</button></td></tr>
+          <tr><td>Giấy ủy quyền thương hiệu</td><td>12 sản phẩm Mộc</td><td>28/01/2027</td><td><span class="badge warn"><i data-i="clock"></i>Còn 27 ngày</span></td><td class="tight"><button class="btn sm" data-open="dlg-doc">Cập nhật</button></td></tr>
+          <tr><td>Phiếu công bố mỹ phẩm</td><td>Son kem lì Mộc</td><td>02/06/2029</td><td><span class="badge ok"><i data-i="check"></i>Còn hạn</span></td><td class="tight"><button class="btn sm" data-toast="Xem file chưa hoạt động trong mockup">Xem</button></td></tr>
+          <tr><td>Phiếu công bố mỹ phẩm</td><td>Serum Vitamin C 15%</td><td>Chưa có</td><td><span class="badge bad"><i data-i="x"></i>Thiếu</span></td><td class="tight"><button class="btn sm" data-open="dlg-doc">Bổ sung</button></td></tr>
+        </tbody>
+      </table></div>
+    </section>
+  </div>
+  <dialog id="dlg-doc" aria-labelledby="dd"><div>
+    <h2 id="dd">Giấy tờ sản phẩm</h2>
+    <form class="stack" data-validate data-done="Đã lưu giấy tờ (mô phỏng)" style="gap:12px">
+      <div class="field"><label for="type">Loại giấy tờ</label><select id="type"><option>Phiếu công bố mỹ phẩm</option><option>Giấy ủy quyền thương hiệu</option><option>Giấy xác nhận quảng cáo</option></select></div>
+      <div class="field"><label for="no">Số giấy tờ</label><input id="no" required></div>
+      <div class="field"><label for="exp">Ngày hết hạn</label><input id="exp" type="date" required></div>
+      <div class="field"><label for="f">File scan (PDF, ảnh)</label><input id="f" type="file" accept=".pdf,image/*"></div>
+      <footer><button type="button" class="btn" data-close>Đóng</button><button class="btn primary">Lưu</button></footer>
+    </form>
+  </div></dialog>
+</main>
+<script src="data.js"></script>
+<script src="i18n.js"></script>
+<script src="app.js"></script>
+<script src="charts.js"></script>
+</body>
+</html>

@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="vi">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Đăng nhập · DSeller</title><link rel="stylesheet" href="styles.css"></head>
+<body>
+<main class="auth">
+  <div class="card stack">
+    <div data-lang-slot style="justify-self:end"></div>
+    <a class="brand" style="padding:0;height:auto" href="index.html"><b>D</b>DSeller</a>
+    <div class="tabs" role="tablist" aria-label="Đăng nhập hoặc đăng ký" style="margin:0">
+      <button role="tab" id="t-in" aria-controls="signin">Đăng nhập</button>
+      <button role="tab" id="t-up" aria-controls="signup">Đăng ký</button>
+    </div>
+    <section role="tabpanel" id="signin" aria-labelledby="t-in">
+      <form class="stack" data-validate data-next="dashboard.html">
+        <h1>Chào bạn quay lại</h1>
+        <div class="field"><label for="email">Email</label><input id="email" type="email" autocomplete="email" required></div>
+        <div class="field"><label for="pw">Mật khẩu</label><input id="pw" type="password" autocomplete="current-password" required></div>
+        <button class="btn primary block">Đăng nhập</button>
+        <button type="button" class="btn ghost" data-toast="Đã gửi liên kết đặt lại mật khẩu (mô phỏng)">Quên mật khẩu?</button>
+      </form>
+    </section>
+    <section role="tabpanel" id="signup" aria-labelledby="t-up">
+      <form class="stack" data-validate data-next="import.html">
+        <h1>Tạo tài khoản miễn phí</h1>
+        <div class="field"><label for="shop">Tên shop</label><input id="shop" autocomplete="organization" required></div>
+        <div class="field"><label for="email2">Email</label><input id="email2" type="email" autocomplete="email" required></div>
+        <div class="field"><label for="pw2">Mật khẩu</label><input id="pw2" type="password" autocomplete="new-password" minlength="8" required><span class="hint">Ít nhất 8 ký tự</span></div>
+        <button class="btn primary block">Tạo tài khoản</button>
+      </form>
+    </section>
+  </div>
+</main>
+<script src="data.js"></script>
+<script src="i18n.js"></script>
+<script src="app.js"></script>
+<script src="charts.js"></script>
+</body>
+</html>

@@ -1,6 +1,10 @@
 # Update Log
 
 ## 2027-01-01
+- **Decision**: The UI is Vietnamese and English, with colour tokens, an indigo primary, charts and assisted suggestions (draft).
+- **Update**: Reworked the mockups to match, and fixed the problems found in the UI review.
+- **Decision**: Moved the repository out of the iKho folder to `D:\Workspace\dseller`.
+- **Update**: Added clickable screen mockups in `mockup/` (Vietnamese UI, illustrative data).
 - **Decision**: Monorepo with pnpm workspaces; created the `apps/web` and `apps/api` skeleton.
 - **Decision**: The Go backend is a modular monolith.
 - **Decision**: Tech stack set to Next.js with TypeScript, Go and PostgreSQL.

@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="vi">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Tổng quan · DSeller</title><link rel="stylesheet" href="styles.css"></head>
+<body data-page="dashboard">
+<main>
+  <div class="head">
+    <div><h1>Tổng quan</h1><p>Việc cần làm trước khi đăng bán</p></div>
+    <div class="actions"><a class="btn" href="import.html"><i data-i="upload"></i>Nhập từ Excel</a><a class="btn primary" href="product-edit.html"><i data-i="plus"></i>Thêm sản phẩm</a></div>
+  </div>
+  <div class="stack">
+    <section class="card smart stack" aria-labelledby="brief">
+      <h2 id="brief"><i data-i="spark"></i>Tóm tắt thông minh hôm nay</h2>
+      <p class="summary-line">Bạn có thể xuất 44 sản phẩm lên Shopee ngay. Sửa 2 sản phẩm để mở khóa phần bị chặn, và tăng giá 1 SKU đang lỗ.</p>
+      <div class="insight"><div><b>1. Bổ sung số công bố cho Serum Vitamin C</b><small>Mở khóa 1 sản phẩm trên Shopee, 1 lỗi trên TikTok Shop</small></div><a class="btn primary sm" href="product-edit.html#channel">Sửa</a></div>
+      <div class="insight"><div><b>2. Tăng giá Kem chống nắng lên 153.000₫</b><small>Đang lỗ mỗi sản phẩm bán ra trên Shopee</small></div><a class="btn sm" href="pricing.html?sku=KCN-50">Xem giá</a></div>
+      <div class="insight"><div><b>3. Gia hạn phiếu công bố Toner hoa cúc</b><small>Còn 12 ngày</small></div><a class="btn sm" href="documents.html">Gia hạn</a></div>
+    </section>
+    <div class="grid stats">
+      <a class="card stat" href="products.html" style="text-decoration:none;color:inherit"><div class="label">Sản phẩm</div><div class="value">48</div><div class="note">126 phân loại (SKU)</div></a>
+      <a class="card stat" href="check.html" style="text-decoration:none;color:inherit"><div class="label">Lỗi chặn đăng</div><div class="value" style="color:var(--color-danger)">4</div><div class="note">trên 2 sản phẩm, thêm 3 cảnh báo</div></a>
+      <a class="card stat" href="reports.html" style="text-decoration:none;color:inherit"><div class="label">SKU bán dưới giá hòa vốn</div><div class="value" style="color:var(--color-warning)">1</div><div class="note">Kem chống nắng, cả hai sàn</div></a>
+      <a class="card stat" href="documents.html" style="text-decoration:none;color:inherit"><div class="label">Giấy tờ sắp hết hạn</div><div class="value" style="color:var(--color-warning)">2</div><div class="note">trong 30 ngày tới</div></a>
+    </div>
+    <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))">
+      <section class="card stack" aria-labelledby="ready">
+        <h2 id="ready">Sẵn sàng đăng</h2>
+        <div><b>Shopee</b><div data-chart="readiness" data-ch="s" data-name="Shopee"></div></div>
+        <div><b>TikTok Shop</b><div data-chart="readiness" data-ch="t" data-name="TikTok Shop"></div></div>
+        <a class="btn primary block" href="export.html"><i data-i="download"></i>Xuất file đăng bán</a>
+      </section>
+      <section class="card stack" aria-labelledby="pf">
+        <div class="card-head" style="margin:0"><h2 id="pf">Lãi mỗi sản phẩm trên Shopee</h2><a href="reports.html">Xem chi tiết</a></div>
+        <div data-chart="profit" data-ch="s"></div>
+      </section>
+    </div>
+  </div>
+</main>
+<script src="data.js"></script>
+<script src="i18n.js"></script>
+<script src="app.js"></script>
+<script src="charts.js"></script>
+</body>
+</html>

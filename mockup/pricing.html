@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="vi">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Tính giá · DSeller</title><link rel="stylesheet" href="styles.css"></head>
+<body data-page="pricing">
+<main>
+  <div class="head"><div><h1>Tính giá bán</h1><p>Giá thấp nhất để đạt mức lãi bạn muốn</p></div>
+    <div class="field" style="width:min(100%,320px)"><label for="sku">Chọn sản phẩm</label><select id="sku"></select></div></div>
+  <div class="stack">
+    <div class="note-box warn"><i data-i="info"></i><span>Mức phí dưới đây là số minh họa. Hãy nhập đúng phí trong hợp đồng của shop bạn.</span></div>
+    <div class="cols">
+      <div class="stack">
+        <section class="card stack" aria-labelledby="in">
+          <h2 id="in">Chi phí cho một sản phẩm</h2>
+          <div class="fields">
+            <div class="field"><label for="cost">Giá vốn (₫)</label><input id="cost" type="number" min="0" inputmode="numeric"></div>
+            <div class="field"><label for="pack">Đóng gói (₫)</label><input id="pack" type="number" min="0" value="5000" inputmode="numeric"></div>
+            <div class="field"><label for="margin">Lãi mong muốn (%)</label><input id="margin" type="number" min="0" max="80" value="10" inputmode="numeric"></div>
+          </div>
+        </section>
+        <section class="card flush" aria-labelledby="fees">
+          <div class="card-head"><h2 id="fees">Bảng phí</h2><button class="btn sm" data-toast="Đã lưu bảng phí (mô phỏng)">Lưu bảng phí</button></div>
+          <div class="table-wrap"><table class="cards titled">
+            <thead><tr><th>Khoản phí</th><th>Shopee</th><th>TikTok Shop</th></tr></thead>
+            <tbody>
+              <tr><td>Phí cố định / hoa hồng (%)</td><td><input data-f="s.com" aria-label="Hoa hồng Shopee (%)" type="number" step="0.1" value="12"></td><td><input data-f="t.com" aria-label="Hoa hồng TikTok Shop (%)" type="number" step="0.1" value="13"></td></tr>
+              <tr><td>Phí thanh toán (%)</td><td><input data-f="s.pay" aria-label="Phí thanh toán Shopee (%)" type="number" step="0.1" value="5"></td><td><input data-f="t.pay" aria-label="Phí thanh toán TikTok Shop (%)" type="number" step="0.1" value="5"></td></tr>
+              <tr><td>Thuế khấu trừ (%)</td><td><input data-f="s.tax" aria-label="Thuế Shopee (%)" type="number" step="0.1" value="1.5"></td><td><input data-f="t.tax" aria-label="Thuế TikTok Shop (%)" type="number" step="0.1" value="1.5"></td></tr>
+              <tr><td>Phí mỗi đơn (₫)</td><td><input data-f="s.fix" aria-label="Phí mỗi đơn Shopee (đồng)" type="number" value="3000"></td><td><input data-f="t.fix" aria-label="Phí mỗi đơn TikTok Shop (đồng)" type="number" value="3000"></td></tr>
+            </tbody>
+          </table></div>
+        </section>
+      </div>
+      <div class="stack" aria-live="polite">
+        <section class="card stack" aria-labelledby="rs" style="gap:8px"><h2 id="rs">Shopee: giá tối thiểu để đạt lãi</h2><div class="price" id="p-s"></div><div id="d-s"></div></section>
+        <section class="card stack" aria-labelledby="rt" style="gap:8px"><h2 id="rt">TikTok Shop: giá tối thiểu để đạt lãi</h2><div class="price" id="p-t"></div><div id="d-t"></div></section>
+        <button type="button" class="btn primary" id="apply">Áp dụng hai giá này</button>
+      </div>
+    </div>
+  </div>
+</main>
+<script src="data.js"></script>
+<script src="i18n.js"></script>
+<script src="app.js"></script>
+<script src="charts.js"></script>
+<script>
+  // price = (cost + packaging + per-order fee) / (1 - all percentage fees - target margin)
+  const $ = (id) => document.getElementById(id);
+  const row = (k, v, total) => `<div class="kv${total ? " total" : ""}"><span>${k}</span><span>${v}</span></div>`;
+  const sel = $("sku");
+  sel.innerHTML = DS.skus.map((k) => `<option value="${k.id}">${k.id} · ${k.name}</option>`).join("");
+  sel.value = new URLSearchParams(location.search).get("sku") || "SR-VC15-30";
+  if (!sel.value) sel.selectedIndex = 0;
+  const pick = () => { $("cost").value = DS.skus.find((k) => k.id === sel.value).cost; };
+  const fees = (c) => Object.fromEntries(["com", "pay", "tax", "fix"].map((k) => [k, Math.max(0, Number(document.querySelector(`[data-f="${c}.${k}"]`).value) || 0)]));
+  function calc() {
+    const sku = DS.skus.find((k) => k.id === sel.value);
+    const empty = $("cost").value === "" || Number($("cost").value) <= 0;
+    const cost = Number($("cost").value), pack = Math.max(0, Number($("pack").value) || 0), margin = Math.max(0, Number($("margin").value) || 0);
+    let ok = !empty;
+    for (const c of ["s", "t"]) {
+      const f = fees(c), price = empty ? null : DS.minPrice(cost, f, margin, pack);
+      if (price === null) ok = false;
+      $("p-" + c).textContent = price === null ? "—" : Charts.vnd(price);
+      if (price === null) { $("d-" + c).innerHTML = `<p class="note-box bad">${empty ? "Nhập giá vốn để tính giá." : "Tổng phí và lãi từ 100% trở lên. Hãy giảm lãi mong muốn."}</p>`; continue; }
+      const pctFee = price * DS.pct(f) / 100, gain = price - cost - pack - f.fix - pctFee;
+      const now = DS.profit(sku[c], cost, f, pack);
+      $("d-" + c).innerHTML = Charts.stack([
+        { name: "Giá vốn + đóng gói", value: cost + pack, text: Charts.vnd(cost + pack), color: "--chart-1" },
+        { name: "Phí theo %", value: pctFee, text: Charts.vnd(pctFee), color: "--chart-2" },
+        { name: "Phí mỗi đơn", value: f.fix, text: Charts.vnd(f.fix), color: "--chart-3" },
+        { name: "Tiền lãi", value: gain, text: Charts.vnd(gain), color: "--chart-4" },
+      ], "Giá bán gồm những gì")
+        + row("Giá hòa vốn (không lãi, không lỗ)", Charts.vnd(DS.breakeven(cost, f, pack)))
+        + row("Giá đang bán", Charts.vnd(sku[c]))
+        + row("Lãi ở giá đang bán", Charts.vnd(now), true);
+    }
+    $("apply").disabled = !ok;
+  }
+  sel.addEventListener("change", () => { history.replaceState(null, "", "?sku=" + sel.value); pick(); calc(); });
+  document.addEventListener("input", calc);
+  $("apply").onclick = () => mock.toast("Đã áp dụng giá cho sản phẩm (mô phỏng)");
+  pick(); calc();
+</script>
+</body>
+</html>

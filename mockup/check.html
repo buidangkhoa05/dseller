@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="vi">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Kiểm lỗi · DSeller</title><link rel="stylesheet" href="styles.css"></head>
+<body data-page="check">
+<main>
+  <div class="head">
+    <div><h1>Kiểm lỗi trước khi đăng</h1><p>Lần kiểm gần nhất: hôm nay 09:30 · 48 sản phẩm</p></div>
+    <div class="actions"><button class="btn" data-toast="Đã kiểm lại 48 sản phẩm (mô phỏng)">Kiểm lại</button><a class="btn primary" href="export.html">Xuất sản phẩm không bị chặn</a></div>
+  </div>
+  <div class="stack">
+    <div class="note-box warn"><i data-i="info"></i><span>Quy tắc trong mockup là ví dụ. Quy tắc thật phải lấy từ mẫu đăng hàng loạt hiện hành của từng sàn.</span></div>
+    <section class="card" aria-labelledby="mix"><h2 id="mix">7 vấn đề theo mức độ</h2><div id="mix-c"></div></section>
+    <div class="tabs" role="tablist" aria-label="Cách xem lỗi" style="margin:0">
+      <button role="tab" id="v1" aria-controls="by-type">Theo loại lỗi</button>
+      <button role="tab" id="v2" aria-controls="by-item">Từng lỗi</button>
+    </div>
+    <section role="tabpanel" id="by-type" aria-labelledby="v1" class="card flush">
+<details class="group" open><summary><span class="badge bad"><i data-i="x"></i>Chặn đăng</span><b>Thiếu số công bố mỹ phẩm</b><span class="sub">2 lỗi · 1 sản phẩm · Shopee, TikTok Shop</span></summary><div><span>Serum Vitamin C 15%</span><span class="sub">Chọn phiếu công bố đã lưu, áp dụng cho cả hai sàn.</span><span><a class="btn sm primary" href="product-edit.html#channel">Nhập số công bố</a></span></div></details>
+<details class="group"><summary><span class="badge bad"><i data-i="x"></i>Chặn đăng</span><b>Từ ngữ quảng cáo rủi ro: “trị thâm”</b><span class="sub">1 lỗi · 1 sản phẩm · TikTok Shop</span></summary><div><span>Serum Vitamin C 15%</span><span class="sub">Đổi thành “làm đều màu da”.</span><span><button class="btn sm primary" data-toast="Đã sửa tên trên TikTok Shop (mô phỏng)">Sửa nhanh 1 sản phẩm</button></span></div></details>
+<details class="group"><summary><span class="badge bad"><i data-i="x"></i>Chặn đăng</span><b>Ảnh bìa quá nhỏ</b><span class="sub">1 lỗi · 1 sản phẩm · TikTok Shop</span></summary><div><span>Son kem lì Mộc (450×450)</span><span class="sub">Dùng ảnh vuông lớn hơn.</span><span><a class="btn sm primary" href="product-edit.html#info">Đổi ảnh</a></span></div></details>
+<details class="group"><summary><span class="badge warn"><i data-i="alert"></i>Cảnh báo</span><b>Giá bán thấp hơn giá hòa vốn</b><span class="sub">2 cảnh báo · 1 sản phẩm · Shopee, TikTok Shop</span></summary><div><span>Kem chống nắng SPF50+: 149.000₫ / 153.000₫ (Shopee), 152.000₫ / 155.000₫ (TikTok)</span><span class="sub">Tăng giá tối thiểu bằng giá hòa vốn.</span><span><a class="btn sm primary" href="pricing.html">Tính lại giá</a></span></div></details>
+<details class="group"><summary><span class="badge warn"><i data-i="alert"></i>Cảnh báo</span><b>Giấy tờ sắp hết hạn</b><span class="sub">1 cảnh báo · 1 sản phẩm · Shopee</span></summary><div><span>Toner hoa cúc 200ml: còn 12 ngày</span><span class="sub">Tải phiếu mới trước khi hết hạn.</span><span><a class="btn sm primary" href="documents.html">Gia hạn</a></span></div></details>
+    </section>
+    <div role="tabpanel" id="by-item" aria-labelledby="v2"><section class="card flush" aria-label="Danh sách lỗi">
+      <div class="toolbar row between">
+        <div class="chips" data-for="errs" role="group" aria-label="Lọc lỗi">
+          <button class="chip" data-chip="" aria-pressed="true">Tất cả (7)</button>
+          <button class="chip" data-chip="shopee" aria-pressed="false">Shopee</button>
+          <button class="chip" data-chip="tiktok" aria-pressed="false">TikTok Shop</button>
+          <button class="chip" data-chip="block" aria-pressed="false">Chỉ lỗi chặn đăng</button>
+        </div>
+        <div style="width:min(100%,260px)"><label class="sr" for="q">Tìm trong danh sách lỗi</label><input id="q" type="search" placeholder="Tìm sản phẩm" data-filter="errs"></div>
+      </div>
+      <div class="table-wrap"><table class="cards" id="errs">
+        <thead><tr><th>Mức</th><th>Sản phẩm</th><th>Sàn</th><th>Vấn đề và cách sửa</th><th><span class="sr">Thao tác</span></th></tr></thead>
+        <tbody>
+          <tr data-tags="shopee block"><td><span class="badge bad"><i data-i="x"></i>Chặn đăng</span></td><td>Serum Vitamin C 15%</td><td>Shopee</td><td><b>Thiếu số công bố mỹ phẩm.</b> Chọn phiếu công bố đã lưu hoặc nhập số.</td><td class="tight"><a class="btn sm" href="product-edit.html#channel">Sửa</a></td></tr>
+          <tr data-tags="tiktok block"><td><span class="badge bad"><i data-i="x"></i>Chặn đăng</span></td><td>Serum Vitamin C 15%</td><td>TikTok Shop</td><td><b>Thiếu số công bố mỹ phẩm.</b> Chọn phiếu công bố đã lưu hoặc nhập số.</td><td class="tight"><a class="btn sm" href="product-edit.html#channel">Sửa</a></td></tr>
+          <tr data-tags="tiktok block"><td><span class="badge bad"><i data-i="x"></i>Chặn đăng</span></td><td>Serum Vitamin C 15%</td><td>TikTok Shop</td><td><b>Từ “trị thâm” trong tên.</b> Đổi thành “làm đều màu da”.</td><td class="tight"><button class="btn sm" data-toast="Đã sửa tên trên TikTok Shop (mô phỏng)">Sửa nhanh</button></td></tr>
+          <tr data-tags="tiktok block"><td><span class="badge bad"><i data-i="x"></i>Chặn đăng</span></td><td>Son kem lì Mộc</td><td>TikTok Shop</td><td><b>Ảnh bìa 450×450 quá nhỏ.</b> Dùng ảnh vuông lớn hơn.</td><td class="tight"><a class="btn sm" href="product-edit.html#info">Đổi ảnh</a></td></tr>
+          <tr data-tags="shopee"><td><span class="badge warn"><i data-i="alert"></i>Cảnh báo</span></td><td>Kem chống nắng SPF50+</td><td>Shopee</td><td><b>Giá 149.000₫ thấp hơn giá hòa vốn 153.000₫.</b></td><td class="tight"><a class="btn sm" href="pricing.html">Xem giá</a></td></tr>
+          <tr data-tags="tiktok"><td><span class="badge warn"><i data-i="alert"></i>Cảnh báo</span></td><td>Kem chống nắng SPF50+</td><td>TikTok Shop</td><td><b>Giá 152.000₫ thấp hơn giá hòa vốn 155.000₫.</b></td><td class="tight"><a class="btn sm" href="pricing.html">Xem giá</a></td></tr>
+          <tr data-tags="shopee"><td><span class="badge warn"><i data-i="alert"></i>Cảnh báo</span></td><td>Toner hoa cúc 200ml</td><td>Shopee</td><td><b>Phiếu công bố hết hạn sau 12 ngày.</b></td><td class="tight"><a class="btn sm" href="documents.html">Gia hạn</a></td></tr>
+        </tbody>
+      </table></div>
+      <div class="empty" data-empty="errs" hidden><i data-i="check"></i><b>Không có lỗi nào khớp bộ lọc</b></div>
+    </section></div>
+  </div>
+</main>
+<script src="data.js"></script>
+<script src="i18n.js"></script>
+<script src="app.js"></script>
+<script src="charts.js"></script>
+<script>document.getElementById("mix-c").innerHTML = Charts.stack([{ name: "Chặn đăng", value: 4, color: "--chart-blocked" }, { name: "Cảnh báo", value: 3, color: "--chart-warning" }], "7 vấn đề theo mức độ");</script>
+</body>
+</html>

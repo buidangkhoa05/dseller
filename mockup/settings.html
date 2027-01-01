@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="vi">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Cài đặt · DSeller</title><link rel="stylesheet" href="styles.css"></head>
+<body data-page="settings">
+<main>
+  <div class="head"><div><h1>Cài đặt</h1><p>Thông tin shop và người cùng làm</p></div><a class="btn" href="login.html">Đăng xuất</a></div>
+  <div class="tabs" role="tablist" aria-label="Nhóm cài đặt">
+    <button role="tab" id="t1" aria-controls="shop">Shop</button>
+    <button role="tab" id="t2" aria-controls="team">Thành viên</button>
+    <button role="tab" id="t3" aria-controls="noti">Thông báo</button>
+  </div>
+  <section role="tabpanel" id="shop" aria-labelledby="t1">
+    <form class="card stack" data-validate style="max-width:640px">
+      <div class="field"><label for="n">Tên shop</label><input id="n" required value="Mộc Beauty"></div>
+      <div class="field"><label for="e">Email liên hệ</label><input id="e" type="email" required value="chu-shop@example.com"></div>
+      <div class="field"><label for="g">Ngành hàng chính</label><select id="g"><option>Mỹ phẩm</option><option>Thời trang</option><option>Khác</option></select></div>
+      <div class="row"><button class="btn primary">Lưu thay đổi</button></div>
+    </form>
+  </section>
+  <section role="tabpanel" id="team" aria-labelledby="t2" class="card" style="max-width:640px">
+    <div class="card-head"><h2>Thành viên</h2><button class="btn sm" data-open="dlg-inv"><i data-i="plus"></i>Mời</button></div>
+    <ul class="list">
+      <li><span><b>Lan Anh</b><br><span class="sub">Chủ shop</span></span></li>
+      <li><span><b>Minh</b><br><span class="sub">Đăng sản phẩm</span></span><button class="btn sm" data-remove>Xóa</button></li>
+    </ul>
+  </section>
+  <section role="tabpanel" id="noti" aria-labelledby="t3" class="card stack" style="max-width:640px">
+    <label class="check"><input type="checkbox" checked><span>Nhắc giấy tờ sắp hết hạn qua email</span></label>
+    <label class="check"><input type="checkbox" checked><span>Báo khi đăng sản phẩm thất bại</span></label>
+    <label class="check"><input type="checkbox"><span>Báo cáo lãi lỗ hằng tuần</span></label>
+    <div class="row"><button class="btn primary" data-toast="Đã lưu (mô phỏng)">Lưu thay đổi</button></div>
+  </section>
+  <dialog id="dlg-inv" aria-labelledby="iv"><div>
+    <h2 id="iv">Mời thành viên</h2>
+    <form class="stack" data-validate data-done="Đã gửi lời mời (mô phỏng)">
+      <div class="field"><label for="ie">Email</label><input id="ie" type="email" required></div>
+      <div class="field"><label for="ir">Vai trò</label><select id="ir"><option>Đăng sản phẩm</option><option>Chỉ xem</option></select></div>
+      <footer><button type="button" class="btn" data-close>Đóng</button><button class="btn primary">Gửi lời mời</button></footer>
+    </form>
+  </div></dialog>
+</main>
+<script src="data.js"></script>
+<script src="i18n.js"></script>
+<script src="app.js"></script>
+<script src="charts.js"></script>
+</body>
+</html>

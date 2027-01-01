@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="vi">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Trạng thái đăng · DSeller</title><link rel="stylesheet" href="styles.css"></head>
+<body data-page="publish">
+<main>
+  <div class="head">
+    <div><h1>Trạng thái đăng</h1><p>Theo dõi từng lần đăng và cập nhật (giai đoạn 3)</p></div>
+    <button class="btn primary" data-open="dlg-pub"><i data-i="send"></i>Đăng sản phẩm</button>
+  </div>
+  <section class="card flush" aria-label="Lịch sử đăng">
+    <div class="toolbar">
+      <div class="chips" data-for="pub" role="group" aria-label="Lọc theo trạng thái">
+        <button class="chip" data-chip="" aria-pressed="true">Tất cả</button>
+        <button class="chip" data-chip="fail" aria-pressed="false">Thất bại</button>
+        <button class="chip" data-chip="wait" aria-pressed="false">Đang chờ</button>
+        <button class="chip" data-chip="done" aria-pressed="false">Thành công</button>
+      </div>
+    </div>
+    <div class="table-wrap"><table class="cards titled" id="pub">
+      <thead><tr><th>Sản phẩm</th><th>Sàn</th><th>Việc</th><th>Trạng thái</th><th>Chi tiết</th><th><span class="sr">Thao tác</span></th></tr></thead>
+      <tbody>
+        <tr data-tags="fail"><td>Son kem lì Mộc</td><td>TikTok Shop</td><td>Đăng mới</td><td><span class="badge bad"><i data-i="x"></i>Thất bại</span></td><td>Sàn từ chối: ảnh bìa quá nhỏ</td><td class="tight"><a class="btn sm" href="product-edit.html#info">Sửa ảnh</a> <button class="btn sm" data-toast="Đã xếp hàng đăng lại (mô phỏng)">Thử lại</button></td></tr>
+        <tr data-tags="wait"><td>Toner hoa cúc 200ml</td><td>TikTok Shop</td><td>Đăng mới</td><td><span class="badge info"><i data-i="clock"></i>Sàn đang duyệt</span></td><td>Gửi lúc 09:12</td><td class="tight"></td></tr>
+        <tr data-tags="wait"><td>Sữa rửa mặt trà xanh</td><td>TikTok Shop</td><td>Cập nhật giá</td><td><span class="badge"><i data-i="clock"></i>Trong hàng đợi</span></td><td>Vị trí thứ 2</td><td class="tight"><button class="btn sm" data-remove>Hủy</button></td></tr>
+        <tr data-tags="done"><td>Kem chống nắng SPF50+</td><td>TikTok Shop</td><td>Cập nhật giá</td><td><span class="badge ok"><i data-i="check"></i>Thành công</span></td><td>139.000₫ → 152.000₫</td><td class="tight"><button class="btn sm" data-toast="Đã hoàn tác về 139.000₫ (mô phỏng)">Hoàn tác</button></td></tr>
+      </tbody>
+    </table></div>
+    <div class="empty" data-empty="pub" hidden><i data-i="send"></i><b>Không có lần đăng nào ở trạng thái này</b></div>
+  </section>
+  <dialog id="dlg-pub" aria-labelledby="pb"><div>
+    <h2 id="pb">Đăng sản phẩm</h2>
+    <p>12 sản phẩm đã sạch lỗi và chưa có trên sàn.</p>
+    <label class="check"><input type="checkbox" checked><span>TikTok Shop (Mộc Beauty Official)</span></label>
+    <label class="check"><input type="checkbox" disabled><span class="sub">Shopee (chưa kết nối)</span></label>
+    <footer><button class="btn" data-close>Hủy</button><button class="btn primary" data-close data-toast="Đã đưa 12 sản phẩm vào hàng đợi (mô phỏng)">Đăng 12 sản phẩm</button></footer>
+  </div></dialog>
+</main>
+<script src="data.js"></script>
+<script src="i18n.js"></script>
+<script src="app.js"></script>
+<script src="charts.js"></script>
+</body>
+</html>

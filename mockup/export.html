@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="vi">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Xuất file · DSeller</title><link rel="stylesheet" href="styles.css"></head>
+<body data-page="export">
+<main>
+  <div class="head"><div><h1>Xuất file đăng bán</h1><p>Tải file lên Seller Center của từng sàn</p></div></div>
+  <div class="cols">
+    <div class="stack">
+      <form class="card stack" data-validate data-done="Đã tạo file (mô phỏng). Xem trong Lịch sử xuất.">
+        <fieldset class="stack" style="gap:8px"><legend>Chọn sàn</legend>
+          <label class="check"><input type="checkbox" checked name="ch"><span><b>Shopee</b><br><span class="sub">Xuất 44 sản phẩm (2 có cảnh báo). Bỏ qua 1 bị chặn và 3 nháp</span></span></label>
+          <label class="check"><input type="checkbox" checked name="ch"><span><b>TikTok Shop</b><br><span class="sub">Xuất 43 sản phẩm (1 có cảnh báo). Bỏ qua 2 bị chặn và 3 nháp</span></span></label>
+        </fieldset>
+        <p class="err summary" id="ch-err" role="alert" hidden>Hãy chọn ít nhất một sàn.</p>
+        <div class="field"><label for="scope">Sản phẩm</label><select id="scope"><option>Tất cả sản phẩm không bị chặn</option><option>Chỉ sản phẩm đã chọn</option><option>Sản phẩm mới từ lần xuất trước</option></select></div>
+        <label class="check"><input type="checkbox"><span>Không xuất sản phẩm đang bán lỗ</span></label>
+        <p class="sub">Lỗi chặn đăng và sản phẩm nháp luôn bị bỏ qua. Cảnh báo vẫn được xuất.</p>
+        <div class="row"><button class="btn primary"><i data-i="download"></i>Tạo file</button><a href="check.html">Xem sản phẩm bị bỏ qua</a></div>
+      </form>
+      <section class="card stack" id="reject" aria-labelledby="rj" tabindex="-1" hidden>
+        <h2 id="rj">Kết quả từ file lỗi của Shopee (ví dụ)</h2>
+        <p>Sàn từ chối 2 trên 44 sản phẩm. DSeller đã dịch lỗi sang việc cần làm.</p>
+        <div class="insight"><div><b>Toner hoa cúc 200ml</b><small>Sàn báo: thiếu thuộc tính “Xuất xứ”</small></div><a class="btn sm" href="product-edit.html#info">Sửa</a></div>
+        <div class="insight"><div><b>Sữa rửa mặt trà xanh 120ml</b><small>Sàn báo: ngành hàng không còn hợp lệ</small></div><a class="btn sm" href="product-edit.html#channel">Chọn lại ngành</a></div>
+        <button type="button" class="btn" data-toast="Đã tạo file chỉ gồm 2 sản phẩm đã sửa (mô phỏng)">Xuất lại 2 sản phẩm này</button>
+      </section>
+      <section class="card flush" aria-labelledby="hist">
+        <div class="card-head"><h2 id="hist">Lịch sử xuất</h2></div>
+        <div class="table-wrap"><table class="cards">
+          <thead><tr><th>Thời gian</th><th>Sàn</th><th class="num">Sản phẩm</th><th><span class="sr">Tải</span></th></tr></thead>
+          <tbody>
+            <tr><td>01/01/2027 09:40</td><td>Shopee</td><td class="num">41</td><td class="tight"><button class="btn sm" data-toast="Đang tải file (mô phỏng)">Tải lại</button></td></tr>
+            <tr><td>28/12/2026 16:05</td><td>TikTok Shop</td><td class="num">36</td><td class="tight"><button class="btn sm" data-toast="Đang tải file (mô phỏng)">Tải lại</button></td></tr>
+          </tbody>
+        </table></div>
+      </section>
+    </div>
+    <aside class="card stack" aria-labelledby="how">
+      <h2 id="how">Sau khi tải file</h2>
+      <ol style="margin:0;padding-left:18px">
+        <li>Mở Seller Center của sàn.</li>
+        <li>Vào mục đăng sản phẩm hàng loạt.</li>
+        <li>Tải file lên và chờ sàn xử lý.</li>
+        <li>Nếu sàn báo lỗi, tải file lỗi về DSeller để biết cách sửa.</li>
+      </ol>
+      <button type="button" class="btn" id="load-reject"><i data-i="upload"></i>Tải file lỗi của sàn</button>
+    </aside>
+  </div>
+</main>
+<script src="data.js"></script>
+<script src="i18n.js"></script>
+<script src="app.js"></script>
+<script src="charts.js"></script>
+<script>
+  const form = document.querySelector("form"), err = document.getElementById("ch-err");
+  // Runs before the shared handler: no marketplace selected means nothing to export.
+  form.addEventListener("submit", (e) => {
+    const none = !form.querySelector("[name=ch]:checked");
+    err.hidden = !none;
+    if (none) { e.preventDefault(); e.stopImmediatePropagation(); form.querySelector("[name=ch]").focus(); }
+  }, true);
+  form.addEventListener("change", () => { if (form.querySelector("[name=ch]:checked")) err.hidden = true; });
+  document.getElementById("load-reject").onclick = () => { const r = document.getElementById("reject"); r.hidden = false; r.focus(); };
+</script>
+</body>
+</html>
