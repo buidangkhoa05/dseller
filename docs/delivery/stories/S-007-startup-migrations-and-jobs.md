@@ -8,7 +8,7 @@ x-dseller-state: draft
 x-dseller-epic: E01
 x-dseller-depends-on: []
 x-dseller-branch: "story/s-007-startup-migrations-and-jobs"
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T22:20:02Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T22:33:23Z" }
 ---
 
 # S-007: migrations at startup and background jobs
@@ -101,7 +101,8 @@ Not tried: `cmd/server` with the runner in it, `pnpm dev`, the browser tests and
 - A merged migration is never edited: goose does not notice the change. Each file runs in one transaction; do not use `NO TRANSACTION` without asking the SA.
 - **Start time:** connecting has 10 seconds and is not repeated, as today. A migration has no limit, because stopping one halfway only repeats the
   work. Log "applying migrations" before. This one takes milliseconds, so the 120 seconds of the browser tests stay enough.
-- After any error `run` returns it, with the schema in the text, before it listens. A stop request during a migration also ends with an error.
+- After any error `run` returns it, with the schema in the text, before it listens. A stop request before the server listens
+  may also end with an error.
 
 ### Table `jobs.job`
 | Column | Type | |
@@ -128,7 +129,9 @@ func Add[D any](ctx context.Context, db Queryer, jobType Type[D], data D) (int64
 func Handle[D any](handlers Handlers, jobType Type[D], handle func(context.Context, D) error)
 ```
 - `Queryer` has only `QueryRow`, so both `pgx.Tx` and the pool fit. With the caller's transaction, other connections do not see the job before the commit.
-- `Add` refuses an empty type and more than 64 KB of JSON. Jobs carry IDs; files belong in object storage. Its errors never contain the data.
+- `Add` refuses an empty type and more than 64 KB of JSON. Jobs carry IDs; files belong in object storage. Its errors never contain the data: do not
+  wrap the error of `json.Marshal`, which repeats the text of a type's own `MarshalJSON` error.
+- Say at `Type`: use a struct with `int64` or `string`. A `map[string]any` loses digits of large numbers.
 - `Handlers` is a map that `cmd/server` creates and modules fill. `NewRunner` copies it, so a late change has no effect. An empty type, a nil handler or a
   second handler for a type panics, as in `http.ServeMux`: a programmer's mistake, seen at start. Today the map is empty.
 - No handler: the job is recorded as failed with "no handler for job type X".
@@ -137,14 +140,18 @@ func Handle[D any](handlers Handlers, jobType Type[D], handle func(context.Conte
 - Constants, no settings: 2 workers, look again after 1 second without work, 5 seconds after a database error.
 - **Claim:** `UPDATE ... SET state = 'running', started_at = now() WHERE id = (SELECT id ... WHERE state = 'waiting' ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED)
   RETURNING id, type, data`. Keep `id = (...)`, not `IN (...)`, which PostgreSQL may run more than once.
+- **A claim has 5 seconds**, including the wait for a connection. After that it is a database error like any other. Without a limit, a worker can wait for minutes on a
+  connection to a database that has moved, while the server looks healthy (tried by QA).
+- **A claim can be saved while its answer is lost.** The job then stays `running` without having run. Accepted here; S-008 picks it up.
 - **The job is marked, not locked while it runs.** A lock would hold a connection and an open transaction for the whole job, and S-008 could not count
   an interrupted run. The price: a killed server leaves the job as `running` until S-008.
 - No connection is held while a handler runs. The pool stays at 10.
 - Each handler runs in its own goroutine, which always reports back: a deferred function turns a panic into an error, and `Goexit` leaves a prepared one.
   So neither can end a worker.
 - **Error text:** made with `fmt.Sprint`, which survives an `Error()` that panics. Replace invalid UTF-8 and NUL with U+FFFD, and keep the first 2,000 characters.
-- **Recording** has its own context of 2 seconds. If it fails, log it and go on; the job stays `running`. No second try: S-008 AC10 covers it.
-- **Log:** one line per job with `type`, `id`, `result` (`succeeded`, `failed`, `interrupted`) and `duration`. **Never the error or panic text**, because it can contain
+- **Recording** has its own context of 2 seconds. If it fails, go on; the job stays `running`. No second try: S-008 AC10 covers it.
+- **Log:** one line per job with `type`, `id`, `result` (`succeeded`, `failed`, `interrupted`) and `duration`. It always tells
+  the handler's real result. If that could not be recorded, one more line at level error has `type`, `id`, "result not recorded" and the database error. **Never the error or panic text**, because it can contain
   seller data: it is in the table, found by ID. Errors of the runner's own queries are logged.
 - **Panic position:** for a panic, also log function, file and line of at most 32 calls, read with `runtime.Callers` and `runtime.CallersFrames` in the deferred function.
   Not `debug.Stack`: it also prints arguments as hexadecimal words, so a price or an ID from the data can appear.
@@ -155,6 +162,11 @@ func Handle[D any](handlers Handlers, jobType Type[D], handle func(context.Conte
 - `Start` gives workers two contexts: one to take jobs, which ends with `ctx`, and one for claiming and handlers, which does not. Otherwise a stop could cut off a claim that
   PostgreSQL has already saved, and that job would be lost. A claim under way when the stop comes counts as running.
 - `Stop(ctx)` waits for the workers. When `ctx` ends, it cancels the second context; workers then stop waiting for their handler, log `interrupted` and record nothing.
+  After a handler returns, check that context first: once it has ended, no result of a handler is recorded, whatever it is. `Stop` returns an error if a job was interrupted.
+- **Every way out of `run` closes the pool with the same limit** of 1 second: a failed or stopped migration, a taken port, failed serving and a normal stop. In QA's trial a plain
+  `pool.Close` took 15 seconds after a stop during a migration.
+- **Exit code:** 1 when an open request or a job was cut off at the limit, or serving failed; otherwise 0. The runner and the pool are stopped also after an error of the HTTP server.
+- Log "listening" with the address of the listener, so that tests can use port 0.
 
 | After the stop request | What happens |
 |---|---|
@@ -163,14 +175,16 @@ func Handle[D any](handlers Handlers, jobType Type[D], handle func(context.Conte
 | at most 8 s | A result that was just being recorded is saved |
 | at most 9 s | The pool is closed, waiting at most 1 second: `pool.Close` waits for ever for a handler that keeps a connection |
 
-- That stays below the 10 seconds after which Docker kills a container; today's limit alone is 10. When serving fails, the runner and the pool stop in the same way.
+- That stays below the 10 seconds after which Docker kills a container; today's limit alone is 10. When serving fails, the runner stops in the same way, with its own 6 seconds.
 - **`compose.yaml`:** `go run` does not pass the stop signal on. Use `sh -c "go build -o /tmp/server ./cmd/server && exec /tmp/server"`.
 
 ### Tests
 - Each test has its own database from `dbtest`, so packages can run in parallel. A second pool or `run` uses `pool.Config().ConnString()`.
 - Wait for a state in the table, or a channel from the handler, with a deadline. Never a fixed sleep to hope that something happened.
-- AC2: two `database.Migrate` at once on new databases, and two `run` once. AC3: create `jobs.job` by hand first, so the real migration fails; the error
-  names `jobs`, and "listening" is not in the log.
+- AC2: two `database.Migrate` at once on new databases, and two `run` once. AC3: create `jobs.job` by hand first, so the real migration fails, and
+  also take the port: the error must be the one of the migration, which proves the order.
+- `TestRunStopsCleanlyWhenCancelled` stops after a fixed 500 ms, which can now hit the migration. Stop after "listening" is logged.
+- `dbtest` closes its pool without a limit, so a test with a stuck handler releases the handler before it ends.
 - AC9: the test gives `Stop` a short context; no constant has to change.
 
 ### Existing local databases
@@ -183,38 +197,51 @@ func Handle[D any](handlers Handlers, jobType Type[D], handle func(context.Conte
 connecting at start.
 
 **Risks:** during a deployment an old server can take a job of a new type and record it as failed. A panic in a goroutine that a handler starts itself, or a fatal
-Go error, ends the server; no code can catch that.
+Go error, ends the server; no code can catch that. goose releases its
+lock without a time limit, so a database that stops answering at that moment can hang the start.
 
 ### Tasks
 - [ ] T1: safe schema creation, lock polling and the `migrations` folder in `database`, with the test of two at once
-- [ ] T2: job table, `Add`, and migrating at start; `main_test.go` on throwaway databases
+- [ ] T2: job table, `Add`, and migrating at start; the order migrate, then listen; the limited pool close; `main_test.go` on throwaway databases
 - [ ] T3: handlers and runner, with tests
-- [ ] T4: start and stop in `cmd/server`, and the command in `compose.yaml`
+- [ ] T4: the runner in `cmd/server`, stopping in order, exit codes, and the command in `compose.yaml`
 - [ ] T5: `-race` in `pnpm test` and CI
 - [ ] T6: docs: architecture, local environment, decisions 0009 and 0012, log
 
 ## Edge cases
 - EC1: two servers start at once on an empty database, and one starts while another migrates: both start, one version row per migration.
-- EC2: the server is stopped or loses the database during a migration: nothing of that file remains, and the next start works.
+- EC2: the server is stopped or loses the database during a migration: nothing of that file remains, and the next start works. A stop during a migration
+  ends the program in under 10 seconds, also when the database does not answer.
 - EC3: the SQL is wrong, a late lower number appears, or the folder has no SQL: an error that names the schema, and not listening.
+  With a failing migration and a taken port, the error is the one of the migration.
 - EC4: an older server starts on a database with newer migrations: it starts.
 - EC5: the database cannot be reached at start: an error within about 10 seconds, and not listening.
 - EC6: the port is taken: the server stops with an error, and waiting jobs stay `waiting`.
 - EC7: data with Vietnamese text, quotes, line breaks and NUL arrives unchanged. Invalid UTF-8 in a string becomes U+FFFD: a documented limit.
-- EC8: data over 64 KB, data that JSON cannot express, or an empty type: `Add` returns an error without the data, and adds nothing.
+- EC8: more than 65,536 bytes of JSON, data that JSON cannot express, a `MarshalJSON` that returns an error containing the data, or an empty type: `Add` returns an error without
+  the data, and adds nothing. Exactly 65,536 bytes is accepted.
 - EC9: stored data does not fit the handler's type: failed, and the next job runs.
 - EC10: the handler returns an error, panics, calls `panic(nil)` or `runtime.Goexit`, or its `Error()` panics: failed, and the next job runs.
 - EC11: the error text has NUL, invalid UTF-8 or more than 2,000 Vietnamese letters: recorded, cut between characters.
 - EC12: error and panic texts contain the data, or a handler panics in a function that got a text and a number from the data as arguments: the texts are in the table. The log has neither
   the text nor the number, also not as hexadecimal, but shows the function, file and line of the panic.
 - EC13: two handlers for one type, an empty type or a nil handler: panic at start that names the problem.
-- EC14: the database goes away while the runner waits, and comes back: it continues without a restart.
-- EC15: the database goes away while a handler runs: the result is not recorded, this is logged, the job stays `running`, and the server lives. Accepted here; S-008 AC10 picks it up.
+- EC14: the database goes away while the runner waits, with closed connections or without any answer, and comes back, also at another address: it continues without a restart.
+- EC15: the database goes away while a handler runs: the job line shows the handler's real result, an error line says
+  "result not recorded", the job stays `running`, and the server lives. Accepted here; S-008 AC10 picks it up.
 - EC16: a stop while no job runs: ends at once. While one runs and finishes in time: real result, also `failed`. Waiting jobs stay `waiting`.
-- EC17: a stop while a handler does not finish, ignores its context or keeps a connection: the program ends in under 10 seconds, and the job stays `running`.
-- EC18: an open request and a running job at the stop: they share the 6 seconds, not one after the other.
+  Also at once during the wait after a database error. If a claim is under way, the 6 seconds apply.
+- EC17: a stop while a handler does not finish, ignores its context or keeps a connection: the program ends in under 10 seconds with exit code 1,
+  and the job stays `running`. A handler that respects its context and returns the cancellation error at the limit is logged as `interrupted`, never recorded as `failed`.
+- EC18: an open request and a running job at the stop: they share the 6 seconds, not one after the other. If the request is cut off, the exit code is 1, and
+  the job is still recorded if it finished in time.
 - EC19: `docker compose stop api`: the program stops in order, with exit code 0.
 - EC20: a job added in a transaction that stays open: not run before the commit, and it blocks no other job.
+- EC21: another transaction holds a row lock on the first waiting job: the next waiting job still runs.
+- EC22: a claim is saved but its answer is lost: the job stays `running` without having run, the error is logged, and the runner continues. Accepted here; S-008 picks it up. Checked
+  by reading the code.
+- EC23: the stop request comes after the migration but before the runner has started: no job is taken.
+- EC24: serving fails while a job runs: the runner stops as in a normal stop, and the program ends with an error.
 
 ## Implementation notes
 (Dev)
@@ -246,3 +273,5 @@ Go error, ends the server; no code can catch that.
 - Design, SA to PO: no criterion changes; the PO is asked to confirm three additions to the scope and two explanations.
 - Design, PO to SA: all five confirmed; AC9 names the 6 seconds. AC10 also covers the stack of a panic, which can show numbers from the data. Lost results and unknown job types are now criteria of S-008 (AC10, AC11).
 - Design, SA to PO: a panic logs only function, file and line (EC12). The owner's database waits for the PO's acceptance. The table and functions still fit S-008 with AC10 and AC11.
+- QA to SA, paper check: five gaps (G1 to G5): no time limit for claiming, slow closing after a failed start, a claim whose reply is lost, the log line of a lost result, and the exit code after the limit.
+- Paper check, QA to SA: five gaps, all closed in the design: limits for claiming and closing the pool, a lost claim, the log line of a result that is not recorded, and exit codes. Changed EC2, EC3, EC8 and EC14 to EC18, added EC21 to EC24.
