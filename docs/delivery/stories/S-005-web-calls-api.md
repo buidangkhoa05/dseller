@@ -8,7 +8,7 @@ x-dseller-state: draft
 x-dseller-epic: E01
 x-dseller-depends-on: [S-003, S-004]
 x-dseller-branch: "story/s-005-web-calls-api"
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T20:07:54Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T20:20:37Z" }
 ---
 
 # S-005: the web app calls the API
@@ -77,7 +77,9 @@ backend and its own containers. All of this worked unless it says otherwise:
 - Both error pages, in both languages, with a dark theme: light colours, our font, no details, and "try again" worked. Also with
   pages that really failed on the server; those were only in the copy.
 - The 82 browser tests with the real API, started as below: all passed in 47 s in total, of which 15 s was the API with an empty build cache.
-- Renaming `status` or `code` in the generated types made the type check fail.
+- Renaming `status`, `code` or `message` in the generated types made the type check fail, with the type guards below.
+- After QA's paper check, "try again" as described below, with fake answers in the browser: a double click (5 of 5), a second click after 60 to 600 ms, and three presses
+  without a pause each sent one request; "checking" stayed 1.0 s after a fast answer and added nothing to a slow one; focus was never lost.
 
 Not tried: GitHub Actions, a screen reader, `pnpm dev` with both applications, and the final texts and styles.
 
@@ -98,8 +100,11 @@ Unit tests go next to the new files. `quality.yml`, `compose.yaml` and the Go co
 ### Forwarding (AC8)
 - `API_URL` holds the backend's address, without a path. Default, also when empty: `http://127.0.0.1:8080`. It is read on each request,
   so one build works everywhere. `rewrites` in `next.config.ts` are not used: Next.js stores them in the build.
+- **`/api` is removed from the path**, because the contract and the backend know only `/readyz`: `/api/readyz?x=1` goes to `/readyz?x=1`, and
+  `/api` alone goes to `/`, where the backend answers 404 in the error shape.
 - Build the target by setting `pathname` and `search` on a `URL` made from `API_URL`. Never join texts or pass the path as
   the first argument of `new URL()`: a path such as `//example.com` would then choose another server.
+  Build it for each request, inside the `/api` branch: with a wrong `API_URL`, only `/api` may fail, never a page.
 - This comes before the language rewrite, only for `/api` and `/api/...`, not `/apix`. Set `Cache-Control: private, no-store`, as for pages.
 - Next.js gives up after 30 seconds, later than the web function, so it needs no setting.
 - **Accepted:** the response header `x-middleware-rewrite` shows the backend's address. It is no secret, and the backend must be protected by the
@@ -107,25 +112,31 @@ Unit tests go next to the new files. `quality.yml`, `compose.yaml` and the Go co
 - **Refused:** CORS (a second public address and more rules), and a route handler that copies requests (our own code for headers, streams and aborts).
 
 ### Calling the API (AC2, AC3, AC5, AC6)
-- `callApi(path, isExpected)` returns a result and never throws: `{ ok: true, data }` or `{ ok: false, problem }`. A problem is
+- `callApi(path, isExpected)` takes the path of the contract, such as `/readyz`, and adds `/api` itself. It returns a result and never throws: `{ ok: true, data }` or `{ ok: false, problem }`. A problem is
   `{ kind: "unreachable" }` or `{ kind: "refused", code }`, so a code from the API can never be confused with our own.
 - It uses `fetch` with `cache: "no-store"` and `AbortSignal.timeout(10_000)`, which also covers reading the body.
 - **Checked at run time**, because types are gone by then:
   1. a 2xx status and a body that `isExpected` accepts: the data;
   2. any other status and a body in the shared error shape: `refused` with its code. So a 500 after a panic works although the contract does not list it;
   3. everything else, also an error shape with status 200: `unreachable`.
-- **Type guards by hand:** read the body as `Partial<GetReadinessResponse>` and compare `status` with `"ok"`; the same for `ErrorResponse`.
+- **Type guards by hand:** read the body as `Partial<GetReadinessResponse>` and compare `status` with `"ok"`. The guard for `ErrorResponse` checks that
+  `code` **and** `message` are strings, as the contract requires; `message` is read only there, so renaming it is noticed, too (AC6).
   Not as `Record<string, unknown>`: then a renamed field would still compile. Take the path's type from `GetReadinessData["url"]`. A validation library is not worth it for two
   shapes; look again when E10 adds product data.
 - `problem.ts`: `unreachable` and the code `unavailable` have their own text, and every other code gives `general`. Use a `switch`, not a lookup in an object,
   where a code such as `toString` finds something. Never use the API's `message`.
 
 ### Service status (AC1 to AC4)
-- A client component. The first HTML already shows "checking". An effect with the number of the attempt as dependency calls
-  `getReadiness()`; its cleanup makes an old answer count for nothing and sets the state back to "checking". "Try again" only raises the number.
+- A client component with two states: the result (none means "checking") and the number of the attempt. The first HTML already shows "checking".
+- An effect with the attempt as dependency calls `getReadiness()`. Its cleanup makes an old answer count for nothing and sets the result back to none,
+  so the page also checks again when the seller comes back to it.
+- **At least 1 second of "checking" after a press**, next to the request and not after it, so the limit of 10 seconds stays. Otherwise a fast second failure shows "checking" for
+  1 to 3 ms, and nobody notices it. The first check has no minimum.
 - The text is in an element with `role="status"` that always exists, so that a screen reader announces each change. The button is outside it.
-- The button exists only after a failure. A press moves focus to the text (`tabIndex={-1}`) before the button disappears, so focus is never lost and
-  a double click sends one request.
+- **The button** appears after the first failure and stays in place while checking again, with `aria-disabled="true"`, a muted look and no effect. Not `disabled`: that
+  loses the focus. It disappears after a success; only if it had the focus then, focus moves to the text (`tabIndex={-1}`).
+- **A press** clears the result itself, and does not leave that to the cleanup, which runs too late for a quick double click. It sets the attempt to the
+  shown number plus one, not with an updater function, so presses before the next drawing count as one.
 - The state is told by the text, not by colour alone. Use `text-success`, `text-warning` and `text-danger`.
 - With the database stopped, "checking" stays for 2 seconds, the limit of the backend.
 
@@ -158,22 +169,29 @@ Unit tests go next to the new files. `quality.yml`, `compose.yaml` and the Go co
 
 - **Real backend, locally and in CI the same way:** `start-api.ts` removes a container left from before, runs `docker compose run --detach --name
   dseller-e2e-api --publish 127.0.0.1:3102:8080 api`, and waits at most 120 seconds until `/readyz` answers 200. Compose starts PostgreSQL first. The
-  function returns the one that removes the container. On a failure it prints the container's log and removes it too.
+  function returns the one that removes the container.
+- **On every failure** it removes the container, also when `docker compose run` itself fails: with a taken port, Docker leaves a container that never started. Docker's
+  own error output is always shown, also of the first command; the container's log is printed when the wait ends without an answer. `docker rm --force` prints an error line when there is nothing to remove, but succeeds.
 - **Not a `webServer` entry:** Playwright kills the Docker command, and the container would stay. Leave `import.meta` out of this file: Playwright could not load it.
 - It works next to `pnpm dev` and uses the local database `dseller`, as `pnpm test` does. That is safe because `/readyz` only reads. **The first
   browser test that writes data needs its own database.**
 - **All tests on port 3100 use the real backend**, not only the one for AC1: the test for an empty browser console fails without an API.
 - **Failures with the real forwarding** (`service-status.spec.ts`, port 3101): API stopped and started again, 503, the wrong answers of EC2, and one test of 10
   seconds that opens two pages, one without an answer and one with an endless body. Only this file uses port 3103, and the tests of a file run one after another.
+  With `--repeat-each` they do not, so use `--workers=1` there; a comment in the file says so. The replaceable API closes open connections when it stops.
+- **Time limits** are measured from the browser's request, not from opening the page: still "checking" after 9 seconds, the message before 12. Set this wait explicitly; Playwright's own is 5 seconds.
+- **Existing test to correct:** "leaves the page alone without a connection" in `language-switch.spec.ts` waits for any failed request. It must wait for the one to `/language`.
 - **The database really stopped** is checked by QA by hand. Stopping it in the automated tests would disturb all others. The 503 itself is covered by the Go tests.
 - **A failing page without shipping one:** the test changes the page on its way to the browser. It renames the message group `serviceStatus` in the HTML, and the status then
-  throws (`error.tsx`); renaming `shell` breaks the layout (`global-error.tsx`). Change only the document, not the data requests of the links, and fail when nothing was replaced.
-- **Texts and accessibility:** `page-states.ts` lists checking, unavailable, unreachable, general, error page and global error page, each with the way to open it (`page.route`
+  throws (`error.tsx`); renaming `shell` breaks the layout (`global-error.tsx`). Change only the document and fail when nothing was replaced;
+  "try again" then gets correct data and must recover. For EC15 change the data requests (header `rsc`) too, so that the cause stays. Always wait for the error page, because the
+  status throws only while it reads `messages.serviceStatus.<key>` directly, without copying the group.
+- **Texts and accessibility:** `page-states.ts` lists checking, available, unavailable, unreachable, general, error page and global error page, each with the way to open it (`page.route`
   is fine here). `shown-texts.spec.ts` and `accessibility.spec.ts` open each in both languages; the global error page is always compared with `vi.json`. Wait
   for the expected text, not for `networkidle`, which never comes while checking. Colours, accents, messages and lint cover the new files without a change, and the page list stays the same.
 
 Risks:
-- **CI time:** today 3 to 3.5 minutes. The SA expects 30 to 60 seconds more, not measured: starting the API, one 10-second test and the new states. No extra job: it would install and build everything again.
+- **CI time:** today 3 to 3.5 minutes. The SA expects 30 to 60 seconds more, not measured: starting the API, one 10-second test, 1 second for each repeated check and the new states. No extra job: it would install and build everything again.
 - `pnpm test:e2e` needs Docker from now on.
 
 ### Tasks
@@ -188,25 +206,36 @@ Risks:
 - EC1: The API answers a 500 in the shared error shape, which the contract does not list for `/readyz`: general message. The same for an
   unknown, empty or odd code such as `toString`. The API's `message` is nowhere on the page.
 - EC2: Each of these shows "cannot be reached": plain-text 500, HTML with status 200, empty body, `null`, JSON with another field or value, the error shape
-  with status 200, an error without a code, and an answer that is cut off.
+  with status 200, an error without a code or without a message, and an answer that is cut off.
 - EC3: The API accepts the request and never answers, or sends headers and then a body that never ends: "cannot be reached" after 10 seconds, not later than 12.
 - EC4: The database stops while the API runs: "temporarily unavailable" after about 2 seconds. It starts again: "try again" shows "available", without restarting the API.
 - EC5: The API starts after the page was opened: "try again" shows "available" without a page reload.
-- EC6: A double click or a held Enter key on "try again" sends one request. Focus is then on the status text, not lost.
+- EC6: A double click, or presses without a pause, on "try again" send one request, also when the API fails at once. A held Enter key never has two requests running
+  and starts at most one per second. Focus stays on the button after a failure, and is on the status text after a success.
 - EC7: An old answer that arrives after a newer check began, or after the seller left the page, changes nothing.
 - EC8: The browser has no connection: "cannot be reached", and "try again" works when it is back.
 - EC9: A screen reader gets every new state through one `role="status"` element, which is there from the first HTML.
-- EC10: `/api//example.com/x`, `/api/../x` and an address with `@` never reach another server than `API_URL`. `/apix` shows the not-found page.
+- EC10: `/api//example.com/x`, `/api/../x` and an address with `@` never reach another server than `API_URL`. `/apix` shows the not-found page. Unit tests of `proxy()` cover
+  these, because Next.js cleans `//` before the proxy runs, and a browser test alone would pass without our protection.
 - EC11: `/api/khong-co` gives the backend's 404 in the error shape, not an HTML page.
-- EC12: `API_URL` is empty: the default is used. It is not a valid address: every page still opens, and the status shows "cannot be reached".
+- EC12: `API_URL` is empty: the default is used. It is not a valid address, or has no `http://`, such as `localhost:8080`: every page still opens, and the status shows
+  "cannot be reached".
 - EC13: One production build, started with two values of `API_URL`, calls two different backends.
 - EC14: A page fails: the menu and the VI/EN switch still work, and the error page appears in the new language after switching.
-- EC15: "Try again" on an error page while the cause is still there shows the error page again, not a blank page.
-- EC16: The error text, its stack and its identifier appear neither on the error pages nor, for a failure on the server, in the HTML.
+- EC15: "Try again" on an error page while the cause is still there shows the error page again, not a blank page. Once the cause is gone, it shows the page.
+- EC16: The error text and its stack appear neither on the error pages nor, for a failure on the server, in the HTML. The identifier is not shown on the page. It may be in the
+  HTML source: it is only a number that finds the entry in the server log.
 - EC17: At 320 px, no state and no error page scrolls sideways, in both languages.
 - EC18: The browser tests run while `pnpm dev` is running: both keep working, and the container of `pnpm dev` is untouched.
 - EC19: Docker is not running, port 3102 is taken or the backend does not start: the browser tests stop with an error that says why, and leave no container of their own.
 - EC20: A container is left from an interrupted run: the next run removes it and works. After a normal run, passed or failed, none is left and ports 3100 to 3103 are free.
+  The PostgreSQL container may stay, as after `pnpm test`.
+- EC21: The same failure comes again at once after "try again": "checking" is visible for at least 1 second before the message returns.
+- EC22: The API does not answer: "checking" is still shown 9 seconds after the request began.
+- EC23: The seller switches the language while the page is checking: the new page checks again in the new language, and "cannot be reached" does not appear in between.
+- EC24: Back to the home page after a failure, when the API works again: the page checks again and shows "available".
+- EC25: The computer sleeps during a check: at most 12 seconds after waking, the page shows a result or a failure with "try again". It never stays on "checking". Checked by hand, as far as
+  sleep can be imitated.
 
 ## Implementation notes
 (Dev)
@@ -238,3 +267,7 @@ Risks:
 - S-002 build, SA to PO: suggested a DSeller page for when the web app itself fails. PO added it as AC9; the SA confirms it when designing this story.
 - Design round 1, SA to PO: design and edge cases written and the risky parts tried in a copy. Asks the PO to confirm the texts, a small addition to AC8 (one press on "try again" while the backend is still starting), Docker for the browser tests, and that QA checks the stopped database by hand.
 - Design round 1, PO to SA: design confirmed. AC8 has the addition, made more exact. Two texts changed: "cannot be reached" no longer suggests that only the seller's network can be the cause, and the error page no longer claims a cause it does not know. Docker, the limits of AC9 and the manual check of the stopped database are accepted; that check goes through the real web app, in both languages, and includes the restart. Asks the SA to state that `/api` is removed from the path when forwarding.
+- Round 3, QA to SA: paper check with a prototype; six gaps (G1 to G6), among them that a repeated failure cannot be noticed and that a double click sends two requests.
+- Round 3, SA to QA and PO: all six gaps settled in the design. "Checking" lasts at least 1 second after "try again" (G1); the button stays, without effect, while checking, tried in a copy (G2); both
+  guards and cleanups made exact (G3, G5, G6); the identifier may be in the HTML source (G4). EC21 to EC25 added. One difference with QA: a held Enter key may start a new check
+  each second. The PO's request about `/api` is in "Forwarding". No criterion changed.
