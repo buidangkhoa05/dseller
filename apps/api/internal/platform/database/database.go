@@ -18,6 +18,19 @@ import (
 const (
 	maxConns       = 10
 	connectTimeout = 10 * time.Second
+	closeTimeout   = time.Second
+
+	migrationsFolder = "migrations"
+
+	// schemaLockID keeps servers that start together from creating the same schema
+	// at once, which CREATE SCHEMA IF NOT EXISTS does not prevent. The value is free to
+	// choose, but must differ from goose's own lock.
+	schemaLockID = 7_310_001
+
+	// goose asks for its lock again every migrationLockInterval seconds, at most
+	// migrationLockAttempts times.
+	migrationLockInterval = 1
+	migrationLockAttempts = 300
 )
 
 // Open returns a connection pool that has been checked to reach the server.
@@ -39,16 +52,32 @@ func Open(ctx context.Context, url string) (*pgxpool.Pool, error) {
 	defer cancel()
 
 	if err := pool.Ping(pingCtx); err != nil {
-		pool.Close()
+		Close(pool)
 		return nil, fmt.Errorf("reach database: %w", err)
 	}
 
 	return pool, nil
 }
 
-// Migrate applies the pending SQL files of one module. The module owns the
-// schema, which also records its applied versions, so modules do not collide.
-// A lock makes it safe for several servers to start at once.
+// Close closes the pool, but waits only a short time. Closing takes as long as the
+// slowest connection, which is for ever if one is never given back, and many
+// seconds if the database no longer answers.
+func Close(pool *pgxpool.Pool) {
+	closed := make(chan struct{})
+	go func() {
+		Close(pool)
+		close(closed)
+	}()
+
+	select {
+	case <-closed:
+	case <-time.After(closeTimeout):
+	}
+}
+
+// Migrate applies the pending SQL files of one module, from the folder "migrations"
+// in files. The module owns the schema, which also records its applied versions,
+// so modules do not collide. Locks make it safe for several servers to start at once.
 func Migrate(ctx context.Context, pool *pgxpool.Pool, schema string, files fs.FS) error {
 	if err := createSchema(ctx, pool, schema); err != nil {
 		return err
@@ -69,10 +98,18 @@ func Migrate(ctx context.Context, pool *pgxpool.Pool, schema string, files fs.FS
 	return nil
 }
 
+// createSchema holds a lock until its transaction ends.
 func createSchema(ctx context.Context, pool *pgxpool.Pool, schema string) error {
-	name := pgx.Identifier{schema}.Sanitize()
+	err := pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock($1)", schemaLockID); err != nil {
+			return err
+		}
 
-	if _, err := pool.Exec(ctx, "CREATE SCHEMA IF NOT EXISTS "+name); err != nil {
+		_, err := tx.Exec(ctx, "CREATE SCHEMA IF NOT EXISTS "+pgx.Identifier{schema}.Sanitize())
+
+		return err
+	})
+	if err != nil {
 		return fmt.Errorf("create schema %s: %w", schema, err)
 	}
 
@@ -80,12 +117,18 @@ func createSchema(ctx context.Context, pool *pgxpool.Pool, schema string) error 
 }
 
 func newMigrator(db *sql.DB, schema string, files fs.FS) (*goose.Provider, error) {
-	locker, err := lock.NewPostgresSessionLocker()
+	locker, err := lock.NewPostgresSessionLocker(
+		lock.WithLockTimeout(migrationLockInterval, migrationLockAttempts))
 	if err != nil {
 		return nil, fmt.Errorf("create migration lock: %w", err)
 	}
 
-	return goose.NewProvider(goose.DialectPostgres, db, files,
+	folder, err := fs.Sub(files, migrationsFolder)
+	if err != nil {
+		return nil, fmt.Errorf("open folder %s: %w", migrationsFolder, err)
+	}
+
+	return goose.NewProvider(goose.DialectPostgres, db, folder,
 		goose.WithTableName(schema+".goose_db_version"),
 		goose.WithSessionLocker(locker))
 }
