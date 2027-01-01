@@ -274,9 +274,9 @@ Built as designed in T1 to T6. Small additions to the design:
 - The browser tests are split by subject: `design.spec.ts` (colours, font), `layout.spec.ts`, `not-found.spec.ts` and
   `accessibility.spec.ts`. What they share is in `e2e/shell.ts`.
 - The colour check skips binary files.
-- **After bugs B1 and B2:** no rule treats `_` as part of a word any more, `%23` counts as `#`, and a colour name is found
-  between value marks and, in a `.css` file, on every line of a value. One colour can be listed more than once, because
-  several rules may find it. Only the check and its examples changed.
+- **After bugs B1 to B3:** the colour name rule finds every name that stands as a word of its own and does not look at its
+  place. Percent codes are decoded first, so a message shows `#6b7280` for `%236b7280`. The test combines six kinds of
+  colour with every place in the design's table. A missed place is one more line in `places` in `colours.test.ts`.
 
 How to run: `pnpm test` and `pnpm test:e2e`. The first build needs internet access for the font.
 
