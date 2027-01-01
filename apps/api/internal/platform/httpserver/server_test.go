@@ -50,6 +50,7 @@ func TestRoutes(t *testing.T) {
 		},
 		{name: "unknown path", path: "/nope", db: up, status: http.StatusNotFound, body: notFoundBody},
 	}
+
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			handler := New(slog.New(slog.DiscardHandler), tt.db)

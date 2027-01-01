@@ -39,7 +39,9 @@ this, so check it when writing and reviewing.
 
 - A step is a statement with what belongs to it: its error check, its `defer`, the lines that use
   its result straight away. Do not separate these.
-- Put a blank line after a finished block (`if`, `for`, `switch`, `select`) before the next step.
+- Put a blank line after every closing `}` or `)` of a multi-line statement: `if`, `for`, `switch`,
+  `select`, and also multi-line values and calls (a test table, a struct literal, a wrapped call).
+  The only exception is its own `defer` or `t.Cleanup`.
 - Put a blank line before the final `return` of a function, unless the body is only a few lines.
 - Separate setup, action and result, also in tests (arrange, act, assert).
 - No blank line right after `{` or right before `}`, and never two in a row.
@@ -59,6 +61,24 @@ defer pool.Close()
 server := newServer(cfg.Addr, httpserver.New(logger, pool))
 
 return serve(ctx, logger, server)
+```
+
+Before committing Go code, run this from the repository root and fix every line it prints. It
+covers the closing-brace rule only; check the others by reading the diff.
+
+```bash
+python .claude/skills/go-style/scripts/check_blank_lines.py
+```
+
+Missed in review before (pull request 1): no blank line between the end of a test table and the
+`for` that runs it.
+
+```go
+tests := map[string]string{
+    "empty": "",
+}
+
+for name, input := range tests {
 ```
 
 ## Readability

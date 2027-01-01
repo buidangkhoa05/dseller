@@ -40,6 +40,7 @@ func TestRunReportsStartupFailures(t *testing.T) {
 		"unreachable database": {"DATABASE_URL": "postgres://postgres@127.0.0.1:1/x"},
 		"bad listen address":   {"DATABASE_URL": reachable, "API_ADDR": "nowhere"},
 	}
+
 	for name, env := range tests {
 		t.Run(name, func(t *testing.T) {
 			if err := runWith(t, 20*time.Second, env); err == nil {
