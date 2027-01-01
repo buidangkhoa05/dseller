@@ -7,6 +7,8 @@ import (
 	"testing"
 	"testing/fstest"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"github.com/buidangkhoa05/dseller/apps/api/internal/platform/database"
 	"github.com/buidangkhoa05/dseller/apps/api/internal/platform/database/dbtest"
 )
@@ -21,27 +23,42 @@ func TestMigrateKeepsEachModuleInItsOwnSchema(t *testing.T) {
 
 	// Both modules use version 1 and the same table name, and must not collide.
 	for _, schema := range []string{"catalog", "pricing"} {
-		files := migration("CREATE TABLE " + schema + ".item (id int);")
-		for range 2 { // running again must be a no-op
-			if err := database.Migrate(ctx, pool, schema, files); err != nil {
-				t.Fatalf("migrate %s: %v", schema, err)
-			}
-		}
+		migrateTwice(t, pool, schema)
 	}
 
+	const countTables = `
+		SELECT count(*) FROM information_schema.tables
+		WHERE table_schema IN ('catalog', 'pricing')
+		  AND table_name IN ('item', 'goose_db_version')`
+
 	var tables int
-	err := pool.QueryRow(ctx, `SELECT count(*) FROM information_schema.tables
-		WHERE table_schema IN ('catalog', 'pricing') AND table_name IN ('item', 'goose_db_version')`).Scan(&tables)
-	if err != nil {
+	if err := pool.QueryRow(ctx, countTables).Scan(&tables); err != nil {
 		t.Fatal(err)
 	}
+
 	if tables != 4 {
 		t.Fatalf("got %d tables, want 4", tables)
 	}
 }
 
+// migrateTwice also checks that running the same migrations again does nothing.
+func migrateTwice(t *testing.T, pool *pgxpool.Pool, schema string) {
+	t.Helper()
+	files := migration("CREATE TABLE " + schema + ".item (id int);")
+
+	for range 2 {
+		if err := database.Migrate(context.Background(), pool, schema, files); err != nil {
+			t.Fatalf("migrate %s: %v", schema, err)
+		}
+	}
+}
+
 func TestMigrateReportsBadSQL(t *testing.T) {
-	err := database.Migrate(context.Background(), dbtest.New(t), "catalog", migration("CREATE TABLEX;"))
+	pool := dbtest.New(t)
+	files := migration("CREATE TABLEX;")
+
+	err := database.Migrate(context.Background(), pool, "catalog", files)
+
 	if err == nil {
 		t.Fatal("want an error")
 	}

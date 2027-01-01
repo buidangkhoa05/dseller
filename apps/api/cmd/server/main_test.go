@@ -10,18 +10,22 @@ import (
 	"time"
 )
 
-func env(values map[string]string) func(string) string {
-	return func(key string) string { return values[key] }
+// runWith runs the server with the given environment until it fails or the
+// timeout cancels it.
+func runWith(t *testing.T, timeout time.Duration, env map[string]string) error {
+	t.Helper()
+
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
+
+	return run(ctx, slog.New(slog.DiscardHandler), func(key string) string { return env[key] })
 }
 
 func TestRunStopsCleanlyWhenCancelled(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
-	defer cancel()
-
-	err := run(ctx, slog.New(slog.DiscardHandler), env(map[string]string{
+	err := runWith(t, 500*time.Millisecond, map[string]string{
 		"API_ADDR":     "127.0.0.1:0",
 		"DATABASE_URL": os.Getenv("TEST_DATABASE_URL"),
-	}))
+	})
 
 	if err != nil {
 		t.Fatalf("got %v", err)
@@ -29,17 +33,16 @@ func TestRunStopsCleanlyWhenCancelled(t *testing.T) {
 }
 
 func TestRunReportsStartupFailures(t *testing.T) {
+	reachable := os.Getenv("TEST_DATABASE_URL")
+
 	tests := map[string]map[string]string{
 		"no database URL":      {},
 		"unreachable database": {"DATABASE_URL": "postgres://postgres@127.0.0.1:1/x"},
-		"bad listen address":   {"DATABASE_URL": os.Getenv("TEST_DATABASE_URL"), "API_ADDR": "nowhere"},
+		"bad listen address":   {"DATABASE_URL": reachable, "API_ADDR": "nowhere"},
 	}
-	for name, values := range tests {
+	for name, env := range tests {
 		t.Run(name, func(t *testing.T) {
-			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-			defer cancel()
-
-			if err := run(ctx, slog.New(slog.DiscardHandler), env(values)); err == nil {
+			if err := runWith(t, 20*time.Second, env); err == nil {
 				t.Fatal("want an error")
 			}
 		})

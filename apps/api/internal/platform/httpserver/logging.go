@@ -32,25 +32,38 @@ func (r *statusRecorder) Write(body []byte) (int, error) {
 func (r *statusRecorder) Unwrap() http.ResponseWriter { return r.ResponseWriter }
 
 // withLogging is a Decorator around a handler: it logs each request and turns a
-// panic into an internal error instead of a dropped connection. The query string
-// is not logged, because it may carry tokens.
+// panic into an internal error instead of a dropped connection.
 func withLogging(logger *slog.Logger, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		start := time.Now()
 		rec := &statusRecorder{ResponseWriter: w}
 
-		defer func() {
-			if cause := recover(); cause != nil {
-				logger.ErrorContext(r.Context(), "panic", "cause", cause, "stack", string(debug.Stack()))
-				if rec.status == 0 {
-					WriteError(rec, http.StatusInternalServerError, "internal", "something went wrong")
-				}
-			}
-
-			logger.InfoContext(r.Context(), "request", "method", r.Method, "path", r.URL.Path,
-				"status", rec.status, "duration", time.Since(start))
-		}()
+		// Deferred calls run last first: recover, then log the final status.
+		defer logRequest(logger, rec, r, time.Now())
+		defer recoverPanic(logger, rec, r)
 
 		next.ServeHTTP(rec, r)
 	})
+}
+
+// recoverPanic must be deferred directly, or recover returns nothing.
+func recoverPanic(logger *slog.Logger, rec *statusRecorder, r *http.Request) {
+	cause := recover()
+	if cause == nil {
+		return
+	}
+
+	logger.ErrorContext(r.Context(), "panic", "cause", cause, "stack", string(debug.Stack()))
+
+	if rec.status == 0 {
+		WriteError(rec, http.StatusInternalServerError, "internal", "something went wrong")
+	}
+}
+
+// logRequest leaves out the query string, because it may carry tokens.
+func logRequest(logger *slog.Logger, rec *statusRecorder, r *http.Request, start time.Time) {
+	logger.InfoContext(r.Context(), "request",
+		"method", r.Method,
+		"path", r.URL.Path,
+		"status", rec.status,
+		"duration", time.Since(start))
 }

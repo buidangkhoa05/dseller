@@ -17,18 +17,35 @@ import (
 	"github.com/buidangkhoa05/dseller/apps/api/internal/platform/database"
 )
 
+const serverURLVariable = "TEST_DATABASE_URL"
+
 // New creates a database on the server in TEST_DATABASE_URL, drops it when the
 // test ends, and fails the test if the variable is not set.
 func New(t *testing.T) *pgxpool.Pool {
 	t.Helper()
-	ctx := context.Background()
 
-	serverURL, err := url.Parse(os.Getenv("TEST_DATABASE_URL"))
+	serverURL, err := url.Parse(os.Getenv(serverURLVariable))
 	if err != nil || serverURL.Host == "" {
-		t.Fatal("TEST_DATABASE_URL must be a postgres:// URL")
+		t.Fatalf("%s must be a postgres:// URL", serverURLVariable)
 	}
 
-	admin, err := pgx.Connect(ctx, serverURL.String())
+	serverURL.Path = "/" + createDatabase(t, serverURL.String())
+
+	pool, err := database.Open(context.Background(), serverURL.String())
+	if err != nil {
+		t.Fatalf("open test database: %v", err)
+	}
+	t.Cleanup(pool.Close)
+
+	return pool
+}
+
+// createDatabase makes an empty database with a random name and returns it.
+func createDatabase(t *testing.T, serverURL string) string {
+	t.Helper()
+	ctx := context.Background()
+
+	admin, err := pgx.Connect(ctx, serverURL)
 	if err != nil {
 		t.Fatalf("connect to test server: %v", err)
 	}
@@ -38,18 +55,16 @@ func New(t *testing.T) *pgxpool.Pool {
 	if _, err := admin.Exec(ctx, "CREATE DATABASE "+name); err != nil {
 		t.Fatalf("create test database: %v", err)
 	}
-	t.Cleanup(func() {
-		if _, err := admin.Exec(ctx, "DROP DATABASE "+name+" WITH (FORCE)"); err != nil {
-			t.Errorf("drop test database: %v", err)
-		}
-	})
+	t.Cleanup(func() { dropDatabase(t, admin, name) })
 
-	serverURL.Path = "/" + name
-	pool, err := database.Open(ctx, serverURL.String())
+	return name
+}
+
+func dropDatabase(t *testing.T, admin *pgx.Conn, name string) {
+	t.Helper()
+
+	_, err := admin.Exec(context.Background(), "DROP DATABASE "+name+" WITH (FORCE)")
 	if err != nil {
-		t.Fatalf("open test database: %v", err)
+		t.Errorf("drop test database: %v", err)
 	}
-	t.Cleanup(pool.Close)
-
-	return pool
 }

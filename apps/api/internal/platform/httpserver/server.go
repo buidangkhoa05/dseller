@@ -20,7 +20,7 @@ type Pinger interface {
 func New(logger *slog.Logger, db Pinger) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", handleHealth)
-	mux.HandleFunc("GET /readyz", handleReady(logger, db))
+	mux.Handle("GET /readyz", &readiness{logger: logger, db: db})
 	mux.HandleFunc("/", handleNotFound)
 
 	return withLogging(logger, mux)
@@ -30,20 +30,24 @@ func handleHealth(w http.ResponseWriter, _ *http.Request) {
 	writeOK(w)
 }
 
-func handleReady(logger *slog.Logger, db Pinger) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		ctx, cancel := context.WithTimeout(r.Context(), readinessTimeout)
-		defer cancel()
+// readiness answers whether the server can reach the database.
+type readiness struct {
+	logger *slog.Logger
+	db     Pinger
+}
 
-		if err := db.Ping(ctx); err != nil {
-			logger.WarnContext(ctx, "database not reachable", "error", err)
-			WriteError(w, http.StatusServiceUnavailable, "unavailable",
-				"the database is not reachable")
-			return
-		}
+func (h *readiness) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), readinessTimeout)
+	defer cancel()
 
-		writeOK(w)
+	if err := h.db.Ping(ctx); err != nil {
+		h.logger.WarnContext(ctx, "database not reachable", "error", err)
+		WriteError(w, http.StatusServiceUnavailable, "unavailable",
+			"the database is not reachable")
+		return
 	}
+
+	writeOK(w)
 }
 
 func handleNotFound(w http.ResponseWriter, _ *http.Request) {
