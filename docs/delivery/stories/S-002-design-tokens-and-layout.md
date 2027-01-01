@@ -8,7 +8,7 @@ x-dseller-state: building
 x-dseller-epic: E01
 x-dseller-depends-on: [S-001]
 x-dseller-branch: "story/s-002-design-tokens-and-layout"
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T13:31:26Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T13:44:28Z" }
 ---
 
 # S-002: design tokens and page layout
@@ -160,14 +160,14 @@ Risks:
 - Text is still written in components. Keep it in the few files above, so that S-003 can move it to message keys.
 
 ### Tasks
-- [ ] T1: tokens, font, global styles (commit 1)
-- [ ] T2: colour check with its examples, Vitest and SonarQube settings (commit 2)
-- [ ] T3: shared layout with menu, home page inside it, unit test and browser tests for AC3 to AC8; remove the
+- [x] T1: tokens, font, global styles (commit 1)
+- [x] T2: colour check with its examples, Vitest and SonarQube settings (commit 2)
+- [x] T3: shared layout with menu, home page inside it, unit test and browser tests for AC3 to AC8; remove the
   starter-leftover test, keep the no-icon test (commit 3)
-- [ ] T4: not-found page with a browser test (commit 4)
-- [ ] T5: axe check with the tags `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa` on the home page at 1280 px and at 375 px
+- [x] T4: not-found page with a browser test (commit 4)
+- [x] T5: axe check with the tags `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa` on the home page at 1280 px and at 375 px
   with the menu closed and open, and on the not-found page (commit 5)
-- [ ] T6: docs: decision 0006 (where tokens live, layers, the check), decision 0011 (axe in use), a short "Add a
+- [x] T6: docs: decision 0006 (where tokens live, layers, the check), decision 0011 (axe in use), a short "Add a
   screen" part in `apps/web/README.md`, and the internet need in the local environment page (commit 6)
 
 ## Edge cases
@@ -198,7 +198,31 @@ Risks:
 - EC14: The browser console shows no error, including hydration errors, on the home page at 375 and 1280 px.
 
 ## Implementation notes
-(Dev)
+Built as designed in T1 to T6. Small additions to the design:
+- The browser tests are split by subject: `design.spec.ts` (colours, font), `layout.spec.ts`, `not-found.spec.ts` and
+  `accessibility.spec.ts`. What they share is in `e2e/shell.ts`.
+- The colour check also finds a colour next to an underscore, as in `[box-shadow:0_0_4px_red]`, and skips binary files.
+  Another limit of rule 5: in `a ? "x" : "red"`, only the first quoted value is read.
+
+How to run: `pnpm test` and `pnpm test:e2e`. The first build needs internet access for the font.
+
+Checked by Dev on the owner's computer:
+- **Tests failed first:** the colour examples and the layout unit tests against empty versions, and the browser tests against
+  the page before each change. Four kinds passed from the start, because nothing was wrong yet: requests to other
+  servers, console errors, sideways scroll of the not-found page, and axe on the finished pages. The unit test of the
+  not-found page came after the page; it failed when the link was broken.
+- **Colour check:** each of the five rules was broken once in `page.tsx`, and one in a new `.css` file. Each run failed
+  and named the file and line.
+- **axe:** a text in the pale border colour made the check fail with `color-contrast`.
+- **By hand, not in a test:** from a temporary page `/san-pham/[id]`, menu and brand link closed the menu and focused the
+  content (EC4); no element has a transition or animation (EC13). That page built, and is removed.
+
+For QA:
+- **Not checked:** a screen reader, a real phone, and a build without internet.
+- **Open until CI has run:** the font download there, and that SonarQube reads `apps/web/checks` as test code.
+- **Unit test coverage of `src`:** 81 % of lines, 70 % of branches. `layout.tsx` has 0 %, because only the browser tests run it, and following a link
+  cannot run in Vitest. SonarQube counts only unit tests, so its quality gate may complain about coverage.
+- Chromium logs the 404 status of an unknown address as a console error, so EC14 covers only the home page.
 
 ## SA review
 (SA)
