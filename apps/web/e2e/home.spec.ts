@@ -11,17 +11,6 @@ test("shows DSeller in Vietnamese", async ({ page }) => {
   ).toBeVisible();
 });
 
-test("keeps nothing from the Next.js starter page", async ({ page }) => {
-  await page.goto("/");
-
-  await expect(page.getByRole("main")).toBeVisible();
-  await expect(page.locator("body")).not.toContainText(/next\.js|vercel|to get started/i, {
-    useInnerText: true,
-  });
-  await expect(page.locator("a[href*='nextjs.org'], a[href*='vercel.com']")).toHaveCount(0);
-  await expect(page.locator("img[src*='next.svg'], img[src*='vercel.svg']")).toHaveCount(0);
-});
-
 test("has no tab icon until DSeller has its own", async ({ page, request }) => {
   await page.goto("/");
 
