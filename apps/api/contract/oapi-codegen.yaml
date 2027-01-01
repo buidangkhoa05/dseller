@@ -1,0 +1,11 @@
+# Types only; the routes stay in net/http. Run with "pnpm contract:generate".
+package: contract
+output: internal/platform/contract/contract.gen.go
+generate:
+  models: true
+output-options:
+  # Also generates a schema that no endpoint uses yet.
+  skip-prune: true
+compatibility:
+  # Keeps two enums with the same value, such as "ok", apart.
+  always-prefix-enum-values: true

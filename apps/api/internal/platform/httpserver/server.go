@@ -6,6 +6,8 @@ import (
 	"log/slog"
 	"net/http"
 	"time"
+
+	"github.com/buidangkhoa05/dseller/apps/api/internal/platform/contract"
 )
 
 const readinessTimeout = 2 * time.Second
@@ -56,5 +58,5 @@ func handleNotFound(w http.ResponseWriter, _ *http.Request) {
 }
 
 func writeOK(w http.ResponseWriter) {
-	WriteJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+	WriteJSON(w, http.StatusOK, contract.HealthStatus{Status: contract.HealthStatusStatusOk})
 }

@@ -3,16 +3,9 @@ package httpserver
 import (
 	"encoding/json"
 	"net/http"
+
+	"github.com/buidangkhoa05/dseller/apps/api/internal/platform/contract"
 )
-
-type errorBody struct {
-	Error errorDetail `json:"error"`
-}
-
-type errorDetail struct {
-	Code    string `json:"code"`
-	Message string `json:"message"`
-}
 
 // WriteJSON sends value as the response body.
 func WriteJSON(w http.ResponseWriter, status int, value any) {
@@ -25,5 +18,7 @@ func WriteJSON(w http.ResponseWriter, status int, value any) {
 // WriteError sends the error shape every endpoint shares. The code is stable for
 // programs; the message must not contain internal details.
 func WriteError(w http.ResponseWriter, status int, code, message string) {
-	WriteJSON(w, status, errorBody{Error: errorDetail{Code: code, Message: message}})
+	WriteJSON(w, status, contract.ErrorResponse{
+		Error: contract.ErrorDetail{Code: code, Message: message},
+	})
 }
