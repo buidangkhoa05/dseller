@@ -4,11 +4,11 @@ title: "S-002: design tokens and page layout"
 description: Every later screen gets the same DSeller colours, font and responsive layout.
 tags: [delivery, e01]
 status: draft
-x-dseller-state: building
+x-dseller-state: testing
 x-dseller-epic: E01
 x-dseller-depends-on: [S-001]
 x-dseller-branch: "story/s-002-design-tokens-and-layout"
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T14:22:09Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T14:27:07Z" }
 ---
 
 # S-002: design tokens and page layout
@@ -300,7 +300,7 @@ For QA:
 
 ## SA review
 - **Commit reviewed:** `3b9a07b`, range `cb2800c..3b9a07b`. **Approved** on 2027-01-01, before CI ran.
-- **Required changes and result:** none in the review itself. B1 and B2 from QA are fixed in `50ef96d`, see "After QA" below.
+- **Required changes and result:** none in the review itself. B1 and B2 from QA are fixed in `50ef96d`, B3 and G1 in `2f5d9d3`, see "After QA" below.
 - **Rerun by the SA:** `pnpm lint`, the web unit tests with coverage (60 passed) and `pnpm audit` (no known
   vulnerabilities) in the repository. In a copy outside it, with a temporary second menu entry and a page `/san-pham/[id]`:
   the production build and all 34 browser tests passed. There the menu marked the right entry when the page was opened directly, after
@@ -322,7 +322,8 @@ For QA:
   - **QA's test `f123d7d`** for focus marks at 1280 px: accepted. It closes the remark that they were tested at 375 px only.
   - **A colour name on a later line of a CSS value, fixed:** the SA first called this a limit. The PO asked to close it
     for `.css` files, and one more rule does that.
-- **After QA, fix round 2:** **B3, design gap, to fix.** The approval of `50ef96d` no longer covers the rule for colour names.
+- **After QA, fix round 2:** B3, design gap, fixed. **Fix `2f5d9d3` approved** on 2027-01-01, no required changes. It replaces the
+  colour check approved in `50ef96d`.
   - **Cause:** the SA's design let the rule recognise places (a known property, marks around a value), and the property rule stops
     at the second quote or brace. The fix of round 1 added more places instead of removing that dependence.
   - **Decision:** change the approach. One rule reports every colour name that stands alone, in every file. It replaces the three
@@ -331,6 +332,10 @@ For QA:
     these codes first, instead of adding an exception to each rule.
   - **Tried by the SA** in a copy: all kinds of colours and all 148 names in 50 places, and in encoded image addresses written
     in six ways, without a miss. `src` gives no alarm, and nor do the mockup's pages and scripts that were tried.
+  - **Checked in `2f5d9d3`:** the SA read the commit, reran the web unit tests (123 passed) and the web lint, and tried the
+    committed rules on 11,470 combinations of places and colours without a miss. In a copy, real files with B3, G1 and the
+    import made the check fail on the right lines, and the production build passed. Browser and Go tests were not rerun,
+    because no application code changed.
   - **QA's question about `colors.red[500]`:** the import of `tailwindcss/colors` is reported, because nothing in `src` needs it.
 - **Optional remarks left open:** none.
 - **CI evidence**, run 53147729223 on pull request 4 (code of `3b9a07b`), reported by the lead: 60 unit tests and 34 browser
@@ -424,3 +429,5 @@ In the retest, QA undid five parts of the fix, one at a time. Tests failed for e
 - Verify round 2, PO to SA: all limits accepted, because the new check is stricter overall. False alarms are solved by rewording code or comments, never text that a seller reads. For S-003, both message files are left out of the colour-name rule only: "tan" is also an ordinary Vietnamese word.
 - Verify round 2, QA to SA: checked the new rule on paper with about 60 examples. One gap, G1: a colour right after a `%22` or `%20` code in a fully encoded image address. Three descriptions of false alarms are incomplete.
 - Verify round 2, SA to QA and Dev: G1 is closed by turning percent codes back into characters before the rules run, so encoded images read like normal text. The brief is final.
+- Verify round 2, Dev to SA: built in `2f5d9d3` as in the brief, 123 web tests pass. The new test tries every kind of colour in 54 places.
+- Verify round 2, SA to Dev and QA: redesign approved at `2f5d9d3` with no required changes.
