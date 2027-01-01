@@ -51,6 +51,7 @@ func (p *program) stopWhenListening(t *testing.T) error {
 	dbtest.WaitFor(t, "the server to listen", func() bool {
 		return len(p.result) > 0 || len(p.logs.Lines(t, "listening")) == 1
 	})
+
 	p.stop()
 
 	return <-p.result

@@ -109,6 +109,7 @@ func createSchema(ctx context.Context, pool *pgxpool.Pool, schema string) error 
 
 		return err
 	})
+
 	if err != nil {
 		return fmt.Errorf("create schema %s: %w", schema, err)
 	}
@@ -117,8 +118,8 @@ func createSchema(ctx context.Context, pool *pgxpool.Pool, schema string) error 
 }
 
 func newMigrator(db *sql.DB, schema string, files fs.FS) (*goose.Provider, error) {
-	locker, err := lock.NewPostgresSessionLocker(
-		lock.WithLockTimeout(migrationLockInterval, migrationLockAttempts))
+	timeout := lock.WithLockTimeout(migrationLockInterval, migrationLockAttempts)
+	locker, err := lock.NewPostgresSessionLocker(timeout)
 	if err != nil {
 		return nil, fmt.Errorf("create migration lock: %w", err)
 	}

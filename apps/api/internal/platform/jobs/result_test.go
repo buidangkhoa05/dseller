@@ -266,8 +266,8 @@ func TestLostResultIsLoggedAndTheServerLives(t *testing.T) {
 
 		return nil
 	}))
-	id := mustAdd(t, pool, simpleJob, "cut off")
 
+	id := mustAdd(t, pool, simpleJob, "cut off")
 	line := waitForLostResult(t, logs, id)
 	requireResultLine(t, logs, id, "succeeded")
 

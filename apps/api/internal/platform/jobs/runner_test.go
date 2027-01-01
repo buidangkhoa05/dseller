@@ -43,8 +43,8 @@ func readJob(t *testing.T, pool *pgxpool.Pool, id int64) storedJob {
 	const query = "SELECT state, error, started_at, finished_at FROM jobs.job WHERE id = $1"
 
 	var job storedJob
-	err := pool.QueryRow(context.Background(), query, id).
-		Scan(&job.state, &job.errorText, &job.startedAt, &job.finishedAt)
+	row := pool.QueryRow(context.Background(), query, id)
+	err := row.Scan(&job.state, &job.errorText, &job.startedAt, &job.finishedAt)
 	if err != nil {
 		t.Fatal(err)
 	}

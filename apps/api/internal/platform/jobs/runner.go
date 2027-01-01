@@ -128,8 +128,7 @@ func (r *Runner) claim(ctx context.Context) (job, error) {
 		UPDATE jobs.job SET state = 'running', started_at = now()
 		WHERE id = (
 			SELECT id FROM jobs.job WHERE state = 'waiting'
-			ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED)
-		RETURNING id, type, data`
+			ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED) RETURNING id, type, data`
 
 	var claimed job
 	err := r.pool.QueryRow(ctx, query).Scan(&claimed.id, &claimed.jobType, &claimed.data)

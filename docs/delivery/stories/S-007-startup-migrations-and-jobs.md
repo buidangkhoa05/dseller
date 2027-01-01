@@ -259,6 +259,9 @@ lock without a time limit, so a database that stops answering at that moment can
 - Test helpers: `dbtest.NewProxy` (a database that falls silent), `dbtest.WaitFor`, and the package `platform/logtest`, which records log lines.
 - The first T1 commit had a mistake: `database.Close` called itself and closed nothing. The next commit fixes it and adds a test.
 
+- There are nine commits instead of six. Besides the one above, a test that failed at random and the blank lines each
+  got their own correction, because existing commits are not rewritten.
+
 **Details the design left open**
 - When serving fails, no new job is taken from that moment, also while open requests still use their 6 seconds.
 - A claim that is cut off at the limit counts as interrupted, so `Stop` returns an error: PostgreSQL may have saved it.
