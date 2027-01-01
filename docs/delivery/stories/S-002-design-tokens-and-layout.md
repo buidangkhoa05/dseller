@@ -8,7 +8,7 @@ x-dseller-state: building
 x-dseller-epic: E01
 x-dseller-depends-on: [S-001]
 x-dseller-branch: "story/s-002-design-tokens-and-layout"
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T13:25:30Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T13:31:26Z" }
 ---
 
 # S-002: design tokens and page layout
@@ -17,7 +17,7 @@ generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T13:25:30Z" }
 - [x] PO: goal, scope and criteria written
 - [x] SA: design and edge cases written
 - [x] PO and SA agreed
-- [ ] Dev: analysed, questions answered, approach confirmed by SA
+- [x] Dev: analysed, questions answered, approach confirmed by SA
 - [ ] Dev: implemented, checks pass
 - [ ] SA: one full code review done, required changes fixed, approved
 - [ ] QA: all criteria and edge cases pass
@@ -81,7 +81,7 @@ address. Not tried: GitHub Actions, a build without internet, a screen reader, a
 | `apps/web/src/app/page.tsx` | Loses its own `<main>`, because the shell has it. Text stays the same |
 | `apps/web/src/app/not-found.tsx` | New: short Vietnamese page for an unknown address, with a link home |
 | `apps/web/checks/` | New: `colour-rules.ts` and `colours.test.ts` (AC2) |
-| `apps/web/vitest.config.mts`, `sonar-project.properties` | Also run `checks/**/*.test.ts`; list `checks` as test code |
+| `apps/web/vitest.config.mts`, `sonar-project.properties` | Also run `checks/**/*.test.ts`; add `apps/web/checks` to `sonar.tests` and `apps/web/checks/**` to `sonar.test.inclusions` |
 | `apps/web/e2e/` | New `layout.spec.ts`; `home.spec.ts` loses the starter-leftover test |
 | `apps/web/package.json`, `pnpm-lock.yaml` | `@axe-core/playwright` 4.14.1, exact version, development only |
 
@@ -92,7 +92,8 @@ address. Not tried: GitHub Actions, a build without internet, a screen reader, a
   the names and values from the mockup, including success, warning, danger and info. Leave out `--chart-*`
   and `--smart-*`, and every primitive that is then unused. `static` keeps tokens that no class uses yet.
 - **Component:** in the same `@theme`, only for what this story builds: current menu item (background, text),
-  side menu width 232 px, top bar height 56 px, corner radius. They refer to semantic tokens, never to primitives.
+  side menu width 232 px, top bar height 56 px, corner radius. They refer to semantic tokens, never to primitives. Names follow Tailwind's groups, so they become classes:
+  `--color-menu-current`, `--color-menu-current-text`, `--spacing-side-menu`, `--spacing-top-bar`, `--radius-control`.
 - The SA calculated the mockup's text pairs: the lowest is 5.66:1 (danger on its soft background), so all pass AA.
   `--color-border` has only 1.29:1 on white: use it for decoration, and `--color-border-field` (3.96:1) for inputs.
 - Write `@import "tailwindcss" source("../")`, so that class names in tests and checks outside `src` add no CSS.
@@ -105,12 +106,18 @@ A Vitest test, so `pnpm test` and the existing CI step run it. It reads every te
 4. `--primitive-`; 5. a CSS colour name as the value of a colour property, SVG attribute or `[...]` class.
 
 It is needed besides the removed palette: `bg-red-500` then gives no colour and **no error**. Rule 5 looks at the
-property, so the word "red" in a text is allowed. Use the full list of CSS colour names. The rules have their own
+property, so the word "red" in a text is allowed. Rule 3 reports `-black` and `-white` after every prefix except
+`font-`, which is a font weight; a list of colour prefixes could miss one without notice. Rule 1 skips only
+`href="#..."`, `url(#...)` and character entities such as `&#169;`. Use the full list of CSS colour names. The rules have their own
 examples that must and must not match. They sit outside `src`, so the check has no exception for itself.
+
+Known limits, accepted: a comment such as `#123` is reported and must be reworded; rule 5 reads one line at a time, so
+a colour name on the line after its property is not found.
 
 ### Font (AC8)
 `Be_Vietnam_Pro` from `next/font/google`, subsets `latin` and `vietnamese`, weights 400 and 600, as a CSS variable
-on `<html>` that `--font-sans` uses. Body text is 14 px as in the mockup. Next.js downloads the font during the
+on `<html>` that `--font-sans` uses. Body text is `0.875rem`: 14 px by default, as in the
+mockup, and it follows the reader's browser font size. Next.js downloads the font during the
 build and serves it itself; the SA saw no request to another server in the browser. Chromium reported only Be Vietnam Pro
 for the AC8 text in both weights, also with "₫".
 
@@ -127,8 +134,11 @@ must be NFC. Storing seller text as NFC belongs to E10, E11 and E12; see the not
   backdrop or `inert` is needed, and resizing while it is open is harmless.
 - **State:** one `isOpen` in `AppShell`, a client component that receives the page as `children`, so pages stay
   server components. Showing and hiding uses `hidden`/`block` and `lg:block`, never JavaScript width checks.
-- **Closing:** button; Escape anywhere on the page, which also focuses the button; following a menu link, which focuses
-  `<main>`. On a wide screen a menu link does not move focus.
+- **Closing:** button; Escape anywhere on the page, which also focuses the button; following a menu link or the
+  brand link, which focuses `<main>`. Both links use the same handler, which does nothing while the menu is closed. Use
+  `onNavigate` of `next/link`, not `onClick`, so Ctrl+click leaves the menu open. Links inside the content do not close
+  the menu, because it covers nothing. `onNavigate` does not run in Vitest: test following a link in the browser.
+- **Escape listener:** one `keydown` listener on `document`, only while the menu is open.
 - **Button:** constant name "Menu", `aria-expanded`, `aria-controls`; icon as inline SVG with `currentColor`, hidden from
   assistive technology; 44 px in size.
 - **Entries:** `menu-entries.ts` has one entry: "Trang chủ", `/`, segment `null`. A later story adds one line.
@@ -167,7 +177,9 @@ Risks:
   changes nothing and does not move focus.
 - EC3: The menu is open at 375 px and the window becomes 1280 px wide: the menu stays visible beside the content and the
   button disappears. Escape there does not hide the menu.
-- EC4: Following a menu link at 375 px, also to the current page, closes the menu and puts focus on the content.
+- EC4: Following a menu link or the brand link at 375 px, also to the current page, closes the menu and puts focus on the
+  content. From the page for an unknown address, the browser loads the new page completely: the menu is closed there and
+  focus starts at the top, as on any new page. Ctrl+click opens a tab and leaves the menu open.
 - EC5: The closed menu at 375 px cannot be reached with Tab or by a screen reader.
 - EC6: The skip link works twice in a row, and after scrolling down at 1280 px the start of the content is not covered
   by the top bar.
@@ -177,10 +189,10 @@ Risks:
 - EC9: The text of AC8 uses only the chosen font in weight 600 too, and with "₫". The browser asks no other
   server for a font.
 - EC10: The colour check fails for each of: `#fff`, `rgb(0 0 0 / .5)`, `bg-red-500`, `hover:bg-slate-50/20`, `text-white`,
-  `bg-[#fff]`, `bg-[red]`, `bg-(--primitive-indigo-600)`, `var(--color-red-500)`, `color: red` and `fill="black"`, also
-  in a `.css` or `.svg` file in a new folder. The message names the file and line.
+  `bg-[#fff]`, `bg-[red]`, `bg-(--primitive-indigo-600)`, `var(--color-red-500)`, `var(--color-white)`, `color: red`,
+  `border: 1px solid red`, `style={{ color: "red" }}`, `shadow-[0_0_4px_red]` and `fill="black"`, also in a `.css` or `.svg` file in a new folder. The message names the file and line.
 - EC11: The colour check accepts `href="#content"`, `bg-transparent`, `currentColor`, `whitespace-nowrap`,
-  `bg-primary/50` and the words "Red shoes" or "Áo màu đỏ" in a text.
+  `bg-primary/50`, `font-black`, `href="#add"`, `fill="url(#fade)"`, `&#169;` and the words "Red shoes" or "Áo màu đỏ" in a text.
 - EC12: The colour check fails when it finds no files to read, instead of passing.
 - EC13: With reduced motion set in the system, nothing moves. The layout has no animation, so this stays true by default.
 - EC14: The browser console shows no error, including hydration errors, on the home page at 375 and 1280 px.
@@ -214,3 +226,7 @@ Risks:
 - Round 2, SA to PO: scope and criteria confirmed; a design is needed before building.
 - Design round 1, SA to PO: design and edge cases written, no criterion changes. Asks to add a Vietnamese page for unknown addresses, and to accept a phone menu that pushes the content down and a full-width top bar.
 - Design round 1, PO to SA: confirmed. The unknown-address page is in scope, and three differences from the mockup are written under Scope. Storing seller text as NFC is noted for E10, E11 and E12.
+- Build round 1, Dev to SA: a prototype of the design works. Five questions: focus after leaving the unknown-address page, brand link while the menu is open, SonarQube setting for `checks/`, more examples for the colour check, body size in rem.
+- Build round 1, Dev to PO: proposes the text of the unknown-address page and the skip link.
+- Build round 1, SA to Dev: approach confirmed, Dev may build. All five accepted; the colour check reports `black` and `white` after every prefix except `font-`, so nothing is missed by a list.
+- Build round 1, PO to Dev: text accepted as proposed. The skip link says "Chuyển đến nội dung", not the mockup's "Bỏ qua menu", because it says where the seller lands.
