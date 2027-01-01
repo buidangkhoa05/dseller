@@ -4,11 +4,11 @@ title: "S-005: the web app calls the API"
 description: The home page shows whether DSeller is available, through the first call generated from the contract.
 tags: [delivery, e01]
 status: draft
-x-dseller-state: building
+x-dseller-state: testing
 x-dseller-epic: E01
 x-dseller-depends-on: [S-003, S-004]
 x-dseller-branch: "story/s-005-web-calls-api"
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T21:04:50Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T21:07:23Z" }
 ---
 
 # S-005: the web app calls the API
@@ -19,7 +19,7 @@ generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T21:04:50Z" }
 - [x] PO and SA agreed
 - [x] Dev: analysed, questions answered, approach confirmed by SA
 - [x] Dev: implemented, checks pass
-- [ ] SA: one full code review done, required changes fixed, approved
+- [x] SA: one full code review done, required changes fixed, approved
 - [ ] QA: all criteria and edge cases pass
 - [ ] PO: accepted
 - [ ] Lead: checks rerun, branch pushed, pull request opened
@@ -270,7 +270,8 @@ For QA:
 - `tsc --noEmit` needs `pnpm exec next typegen` once in a fresh checkout.
 
 ## SA review
-- **Commit reviewed:** `5dd61006b2a5e16678f53c3f9c2e41f67e9d0d06`, compared with the S-004 branch. One required change; not yet approved.
+- **Commit reviewed:** `5dd61006b2a5e16678f53c3f9c2e41f67e9d0d06`, compared with the S-004 branch. **Approved** at
+  `e0aeac5aa34d5799ed383671727b0dbea74c541a`, after a check of R1 only.
 - **Checked by the SA in a copy**, with its own containers and an empty build cache:
   - Lint, 991 web unit tests, and all 156 browser tests with `CI=true` and two workers: passed in 1 minute 27 seconds. No container stayed.
   - `service-status`, `error-page` and `home`, three times with one worker, with every processor core kept busy for the first 2.5 of 3 minutes: 96 of 96 passed.
@@ -280,7 +281,8 @@ For QA:
   - A failure on the server inside the real `[language]` layout: the Vietnamese error page with light colours, and no error text in the HTML.
 - **Required changes and result:**
   - R1, `apps/web/src/lib/api/problem.ts:16-21`: a `switch` with one case and a default is harder to read than an `if`, and SonarQube has a rule against it (S1301). This was a
-    mistake in the design. Compare the code with `"unavailable"` directly. Open.
+    mistake in the design. Compare the code with `"unavailable"` directly.
+    Result: fixed in `e0aeac5`, with the same behaviour; `problem.test.ts` is unchanged and passes.
 - **Dev's points, all accepted:** the two effects, `flushSync` and the press; the shared `error-message.tsx`; the exception for early requests, because the document and
   the data for "try again" are still checked; the full 120 seconds of waiting when the backend ends at once.
 - **Optional remarks left open:**
@@ -317,3 +319,4 @@ For QA:
 - Round 6, Dev to SA: design can be built; asked about coming back to the page, the text test of the global error page, a small API test and the 320 px check.
 - Round 6, SA to Dev: all four recommendations accepted and added to the design, as are Dev's additions; approach confirmed, build can start. Coming back to the page must send exactly one request.
 - Round 7, SA to Dev: reviewed in full; one required change (R1, a `switch` with one case, which the design had asked for). Dev's five points are accepted.
+- Round 8, SA to Dev and QA: R1 is fixed and broke nothing; approved at `e0aeac5`.

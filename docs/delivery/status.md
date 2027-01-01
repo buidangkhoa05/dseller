@@ -4,7 +4,7 @@ title: Delivery status
 description: What the agent team is doing now, the story board, and what waits for the owner.
 tags: [delivery, status]
 status: stable
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T21:05:57Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T21:08:24Z" }
 ---
 
 # Delivery status
@@ -15,8 +15,8 @@ results and discussion. See [how the team works](../decisions/0010-agent-deliver
 ## Now
 
 - **Active story:** [S-005](./stories/S-005-web-calls-api.md) on branch `story/s-005-web-calls-api`
-- **Step:** Dev is making the one small change the SA required for S-005
-- **Next:** the SA checks it, then QA tests
+- **Step:** QA is testing S-005
+- **Next:** the PO checks the evidence
 
 ## Board
 
@@ -26,7 +26,7 @@ results and discussion. See [how the team works](../decisions/0010-agent-deliver
 | [S-002: design tokens and page layout](./stories/S-002-design-tokens-and-layout.md) | E01 | done | S-001 | [pull request 4](https://github.com/buidangkhoa05/dseller/pull/4) |
 | [S-003: Vietnamese and English interface](./stories/S-003-vietnamese-and-english.md) | E01 | done | S-002 | [pull request 5](https://github.com/buidangkhoa05/dseller/pull/5) |
 | [S-004: one API contract for Go and TypeScript](./stories/S-004-api-contract.md) | E01 | done | - | [pull request 6](https://github.com/buidangkhoa05/dseller/pull/6) |
-| [S-005: the web app calls the API](./stories/S-005-web-calls-api.md) | E01 | building | S-003, S-004 | |
+| [S-005: the web app calls the API](./stories/S-005-web-calls-api.md) | E01 | testing | S-003, S-004 | |
 | [S-006: module rules are checked automatically](./stories/S-006-module-import-check.md) | E01 | draft | - | |
 | [S-007: migrations at startup and background jobs](./stories/S-007-startup-migrations-and-jobs.md) | E01 | draft | - | |
 | [S-008: jobs survive errors and restarts](./stories/S-008-job-retry-and-recovery.md) | E01 | draft | S-007 | |
@@ -51,6 +51,8 @@ The plan lists the known
 
 Newest first, one line per step.
 
+- 2027-01-01T21:08:24Z: the SA approved S-005; QA testing started
+- 2027-01-01T21:07:09Z: Dev made the change for S-005; SA checking it
 - 2027-01-01T21:05:57Z: the SA reviewed S-005 and asked for one small simplification
 - 2027-01-01T20:57:17Z: Dev finished S-005; SA review started
 - 2027-01-01T20:26:47Z: the SA confirmed Dev's approach; Dev building S-005
