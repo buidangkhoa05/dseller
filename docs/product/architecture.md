@@ -4,7 +4,7 @@ title: DSeller technical approach
 description: Modular monolith structure, module boundaries and phase 1 build order.
 tags: [architecture, tech]
 status: draft
-generated: { by: claude-code/claude-sonnet-5-6, at: "2027-01-01T10:38:33Z" }
+generated: { by: claude-code/claude-sonnet-5-6, at: "2027-01-01T12:00:00Z" }
 ---
 
 # DSeller technical approach
@@ -36,7 +36,8 @@ apps/api/
     platform/            database, HTTP, jobs, logging, config
 ```
 
-Later modules: `identity` and `billing` in phase 2, `publishing` in phase 3.
+Later modules: `identity` in phase 1 (invite-only login), `billing` in phase 2, `publishing` in
+phase 3.
 
 ## Module rules
 
