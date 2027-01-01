@@ -4,7 +4,7 @@ title: Delivery status
 description: What the agent team is doing now, the story board, and what waits for the owner.
 tags: [delivery, status]
 status: stable
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T12:50:37Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T13:02:59Z" }
 ---
 
 # Delivery status
@@ -15,14 +15,14 @@ results and discussion. See [how the team works](../decisions/0010-agent-deliver
 ## Now
 
 - **Active story:** [S-001](./stories/S-001-web-tests-in-ci.md) on branch `story/s-001-web-tests-in-ci`
-- **Step:** Dev is building tasks T1 to T6
-- **Next:** the SA reviews the whole diff once
+- **Step:** QA is testing; CI runs on the draft pull request
+- **Next:** the PO checks the evidence for each criterion
 
 ## Board
 
 | Story | Epic | State | Depends on | Pull request |
 |---|---|---|---|---|
-| [S-001: web tests run locally and in CI](./stories/S-001-web-tests-in-ci.md) | E01 | building | - | |
+| [S-001: web tests run locally and in CI](./stories/S-001-web-tests-in-ci.md) | E01 | testing | - | |
 | [S-002: design tokens and page layout](./stories/S-002-design-tokens-and-layout.md) | E01 | draft | S-001 | |
 | [S-003: Vietnamese and English interface](./stories/S-003-vietnamese-and-english.md) | E01 | draft | S-002 | |
 | [S-004: one API contract for Go and TypeScript](./stories/S-004-api-contract.md) | E01 | ready | - | |
@@ -45,6 +45,8 @@ The plan lists the known
 
 Newest first, one line per step.
 
+- 2027-01-01T13:02:59Z: the SA approved S-001 with no required changes; QA testing started
+- 2027-01-01T12:59:12Z: Dev finished S-001; SA review started
 - 2027-01-01T12:50:37Z: the SA confirmed Dev's approach; Dev building S-001
 - 2027-01-01T12:48:54Z: Dev analysed S-001 and asked the SA four design questions
 - 2027-01-01T12:40:00Z: the owner asked the team to continue with the next stories after S-001 (`/team all`)

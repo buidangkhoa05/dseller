@@ -4,11 +4,11 @@ title: "S-001: web tests run locally and in CI"
 description: The web app gets unit and browser tests that block a pull request when they fail.
 tags: [delivery, e01]
 status: draft
-x-dseller-state: building
+x-dseller-state: testing
 x-dseller-epic: E01
 x-dseller-depends-on: []
 x-dseller-branch: "story/s-001-web-tests-in-ci"
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T12:57:25Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T13:01:02Z" }
 ---
 
 # S-001: web tests run locally and in CI
@@ -18,8 +18,8 @@ generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T12:57:25Z" }
 - [x] SA: design and edge cases written
 - [x] PO and SA agreed
 - [x] Dev: analysed, questions answered, approach confirmed by SA
-- [ ] Dev: implemented, checks pass
-- [ ] SA: one full code review done, required changes fixed, approved
+- [x] Dev: implemented, checks pass
+- [x] SA: one full code review done, required changes fixed, approved
 - [ ] QA: all criteria and edge cases pass
 - [ ] PO: accepted
 - [ ] Lead: checks rerun, branch pushed, pull request opened
@@ -164,11 +164,28 @@ For QA:
 - The text coverage table leaves out files with full coverage, so `page.tsx` is only in `lcov.info`.
 
 ## SA review
-(SA)
-- Commit reviewed:
-- Required changes and result:
-- Optional remarks left open:
-- For the owner to look at:
+- **Commit reviewed:** `9acdaaa`, range `d7faa3b..9acdaaa`. **Approved** on 2027-01-01. CI has not run yet, so
+  AC3 and AC5 are open.
+- **Required changes and result:** none.
+- **Rerun by the SA:** `pnpm lint`, `pnpm build` and `pnpm test` passed (Go results came from the test
+  cache), as did the coverage and browser test commands with `CI=true`. With a program answering 404 on port
+  3100, the browser tests stopped with exit code 1. The web development server answered on `localhost` and
+  refused the network address over IPv4. `pnpm audit` reported no known vulnerabilities. Not rerun: the
+  broken-test runs for AC1, EC4 to EC7, EC13 and the IPv6 check.
+- **Addition to the design, accepted:** `stdout: "pipe"` in `apps/web/playwright.config.ts:17`. A failed build in
+  CI must name the file, and that is worth the longer output.
+- **Optional remarks left open:**
+  - `apps/web/e2e/home.spec.ts:14-23`: once S-002 gives the page real content, this check for starter leftovers
+    has done its job and can be removed.
+  - `apps/web/e2e/home.spec.ts:25-30`: the test expects no tab icon, so the story that adds a DSeller icon must
+    replace it.
+  - `apps/web/package.json:8`: `pnpm start` still listens on all network interfaces. Nothing uses it that way
+    now; E17 decides how the production server runs.
+- **For the owner to look at:**
+  - The repository's ruleset for `main` is disabled, so GitHub still allows merging when the `quality`
+    workflow fails. To block that, enable a rule that requires the `quality` check.
+  - The sentence on the home page: "Chuẩn bị sản phẩm một lần, đăng bán trên nhiều sàn."
+  - The home page is plain on purpose, without an icon; the design comes in S-002.
 
 ## Test results
 (QA)
@@ -190,3 +207,5 @@ For QA:
 - Build, SA to Dev: brief sent with working tool versions, known traps and the checks the SA has not run. AC3 and AC5 can only be proven in CI.
 - Build round 1, Dev to SA: four questions, each with a tested recommendation: let `pnpm test` finish both sides after a failure, check the port instead of the URL, clean up between unit tests, and update decisions 0008 and 0011 and `AGENTS.md`.
 - Build round 1, SA to Dev: all four accepted and added to the design; approach confirmed, Dev may build. No acceptance criterion changed.
+- Build round 2, Dev to SA: built in 8 commits, all local checks pass. One addition to the design: Playwright prints the build output, so a type error names its file. AC3 and AC5 wait for CI.
+- Build round 2, SA to Dev: approved at `9acdaaa` with no required changes; the build output addition is accepted.
