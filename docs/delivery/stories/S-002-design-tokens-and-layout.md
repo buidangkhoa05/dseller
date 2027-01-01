@@ -4,11 +4,11 @@ title: "S-002: design tokens and page layout"
 description: Every later screen gets the same DSeller colours, font and responsive layout.
 tags: [delivery, e01]
 status: draft
-x-dseller-state: building
+x-dseller-state: testing
 x-dseller-epic: E01
 x-dseller-depends-on: [S-001]
 x-dseller-branch: "story/s-002-design-tokens-and-layout"
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T14:06:06Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T14:10:03Z" }
 ---
 
 # S-002: design tokens and page layout
@@ -133,7 +133,8 @@ TypeScript parser. A colour it misses is still not allowed, so the SA looks for 
   - a colour put together by code, such as `"#" + value`;
   - a colour inside a binary or base64 file.
 - **Reported although it is no colour:** `#123` or, in a `.css` file, a colour name in a comment; a text that is exactly a
-  colour name, such as `variant="gold"`; and `href="/#add"`. Reword or rename it. If this ever blocks real text for
+  colour name, such as `variant="gold"`; `href="/#add"`; and a file or function with such a name in the value of a colour property or a
+  variable, such as `background: url(/img/red.png)` or `--angle: calc(1px * tan(45deg))`. Reword or rename it. If this ever blocks real text for
   sellers, change the rule, not the text.
 
 ### Font (AC8)
@@ -273,7 +274,7 @@ For QA:
 
 ## SA review
 - **Commit reviewed:** `3b9a07b`, range `cb2800c..3b9a07b`. **Approved** on 2027-01-01, before CI ran.
-- **Required changes and result:** none in the review itself. B1 and B2 from QA are open, see "After QA" below.
+- **Required changes and result:** none in the review itself. B1 and B2 from QA are fixed in `50ef96d`, see "After QA" below.
 - **Rerun by the SA:** `pnpm lint`, the web unit tests with coverage (60 passed) and `pnpm audit` (no known
   vulnerabilities) in the repository. In a copy outside it, with a temporary second menu entry and a page `/san-pham/[id]`:
   the production build and all 34 browser tests passed. There the menu marked the right entry when the page was opened directly, after
@@ -281,16 +282,19 @@ For QA:
   1280 px. Not rerun: the Go tests (no Go code changed), `pnpm dev`, and breaking each colour rule in a real file.
 - **Additions to the design, accepted:** browser tests split by subject with shared helpers, and the colour check's
   underscore, binary file and exact path rules.
-- **After QA, fix round 1:** the SA missed B1 in this review.
-  - **B1, code bug, to fix:** `_` counted as part of a word in the hex rule. The palette rules have the same flaw
+- **After QA, fix round 1:** the SA missed B1 in this review. **Fix `50ef96d` approved** on 2027-01-01, no required changes.
+  The SA read the commit, reran the web unit tests (84 passed) and the web lint, and built the fixed code in a copy. There, real files
+  with B1, B2 and the two CSS examples made the check fail on the right lines. Browser tests were not rerun, because no
+  application code changed.
+  - **B1, code bug, fixed:** `_` counted as part of a word in the hex rule. The palette rules have the same flaw
     (`\b`), without a realistic case so far.
-  - **B2, design gap, to fix:** `%23` was not in the design. Design tools export icons in this form.
-  - **`mask-image`, `filter`, `fillStyle`, `setProperty`, `device-cmyk(` and `a ? "x" : "red"`, design gap, to fix:** rule 5 depended on
+  - **B2, design gap, fixed:** `%23` was not in the design. Design tools export icons in this form.
+  - **`mask-image`, `filter`, `fillStyle`, `setProperty`, `device-cmyk(` and `a ? "x" : "red"`, design gap, fixed:** rule 5 depended on
     a list of properties. It now has a stricter basis, see "Colour check". This also closes two remarks of this review.
   - **Back button with the phone menu open, not a bug:** the menu covers nothing, so the new page stays readable.
     Closing it would need the address in `AppShell`, which the design keeps out of there.
   - **QA's test `f123d7d`** for focus marks at 1280 px: accepted. It closes the remark that they were tested at 375 px only.
-  - **A colour name on a later line of a CSS value, to fix:** the SA first called this a limit. The PO asked to close it
+  - **A colour name on a later line of a CSS value, fixed:** the SA first called this a limit. The PO asked to close it
     for `.css` files, and one more rule does that.
 - **Optional remarks left open:** none.
 - **CI evidence**, run 53147729223 on pull request 4 (code of `3b9a07b`), reported by the lead: 60 unit tests and 34 browser
@@ -365,3 +369,5 @@ mark, Escape focus, scroll margin, word break, font weight, contrast, `onNavigat
 - Verify round 1, SA to QA and Dev: B1 and B2 are confirmed and fixed now, with a stricter rule: a colour name is reported wherever it stands as a value, not only after known properties. The menu staying open after the Back button is not a bug, because it covers nothing. The SA asks the PO to confirm the remaining limits of AC2.
 - Verify round 1, PO to SA: the ban in AC2 stays, and its wording now says what the check finds and that code review covers the rest. One limit is not accepted: a colour name on a later line of a CSS value must be found in `.css` files.
 - Verify round 1, SA to PO and Dev: multi-line values are covered by one more rule for `.css` files, tried without false alarms on our own files, the mockup and Tailwind. One more accepted false alarm: a colour name in a CSS comment.
+- Verify round 1, Dev to SA: fixed in `50ef96d` as in the brief, 84 web tests pass. Dev asks about one false alarm: a colour word in a file name inside a known property, such as `background: url(/img/red.png)`.
+- Verify round 1, SA to Dev and QA: fix approved at `50ef96d`. A file or function named like a colour inside a colour property is an accepted false alarm.
