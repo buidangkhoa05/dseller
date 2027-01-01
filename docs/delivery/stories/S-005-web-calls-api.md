@@ -8,7 +8,7 @@ x-dseller-state: building
 x-dseller-epic: E01
 x-dseller-depends-on: [S-003, S-004]
 x-dseller-branch: "story/s-005-web-calls-api"
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T20:25:50Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T20:56:12Z" }
 ---
 
 # S-005: the web app calls the API
@@ -18,7 +18,7 @@ generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T20:25:50Z" }
 - [x] SA: design and edge cases written
 - [x] PO and SA agreed
 - [x] Dev: analysed, questions answered, approach confirmed by SA
-- [ ] Dev: implemented, checks pass
+- [x] Dev: implemented, checks pass
 - [ ] SA: one full code review done, required changes fixed, approved
 - [ ] QA: all criteria and edge cases pass
 - [ ] PO: accepted
@@ -200,12 +200,12 @@ Risks:
 - `pnpm test:e2e` needs Docker from now on.
 
 ### Tasks
-- [ ] T1: forward `/api`, with unit tests (commit 1)
-- [ ] T2: `callApi`, `getReadiness` and the problem texts, with unit tests (commit 2)
-- [ ] T3: start the real backend for the browser tests (commit 3)
-- [ ] T4: service status on the home page, with unit and browser tests and its states in the text and accessibility tests (commit 4)
-- [ ] T5: both error pages, with browser tests and their states (commit 5)
-- [ ] T6: docs: local environment page (`API_URL`, ports, Docker for `test:e2e`), decision 0011, `AGENTS.md`, `apps/web/README.md` (how to call the API), `docs/log.md` (commit 6)
+- [x] T1: forward `/api`, with unit tests (commit 1)
+- [x] T2: `callApi`, `getReadiness` and the problem texts, with unit tests (commit 2)
+- [x] T3: start the real backend for the browser tests (commit 3)
+- [x] T4: service status on the home page, with unit and browser tests and its states in the text and accessibility tests (commit 4)
+- [x] T5: both error pages, with browser tests and their states (commit 5)
+- [x] T6: docs: local environment page (`API_URL`, ports, Docker for `test:e2e`), decision 0011, `AGENTS.md`, `apps/web/README.md` (how to call the API), `docs/log.md` (commit 6)
 
 ## Edge cases
 - EC1: The API answers a 500 in the shared error shape, which the contract does not list for `/readyz`: general message. The same for an
@@ -243,7 +243,31 @@ Risks:
   sleep can be imitated.
 
 ## Implementation notes
-(Dev)
+Built as designed in T1 to T6. `pnpm dev` shows the status, and `pnpm test:e2e` runs all browser tests (needs Docker).
+
+**Added to the design**
+- `components/error-message.tsx`: both error pages show the same title, text and button, so these are written once.
+- Helpers for the browser tests: `ports.ts`, `replaceable-api.ts` and `broken-messages.ts`.
+- `breakMessages` accepts an early request for a part of a linked page (header `next-router-prefetch`) without the message group. Next.js sends
+  one that holds no messages. The document and the data for "try again" must still contain it.
+
+**Tried by hand** on Windows, 2027-01-02
+- AC6: renaming `status`, `code` and `message` in the generated types, one at a time: the type check failed each time.
+- AC8: `pnpm dev` with an API that was still starting: the second press on "try again" showed "available", without a reload.
+- EC18: all browser tests passed while `pnpm dev` ran, and its container was untouched. `pnpm dev` used its own Compose project for this.
+- EC19, EC20: port 3102 taken, Docker not reachable, a left-over container, and a backend that ends at once: a clear error, or a normal run
+  for the left-over container. No container stayed. The backend that ends at once takes the full 120 seconds.
+- A test failed for each protection that was removed: forwarding, the limit (1 and 30 seconds), the minimum time, the run-time check, the
+  button's `aria-disabled`, the check in the press, and the reset when the page is left.
+- `service-status.spec.ts` and `error-page.spec.ts`, 5 times with one worker: 140 of 140 passed.
+
+**Time:** 156 browser tests in 43 s, 44 s with starting. Before T4 it was 84 tests in 34 s.
+
+For QA:
+- Not tried: GitHub Actions, the database really stopped (EC4), an empty Go build cache, a page that fails on the server (EC16), sleep (EC25),
+  a screen reader, Firefox (EC23), and Back in a normal browser (EC24).
+- EC7 and coming back to the page have only unit tests with React's `<Activity>`, because there is no second page inside the layout yet.
+- `tsc --noEmit` needs `pnpm exec next typegen` once in a fresh checkout.
 
 ## SA review
 (SA)

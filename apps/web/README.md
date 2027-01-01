@@ -18,6 +18,21 @@ The Next.js app that sellers use. Commands, addresses and one-time setup are on 
 5. Put a wide table in its own box with `overflow-x-auto`, so that the page does not scroll sideways.
 6. Add the page to `e2e/pages.ts`, with an address that opens it. The browser tests then check its
    texts and its accessibility. `pnpm test` fails when a page is missing there.
+7. Add each state that a page reaches only when something happens, such as an error, to `e2e/page-states.ts`. The
+   browser tests then check it in the same way, but nothing reports a missing one.
+
+## Call the API
+
+1. Add a function such as `getReadiness()` to `src/lib/api/client.ts`. Take its types from `src/lib/api/generated/`, and
+   write a small check of the answer that reads it as the generated type, so that a renamed field does not compile.
+2. The function returns `{ ok: true, data }` or `{ ok: false, problem }` and never throws. Show a problem with
+   `messages.apiProblem[messageKeyFor(problem)]`, from `src/lib/api/problem.ts`. A code with its own text needs a case
+   there and a key in both message files. Never show the code or the `message` of the API.
+3. Call it from a client component, as `src/components/service-status.tsx` does. The browser asks `/api/...`, and
+   `src/proxy.ts` forwards that to the backend at `API_URL`.
+
+When a page fails, Next.js shows `src/app/[language]/error.tsx`, or `src/app/global-error.tsx` when the layout itself
+fails. A page needs nothing of its own for that.
 
 ## Interface text
 

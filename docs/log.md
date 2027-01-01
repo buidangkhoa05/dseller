@@ -1,6 +1,7 @@
 # Update Log
 
 ## 2027-01-02
+- **Update**: The web app calls the API through its own address and shows whether DSeller is available; browser tests use the real backend (S-005).
 - **Update**: One OpenAPI contract generates the Go and TypeScript types, and CI checks that they match (S-004).
 
 ## 2027-01-01

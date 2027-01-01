@@ -4,7 +4,7 @@ title: Web test and API contract tools
 description: Vitest and Playwright for the web app, and one OpenAPI file that generates Go and TypeScript types.
 tags: [decision, tech-stack, frontend, testing, api]
 status: draft
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T20:05:18Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T20:40:34Z" }
 sources:
   - id: openapi-typescript
     resource: https://github.com/openapi-ts/openapi-typescript
@@ -41,9 +41,6 @@ The story that adds a tool moves it to "In use".
   `overrides` in `pnpm-workspace.yaml` replace three vulnerable packages that version 0.99.0 pins; remove them when
   the generator is updated.
 - **Contract tests (S-004):** `kin-openapi`, in Go tests only. They compare the real answers with the contract.
-
-## Chosen, not in use yet
-
 - **Browser to API (S-005):** through the web app's own address under `/api`, forwarded to the backend by `proxy.ts`. This
   needs no CORS. The backend address is the setting `API_URL`, read while the server runs. Not `rewrites` in `next.config.ts`, because
   Next.js stores them in the build, which would tie one build to one address.
