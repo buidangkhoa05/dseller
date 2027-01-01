@@ -4,7 +4,7 @@ title: DSeller technical approach
 description: Modular monolith structure, module boundaries and phase 1 build order.
 tags: [architecture, tech]
 status: draft
-generated: { by: claude-code/claude-sonnet-5-6, at: "2027-01-01T12:00:00Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T12:25:48Z" }
 ---
 
 # DSeller technical approach
@@ -44,10 +44,12 @@ phase 3.
 - Other modules use only a module's public package. Its implementation sits in the module's own
   `internal/` folder, so the Go compiler blocks outside imports.
 - Each module owns its tables, in its own PostgreSQL schema. No module reads or joins another's
-  tables.
+  tables. `platform` owns schemas for shared services in the same way, such as the job table.
 - Modules call each other through small interfaces, with no message broker.
 - Dependencies point one way, with no cycles. `platform` never imports a module.
-- `marketplace` holds what differs per marketplace; the other modules stay marketplace-neutral.
+- `marketplace` holds what differs per marketplace; the other modules stay marketplace-neutral. No
+  other module imports it: each defines the interface it needs, and `cmd/server` passes in the
+  marketplace implementation.
 
 ## Data and jobs
 

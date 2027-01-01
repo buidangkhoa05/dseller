@@ -1,0 +1,39 @@
+---
+type: Decision
+title: Web test and API contract tools
+description: Vitest and Playwright for the web app, and one OpenAPI file that generates Go and TypeScript types.
+tags: [decision, tech-stack, frontend, testing, api]
+status: draft
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T12:25:48Z" }
+sources:
+  - id: openapi-typescript
+    resource: https://github.com/openapi-ts/openapi-typescript
+    title: openapi-typescript, maintenance mode notice
+---
+
+# Web test and API contract tools
+
+Chosen by the SA while planning [E01](../delivery/planning/E01.md). Not yet reviewed by the developer.
+Nothing here is in use yet; the story that adds a tool moves it to "In use".
+
+## Chosen
+
+- **Web unit tests (S-001):** Vitest 5, Testing Library and happy-dom. jsdom 31 needs a newer Node.js than
+  the development computer has.
+- **Browser tests (S-001):** Playwright with its own Chromium. It ran with Smart App Control on. Installed
+  Microsoft Edge is the fallback if that changes.
+- **API contract (S-004):** one OpenAPI 3.0 file, `apps/api/contract/openapi.yaml`, written by hand.
+- **Go types (S-004):** `oapi-codegen`, models only, run in the Go container. Routes stay in `net/http`.
+- **TypeScript types (S-004):** `@hey-api/openapi-ts`, types only, with an exact version because it is below 1.0.
+  `openapi-typescript` is in maintenance mode.[^openapi-typescript]
+- **Contract tests (S-004):** `kin-openapi`, in Go tests only.
+- **Browser to API (S-005):** through the web app's own address under `/api`, forwarded to the backend. This
+  needs no CORS. The backend address is read when the server starts.
+- **Interface language (S-003):** a cookie, not the URL. Next.js rewrites each request internally to a
+  page prepared per language, so the first HTML is already right.
+
+## Proposed, confirmed in the story's design
+
+- `minio-go` as S3 client, using only standard S3 calls (S-009)
+
+[^openapi-typescript]: openapi-typescript, maintenance mode notice
