@@ -4,7 +4,7 @@ title: DSeller technical approach
 description: Modular monolith structure, module boundaries and phase 1 build order.
 tags: [architecture, tech]
 status: draft
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T12:25:48Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T21:45:46Z" }
 ---
 
 # DSeller technical approach
@@ -47,9 +47,14 @@ phase 3.
   tables. `platform` owns schemas for shared services in the same way, such as the job table.
 - Modules call each other through small interfaces, with no message broker.
 - Dependencies point one way, with no cycles. `platform` never imports a module.
+- Only modules and `cmd/server` may import a module. Packages below `cmd/server` are not included, because
+  other packages could import them and reach a module that way.
 - `marketplace` holds what differs per marketplace; the other modules stay marketplace-neutral. No
   other module imports it: each defines the interface it needs, and `cmd/server` passes in the
   marketplace implementation.
+
+A Go test in `apps/api/internal/architecture` checks who imports modules and `marketplace`, on every `pnpm test`
+and in CI.
 
 ## Data and jobs
 

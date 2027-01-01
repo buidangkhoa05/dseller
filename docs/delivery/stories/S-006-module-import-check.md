@@ -8,7 +8,7 @@ x-dseller-state: building
 x-dseller-epic: E01
 x-dseller-depends-on: []
 x-dseller-branch: "story/s-006-module-import-check"
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T21:42:43Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T21:45:46Z" }
 ---
 
 # S-006: module rules are checked automatically
@@ -18,7 +18,7 @@ generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T21:42:43Z" }
 - [x] SA: design and edge cases written
 - [x] PO and SA agreed
 - [x] Dev: analysed, questions answered, approach confirmed by SA
-- [ ] Dev: implemented, checks pass
+- [x] Dev: implemented, checks pass
 - [ ] SA: one full code review done, required changes fixed, approved
 - [ ] QA: all criteria and edge cases pass
 - [ ] PO: accepted
@@ -99,8 +99,8 @@ a configuration file of components to maintain), `go list` (one tag combination 
 rules are changed on purpose.
 
 ### Tasks
-- [ ] T1: the check with its in-memory tests and the test on the real code
-- [ ] T2: say in the architecture page, the local environment page and the log that the rules are checked
+- [x] T1: the check with its in-memory tests and the test on the real code
+- [x] T2: say in the architecture page, the local environment page and the log that the rules are checked
 
 ## Edge cases
 - EC1: a module that did not exist before, and a package deep inside a module, import `marketplace`: fails, with no
@@ -122,7 +122,16 @@ rules are changed on purpose.
   run fails. After it is removed, the next run passes.
 
 ## Implementation notes
-(Dev)
+
+- **Changed:** one new file, `apps/api/internal/architecture/imports_test.go`, built as designed, and the docs.
+- **Run it:** `pnpm test`, or only this check:
+  `docker compose run --rm --no-deps api go test ./internal/architecture`.
+- **Adding a rule:** add a target and a reason to `rules`.
+- **For QA:**
+  - Plant forbidden imports in a copy, never in the repository.
+  - For EC9, wait about 3 seconds after changing files and run until the result says `(cached)`.
+  - A `module` line with a comment behind it is also refused, although Go accepts it. The check then fails; it does
+    not pass silently.
 
 ## SA review
 (SA)
