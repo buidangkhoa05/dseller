@@ -1,6 +1,7 @@
 # Update Log
 
 ## 2027-01-01
+- **Update**: Added the SonarQube MCP server for local development.
 - **Decision**: Set code quality, commit and documentation rules; added SonarQube Cloud checks in CI.
 - **Update**: Added Go coding skills to the repository.
 - **Creation**: Added the local development environment page, including the local-only storage login.

@@ -4,7 +4,7 @@ title: Local development environment
 description: Commands, addresses and local-only logins for running DSeller on a developer machine.
 tags: [development, docker, storage]
 status: draft
-generated: { by: claude-code/claude-sonnet-5-6, at: "2027-01-01T10:41:24Z" }
+generated: { by: claude-code/claude-sonnet-5-6, at: "2027-01-01T11:02:49Z" }
 ---
 
 # Local development environment
@@ -30,3 +30,13 @@ The storage login is also the local `S3_ACCESS_KEY` and `S3_SECRET_KEY`. The buc
 
 **Local only.** This repository is public, so never use these values anywhere else. Production
 needs its own secrets, kept out of the repository, and a limited access key for the backend.
+
+## SonarQube in Claude Code
+
+`.mcp.json` adds SonarSource's MCP server, read-only, so the assistant can read issues and fix
+them in the code. It needs Docker and a token:
+
+1. Create a token in SonarQube Cloud under account security.
+2. Add a Windows user environment variable `SONARQUBE_TOKEN` with that value. Never put it in a
+   file in this repository.
+3. Restart the terminal and Claude Code, approve the `sonarqube` server, and check it with `/mcp`.

@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "sonarqube": {
+      "command": "docker",
+      "args": ["run", "--init", "-i", "--rm", "-e", "SONARQUBE_TOKEN", "-e", "SONARQUBE_ORG", "-e", "SONARQUBE_READ_ONLY", "sonarsource/sonarqube-mcp:1.35.0.6306@sha256:1268cc67f0f435c15499906dc912f3af740727f0c29661ec561bbff202d3e9c0"],
+      "env": {
+        "SONARQUBE_TOKEN": "${SONARQUBE_TOKEN}",
+        "SONARQUBE_ORG": "dseller",
+        "SONARQUBE_READ_ONLY": "true"
+      }
+    }
+  }
+}
