@@ -5,6 +5,9 @@ import { readTextFiles } from "./text-files";
 /** The only file that may hold literal colours and primitive tokens. */
 const tokensFile = "app/tokens.css";
 
+/** Nobody may edit these files, and a value of the API, such as "red", is no colour of the page. */
+const generatedFolder = "lib/api/generated/";
+
 const notInPalette = ["inherit", "current", "transparent", "black", "white"];
 const shadedColours = Object.keys(tailwindColours)
   .filter((name) => !notInPalette.includes(name))
@@ -102,9 +105,12 @@ function decode(line: string): string {
   );
 }
 
-/** Checks every text file below the folder. */
+/** Checks every text file below the folder that is written by hand. */
 export function findColourProblemsInFolder(folder: string): string[] {
-  const files = readTextFiles(folder, (file) => file !== tokensFile);
+  const files = readTextFiles(
+    folder,
+    (file) => file !== tokensFile && !file.startsWith(generatedFolder),
+  );
 
   return files.flatMap(({ file, text }) => findColourProblems(file, text));
 }
