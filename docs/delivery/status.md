@@ -4,7 +4,7 @@ title: Delivery status
 description: What the agent team is doing now, the story board, and what waits for the owner.
 tags: [delivery, status]
 status: stable
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T12:30:48Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T12:32:03Z" }
 ---
 
 # Delivery status
@@ -15,7 +15,7 @@ results and discussion. See [how the team works](../decisions/0010-agent-deliver
 ## Now
 
 - **Active story:** none
-- **Step:** planning of epic E01 is finished; the pull request waits for the owner's review
+- **Step:** planning of epic E01 is finished; [pull request 2](https://github.com/buidangkhoa05/dseller/pull/2) waits for the owner's review
 - **Next:** build S-001, then design S-002. S-004 is also ready
 
 ## Board
@@ -36,13 +36,16 @@ results and discussion. See [how the team works](../decisions/0010-agent-deliver
 
 ## Waiting for the owner
 
-Nothing raised by the team yet. The plan lists the known
+- Review and merge [pull request 2](https://github.com/buidangkhoa05/dseller/pull/2), the plan for E01.
+
+The plan lists the known
 [owner dependencies](../product/plan-2027.md); marketplace templates (D-001) block epic E02.
 
 ## Activity
 
 Newest first, one line per step.
 
+- 2027-01-01T12:32:03Z: opened [pull request 2](https://github.com/buidangkhoa05/dseller/pull/2) with the E01 plan
 - 2027-01-01T12:30:48Z: PO and SA agreed on 11 stories for E01; S-001 and S-004 are ready
 - 2027-01-01T12:28:51Z: PO accepted all requested changes; SA confirming
 - 2027-01-01T12:27:04Z: SA reviewed all 11 stories and designed S-001 and S-004; PO answering
