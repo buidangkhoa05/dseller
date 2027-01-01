@@ -36,7 +36,7 @@ test("stores the other language, then reloads the page", async () => {
 
   expect(fetchMock).toHaveBeenCalledExactlyOnceWith(
     "/language?value=en",
-    expect.objectContaining({ method: "POST" }),
+    expect.objectContaining({ method: "POST", keepalive: true }),
   );
   expect(reload).toHaveBeenCalledOnce();
 });

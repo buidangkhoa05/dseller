@@ -48,6 +48,8 @@ async function storeLanguage(language: Language): Promise<boolean> {
   try {
     const response = await fetch(`/language?value=${language}`, {
       method: "POST",
+      // The browser finishes the request even when the seller follows a link before the answer.
+      keepalive: true,
       signal: AbortSignal.timeout(maxWaitMs),
     });
 

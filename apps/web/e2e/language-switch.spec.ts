@@ -1,6 +1,7 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { languageCookie } from "../src/i18n/languages";
 import { computer } from "./shell";
+import { startSlowServer } from "./slow-server";
 
 test("switches by keyboard and tells which language is selected", async ({ page }) => {
   await page.goto("/");
@@ -159,6 +160,28 @@ test("works again after 10 seconds without an answer", async ({ page }) => {
   await press(page, "EN");
   await expectSelected(page, "EN");
   expect(requests).toBe(2);
+});
+
+test("stores the choice when the seller leaves the page before the answer", async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  const server = await startSlowServer(baseURL ?? "", 3_000);
+
+  try {
+    await page.goto(`${server.address}/khong-co`);
+    await press(page, "EN");
+    await page.getByRole("link", { name: "Về trang chủ" }).click();
+    await expect(page).toHaveURL(`${server.address}/`);
+    expect(await storedLanguage(context)).toBeUndefined(); // the answer is still missing
+
+    await expect.poll(() => storedLanguage(context)).toBe("en");
+    await page.reload();
+    await expectSelected(page, "EN");
+  } finally {
+    server.stop();
+  }
 });
 
 function languageButton(page: Page, name: "VI" | "EN") {
