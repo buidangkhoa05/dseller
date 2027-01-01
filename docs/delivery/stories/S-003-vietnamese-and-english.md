@@ -4,11 +4,11 @@ title: "S-003: Vietnamese and English interface"
 description: Sellers use the interface in Vietnamese by default and can switch to English.
 tags: [delivery, e01]
 status: draft
-x-dseller-state: testing
+x-dseller-state: building
 x-dseller-epic: E01
 x-dseller-depends-on: [S-002]
 x-dseller-branch: "story/s-003-vietnamese-and-english"
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T15:44:17Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T16:01:43Z" }
 ---
 
 # S-003: Vietnamese and English interface
@@ -49,6 +49,9 @@ Accepted behaviour of the switch:
 - Pressing the language that is already selected stores it again without a reload, so the last press always
   counts, also in a tab that still shows the old language. Typed text stays.
 - A press before the page's scripts have loaded does nothing. The seller can press again.
+- When the seller presses a language and at once follows a link, before a slow server has answered, the choice is
+  still stored. The page that is already loading may be in the old language; a reload or the next complete load
+  shows the chosen one (EC24).
 - The choice is kept for one year after it was made.
 
 Exact texts. The tab title of the not-found page is its title followed by " - DSeller"; the home page keeps "DSeller".
@@ -144,6 +147,8 @@ and the browser tests show a change at once. Title: `` `${notFound.title} - DSel
   after the press. A failure, or the end of a request without reload, clears it. After a success it stays until the new page replaces this one.
   So a stopped reload cannot block the switch. Take the time from `event.timeStamp`: the React lint rule rejects `Date.now()` there.
 - **No answer:** the request gets `AbortSignal.timeout(10_000)`. Every failure leaves the page as it is.
+- **Leaving the page meanwhile:** the request has `keepalive: true`, so the browser finishes it when the seller opens another address before the answer. Without it,
+  the choice was lost (B3). The page that is already loading may still be in the old language; the next load has the chosen one.
 - **Limit:** a press before the page's scripts have loaded does nothing, as on any button that needs them. The seller presses again.
 - **Why a full reload:** `router.refresh()` also lost typed text and focus, and left the old page hidden in the document, with
   every `id` twice. A server action without a reload left the page in the old language; with a reload it added an extra step to the Back button.
@@ -174,12 +179,16 @@ check what the seller really sees. There is no list of technical names or texts.
 | A text with an accented letter | Everywhere in the code: also class, error text, `console`, comparison, type, property name, variable name and regular expression |
 | Any text with a letter | Between tags, and in `{...}` between tags; in an attribute whose name shows text |
 | A text that starts with a capital letter | Under such a name as property, class field, constant, default value or assignment, also in a group below it, as in `title: { default: "..." }` |
-| A phrase: a first word that starts with a capital letter, and another word. The first word has two letters or more, or is "A" or "I" before a word in small letters | Everywhere else, also as a property name. Not directly in `new ...Error()`, `new ...Exception()`, `super()` and `console` |
+| A phrase: a first word that starts with a capital letter, and another word. The first word has two letters or more, or is "A" or "I" before a word in small letters | Everywhere else, also as a property name. Not when it is a value given to `new ...Error()`, `new ...Exception()`, `super()` or `console`, also with `+`, a condition or a template |
 
 - **Names that show text:** `alt`, `label`, `title`, `subtitle`, `text`, `message`, `heading`, `description`, `placeholder`, `caption`, `hint`, `tooltip`,
   `summary`, `children`, `textContent`, `innerHTML`, `__html`, the `aria-` texts, and every name that ends in `Label`, `Title`, `Text`, `Message`,
   `Heading`, `Description` or `Placeholder`.
-- **In `{...}` and in such a value** the rule looks through conditions, `??`, `&&`, `+`, templates, lists and groups, but not into calls: `{formatDate(d, "short")}` is fine.
+- **In `{...}` and in such a value** the rule follows **the value of the expression**, however deep: every text that the expression can give is found. Changed after QA's B1 and B2.
+  - **Followed:** both results of a condition; both sides of `??`, `||` and `+`; the right side of `&&` and `=`; the last part of `(a, b)`; a template and everything in its `${...}`; all values of a
+    list or group, also with `...`; the list or group before `[key]`, `.key` and `?.`; what stands after `await` or before `as`, `satisfies` and `!`.
+  - **Not followed, because it is no value:** the condition itself, the left side of `&&`, a comparison, and a key. So `["new", "old"].includes(s) && <b />` is fine.
+  - **Not followed, a limit:** calls and functions. `{formatDate(d, "short")}` and `["home", "menu"].map(...)` are ordinary code.
 - **Accents typed as separate characters** (Unicode NFD, for example from macOS) count too: the rule and the accent check turn a text into NFC first.
 - **Exceptions:** "DSeller" inside any text, "VI" and "EN" alone, `%s`, character entities, and comments. Tests are not checked.
 - **False alarm:** one line `// eslint-disable-next-line dseller/no-interface-text -- reason`. It is visible in the review, and never allowed for a text that a seller reads.
@@ -205,18 +214,18 @@ three scripts, and exactly the ten texts in today's `src`.
 Except for the last point, all of them are texts **without accents**:
 - a single word outside the places above, such as `alert("Saved")` or `{ status: "Draft" }`;
 - a text that starts with a small letter outside tags and attributes, such as `return "save it now"` or `{ label: "save" }`;
-- a text inside a call between tags, when it is one of the two kinds above;
+- a text inside a call or a function, or before a method, when it is one of the two kinds above: `{names.join("and")}`, `{items.map(() => "saved")}`, `{"saved".toUpperCase()}`;
 - a technical error text that is then shown, and text inside HTML in a string;
 - text in a `.css`, `.svg` or `.json` file, or in `content-['...']` in a class;
 - text in images or outside `src`, text put together from message pieces, and a message called with a fixed language.
 
-**Possible false alarms:** a phrase that is a technical name, such as a font name in code, and a short value in an attribute that shows text, such as `<Text text="sm">`. Give such a property another name.
+**Possible false alarms:** a phrase that is a technical text, such as a font name, `"GET /products"` or the text of an own function like `invariant(ok, "No provider found")`, and a short value in an attribute that shows text, such as `<Text text="sm">`. Give such a property another name.
 
 ### Colour check
 `i18n/vi.json` and `i18n/en.json`, by exact path, skip the colour name rule and only that rule. They are JSON, so they can hold no styles or code.
 
 ### Tests
-- **Unit:** `toLanguage`, proxy, route, switch (request, reload, failure, second press, no answer, stopped reload), home page and not-found page in both languages, and the checks.
+- **Unit:** `toLanguage`, proxy, route, switch (request with `keepalive`, reload, failure, second press, no answer, stopped reload), home page and not-found page in both languages, and the checks.
   Test the rule with ESLint's `Linter` and the parser from `eslint-config-next/typescript`; `typescript-eslint` itself cannot be imported here.
   Replace `next/root-params`, `next/headers` and the font with `vi.mock`. A server component is tested with `render(await Home())`,
   and the whole document with `renderToStaticMarkup`. This worked.
@@ -261,13 +270,16 @@ text must think of that. E17 must keep the `Cache-Control` header when it choose
   It fails too for "Mới" in NFD form in `vi.json`. It accepts a final line break, CRLF, a number as key and `\u00a0`.
 - EC15: `pnpm lint` fails and names file and line for each of these:
   - between tags and in attributes: `<p>Lưu</p>`, `<p>save</p>`, `{on ? "Lưu" : null}`, `` {`${n} products`} ``, `aria-label="save"`, `<Card heading="Lưu">`, `helperText="required"`, `confirmLabel="save"`;
+  - as one of the values of an expression: `` <p>{`${n} ${n === 1 ? "product" : "products"}`}</p> `` (both words), `` aria-label={`${on ? "open" : "close"}`} ``, `<p>{{ draft: "Draft", live: "Live" }[status]}</p>`,
+    `<p>{["Draft", "Live"][i]}</p>`, `<p>{[...["save"]]}</p>`, `<p>{(x, "save")}</p>`, `<p>{await "save"}</p>`, `` const label = `${on ? "Saved" : x}` ``, and two of these inside each other;
   - under a name that shows text: `metadata = { title: "Save" }`, `{ title: { default: "Save" } }`, `const entries = [{ label: "Home" }]`, `document.title = "Lưu"`, `class A { label = "Save" }`;
   - a phrase: `return "Save product"`, `const sizes = ["Small size"]`, `<VariantPicker sizes={["Small size"]} />`, `product.style = "Modern look"`, `const transform = (row) => "Draft saved"`, `{ "Product name": p.name }`, `` toast(`Saved ${n} products`) ``, `"A new product"`, `"I agree"`;
   - an accented letter: `` type T = `Mới ${string}` ``, `class A { #tên = 1 }`, `new Error("Lưu thất bại")`, `console.log("Lưu")`, `x === "Đã đăng"`, `{ "Đã đăng": 1 }`, `/Lưu/`, `type T = "Mới"`, `before:content-['Mới']`, and `const x = "Mới"` with the accents typed as separate characters (NFD).
 
   The accent check fails for `content: "Mới"`, `@apply before:content-['Mới']` and `suffix: " bước"` in a `.css` file.
 - EC16: `pnpm lint` accepts "DSeller", "VI", "EN", `className={cn("flex p-2")}`, `const base = "flex p-2"`, `{ title: "text-lg" }`, `event.key !== "Escape"`, `["Escape", "Enter"]`, `new Error("No files")`, `super("API answered 500")`,
-  `"Content-Type"`, `"PUT"`, `` `Bearer ${t}` ``, `"PRODUCT_NOT_FOUND"`, `"Asia/Ho_Chi_Minh"`, `{formatDate(d, "short")}`, an SVG path, an import path, `&nbsp;`, a comment in Vietnamese, `messages.home.title`, and QA's client as a whole.
+  `"Content-Type"`, `"PUT"`, `` `Bearer ${t}` ``, `"PRODUCT_NOT_FOUND"`, `"Asia/Ho_Chi_Minh"`, `{formatDate(d, "short")}`, an SVG path, an import path, `&nbsp;`, a comment in Vietnamese, `messages.home.title`, and QA's client as a whole. Also `new Error("No product " + id)`, `{["new", "old"].includes(s) && <b>{x}</b>}`, `{["home", "menu"].map((key) => <b key={key}>{messages[key]}</b>)}`,
+  `{kind === "a" && x}` and `{messages.status[state ?? "draft"]}`.
   The accent check accepts a CSS comment in Vietnamese, `"Be Vietnam Pro"` and `"\201C"`.
 - EC17: The colour check accepts "kem tan nhanh" and "a white background" in the message files, still reports `#fff` there, and still reports `tan` in
   any other file, also `other/vi.json`.
@@ -278,6 +290,8 @@ text must think of that. E17 must keep the `Cache-Control` header when it choose
 - EC22: On every page and the not-found page, in both languages, every shown text comes from the message file of that language. The test fails when a page shows `const state = "saved"`.
 - EC23: A new page, such as `src/app/[language]/san-pham/[id]/page.tsx`, that is not in the list of the browser test makes `pnpm test` fail, and the message names
   `/san-pham/[id]`. The same happens for a page in a folder such as `(nhom)`, and for a page in the list that no longer exists.
+- EC24: (after QA's B3) With a slow server, the seller presses "EN" on the not-found page and at once follows the link to the home page. The choice is stored. The home page that was already loading may still be
+  Vietnamese; after a reload or the next complete load it is English. From a normal page, the same steps end in English by themselves.
 
 ## Implementation notes
 Built as designed in T1 to T5. Small additions:
@@ -316,6 +330,17 @@ For QA:
   - **R2**, `apps/web/checks/no-interface-text.mjs:114`, fixed in `857dcaa`, a design gap: phrases that start with "A" or "I", such as "A new product" and "I agree", were missed,
     and the limits did not name them. They are now in the design and EC15.
 - **Check of the fix:** the SA read `857dcaa` and reran `pnpm lint`, the 501 web unit tests, the new code forms, and the 12 browser tests of the two changed files.
+- **After QA, fix round 1** on 2027-01-01, open until Dev's fix is checked:
+  - **B1, design gap and code bug:** the design named the kinds of expression as a list of examples, and `possibleTexts` followed that list but not the inside of a template. **Decision:** the rule now follows
+    the value of an expression, with one written rule for what is a value and what is not.
+  - **B2, same cause:** fixed with B1, not made a limit.
+  - **B3, design gap:** fixed with `keepalive: true`. Tried with a server that needs 2 seconds: three of three choices were lost without it and stored with it.
+  - **False alarm `new Error("No product " + id)`:** fixed, because its template form was already accepted. `invariant(...)`, `logger.error(...)` and `"GET /products"` stay false alarms:
+    DSeller uses none of them yet, and one line with a reason solves it.
+  - **Tried by the SA** in a copy: 26 kinds of expression, alone in nine places and nested in each other, 1,532 forms in all. The present rule misses 1,042, the new one none. 27 forms of
+    ordinary code gave no false alarm, and all examples of the rule's test and `pnpm lint` passed.
+- **CI evidence**, run 53160858250 on draft pull request 5 (code of `857dcaa`), reported by the lead: lint, Go tests, 501 web unit tests, 81 browser tests without a flaky or skipped one, and the scan
+  passed. `/vi` and `/en` are static pages. SonarQube: gate passed, 98.9 % coverage of new code, no issue and no security hotspot.
 - **Rerun by the SA** on `bd8ff6f`: `pnpm lint`, 497 web unit tests with coverage (97 % of lines), 81 browser tests with the production build, and `pnpm audit` (no known
   vulnerabilities). About 90 new code forms against the lint rule; both fixes were tried in a copy with all examples of the rule's test. Not rerun: Go tests (no Go code
   changed), `pnpm dev`, and breaking real files for the other checks.
@@ -338,14 +363,59 @@ For QA:
 ## Test results
 (QA)
 
+**Round 1: fail**, because of AC7 (B1, B2). Everything a seller sees passes. Tested on 2027-01-01 at `857dcaa`, in Chromium, against the production build.
+- **Commands, all passed:** `pnpm lint`, `pnpm test` (501 web unit tests; the Go results came from Go's test cache), `pnpm build`, `pnpm test:e2e` (81 browser tests).
+- **Tests that fail when the code breaks:** QA broke the switch, proxy, route, default language and not-found page in 16 ways; the unit tests caught all 16.
+- **Not tested:** Safari, Firefox, a real phone, a screen reader, and production over https. Waiting for CI: GitHub Actions and SonarQube.
+
+"Own script" is a QA browser script outside the repository. "Real file" means that QA put the problem in `apps/web`, ran the command and restored the file.
+
 | ID | Result | Evidence |
 |---|---|---|
+| AC1 | pass | EC1 |
+| AC2 | pass | Own script: every text under Scope compared in both languages on both pages, with title, page description and the names in the accessibility tree |
+| AC3 | pass | `language-switch.spec.ts`; own script closed and reopened a real browser profile: still English. Cookie: 365 days, `HttpOnly`, `SameSite=Lax`. See B3 for a slow server |
+| AC4 | pass | EC3, EC4 |
+| AC5 | pass | EC2 |
+| AC6 | pass | EC14. Waiting for CI for the run in GitHub Actions; the workflow contains the command |
+| AC7 | **fail** | Every form of EC15 and every accented letter tried is found, and EC22 and EC23 pass. But the rule misses two forms that the limits do not list: B1 and B2 |
+| AC8 | pass | EC12; the accessibility tree shows the group "Ngôn ngữ" or "Language" and "pressed" on one button. No screen reader was used |
+| EC1 | pass | `language.spec.ts` with browser language en-US; request with `Accept-Language: en` |
+| EC2 | pass | Requests with all seven values: 200 and `lang="vi"`; `language.spec.ts` |
+| EC3 | pass | Requests without scripts for `/` and `/khong-co` in both languages: `lang`, title, description, all texts and `aria-label`s right; 200 and 404 |
+| EC4 | pass | Requests for all eight addresses in both languages: 404 with the complete DSeller page |
+| EC5 | pass | `language-switch.spec.ts`; own script in a normal browser window. Chromium restored a plain test page from its back/forward memory, but no DSeller page, and named `no-store` as the reason. Over https not tested |
+| EC6 | pass | Own script: the stale tab followed a link and was completely English; also two tabs pressed at the same moment |
+| EC7 | pass | `counts the last press, also in a tab that still shows the old language` |
+| EC8 | pass | Own script: five orders of quick presses; page, selected button and cookie agree, also after a reload. Presses during a running one are ignored, so EN then VI ends in English |
+| EC9 | pass | `language-switch.spec.ts`; own script: text and cookie unchanged, works again. Also with an answer 500. Connection lost before the reload: seen in the paper check of the prototype only |
+| EC10 | pass | Requests with no, empty, `EN`, `fr` and a line break as value, and a wrong name: 400 without cookie |
+| EC11 | pass | `keeps the language after a reload, a link and reopening the browser` starts on `/khong-co` |
+| EC12 | pass | `switches by keyboard...`, `shows a focus mark on every element`, phone menu tests of `layout.spec.ts`; screenshot of the focus mark on "EN" at 375 px |
+| EC13 | pass | `layout.spec.ts`, `not-found.spec.ts`, `accessibility.spec.ts`; own script: four widths, two pages, two languages, no scroll and no axe violation |
+| EC14 | pass | Real files: all failing cases name language and key (a double key names only the language); CRLF, `404` as key and `\u00a0` are accepted |
+| EC15 | pass | Real files: each of the 32 code examples is reported by ESLint on its own line, and `pnpm lint` fails. The accent check names all three `.css` forms with file and line |
+| EC16 | pass | Real file: no false alarm on the examples. `api-client.txt` passes in the unit test. Other ordinary code: see the remarks below |
+| EC17 | pass | Real files: both phrases accepted, `i18n/en.json:19 hex colour: #fff` and `other/vi.json:2 colour name: tan` reported |
+| EC18 | pass | Own script: only Be Vietnam Pro was drawn and only `localhost` was asked, both pages and languages |
+| EC19 | pass | `layout.spec.ts`; own script in headless mode in both languages, and in a normal window in Vietnamese: no message |
+| EC20 | pass | `works again after 10 seconds without an answer`, which really waits |
+| EC21 | pass | By hand with a slowed server: the reload was stopped and the page and typed text stayed. A press after about 2.4 s was ignored. After 10 s EN worked; in a second run VI worked and stayed after a reload |
+| EC22 | pass | Real file: the home page with `const state = "saved"` made the test fail with "saved" in both languages |
+| EC23 | pass | Real files: `/san-pham/[id]`, a page in `(nhom)` and a page that no longer exists were named |
+
+Remarks, no bugs:
+- `pnpm dev` shows both pages in both languages, with 200 and 404.
+- **False alarms in ordinary code:** `new Error("No product " + id)`, `invariant(ok, "No provider found")`, `logger.error("API call failed")`, `"GET /products"`. Other kinds of ordinary code gave none.
 
 ## Bugs
 (QA)
 
 | ID | Severity | Steps, expected, actual | State |
 |---|---|---|---|
+| B1 | major | **Steps:** on a page, write `` <p>{`${n} ${n === 1 ? "product" : "products"}`}</p> `` or `` <a aria-label={`${on ? "open" : "close"}`} /> ``, then run `pnpm lint`. **Expected:** it fails: the design says that the rule looks through conditions and templates, and no limit names this form. **Actual:** it passes, also with "Saved" and under `const label`. Cause: `possibleTexts` in `apps/web/checks/no-interface-text.mjs` does not look into the `${...}` of a template. It is the usual way to write a plural. The browser test finds it only when the page shows it as it opens | open |
+| B2 | minor | **Steps:** write `<p>{{ draft: "Draft", live: "Live" }[status]}</p>` or `<p>{["Draft", "Live"][i]}</p>`, then run `pnpm lint`. **Expected:** it fails, as any text in `{...}` between tags, or the limits name this form. **Actual:** it passes | open |
+| B3 | minor | **Steps:** the server needs 2 s for `POST /language`. On `/khong-co` press EN and at once the link to the home page. **Expected:** English, the last choice. **Actual:** the home page is Vietnamese and nothing is stored, because the full page load cancels the request. From the home page, where a link does not load the page completely, it works. `keepalive: true` on the request may solve it (not tried) | open |
 
 ## Discussion
 
@@ -364,3 +434,6 @@ For QA:
 - Build round 2, SA to Dev: the application code is fine. Two required changes in the text check: accents in a template type and in a private name (R1), and phrases that start with "A" or "I" (R2). EC15 gains four examples.
 - Build round 2, Dev to SA: R1, R2 and both optional remarks are done in `857dcaa`; 501 unit and 81 browser tests pass.
 - Build round 2, SA to Dev: approved at `857dcaa`; R1 and R2 are fixed.
+- Verify round 1, QA to SA: fail on AC7, everything a seller sees passes. B1 (major): the lint rule misses a text inside `${...}` in a template, the usual way to write a plural. B2 (minor): it misses a text picked from an object or list. B3 (minor): following a link while the language is being stored can lose the choice. CI and SonarQube passed with 98.9 % coverage of new code.
+- Verify round 1, SA to QA and Dev: all three bugs are fixed now. The lint rule follows the value of an expression however deep, tried with 1,532 nested forms without a miss; the language request survives leaving the page (EC24). The PO must confirm the exact wording of one limit, and EC24.
+- Verify round 1, PO to SA: both points accepted. With a slow server, one page in the old language is fine, but the choice must never be lost.
