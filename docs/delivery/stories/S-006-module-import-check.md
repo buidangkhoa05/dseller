@@ -4,11 +4,11 @@ title: "S-006: module rules are checked automatically"
 description: A forbidden import between backend modules fails the checks instead of depending on a reviewer.
 tags: [delivery, e01]
 status: draft
-x-dseller-state: building
+x-dseller-state: testing
 x-dseller-epic: E01
 x-dseller-depends-on: []
 x-dseller-branch: "story/s-006-module-import-check"
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T21:50:27Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T21:51:58Z" }
 ---
 
 # S-006: module rules are checked automatically
@@ -19,7 +19,7 @@ generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T21:50:27Z" }
 - [x] PO and SA agreed
 - [x] Dev: analysed, questions answered, approach confirmed by SA
 - [x] Dev: implemented, checks pass
-- [ ] SA: one full code review done, required changes fixed, approved
+- [x] SA: one full code review done, required changes fixed, approved
 - [ ] QA: all criteria and edge cases pass
 - [ ] PO: accepted
 - [ ] Lead: checks rerun, branch pushed, pull request opened
@@ -137,7 +137,8 @@ rules are changed on purpose.
 
 ## SA review
 
-- **Commit reviewed:** `41e0f1e980b7b48c19387f550df7d5b285938f95`, with the code in `19bb969`. The check matches the
+- **Approved:** `94b2b85f5a1724414bdfb48fae39b08255707038`, after R1.
+- **Full review of:** `41e0f1e980b7b48c19387f550df7d5b285938f95`, with the code in `19bb969`. The check matches the
   design, and its rules and messages are right.
 - **Tried in a container, on a copy:**
   - Real violations in `platform`, directly in `internal/` and below `cmd/server` were reported in one run; the same
@@ -146,8 +147,9 @@ rules are changed on purpose.
     are not seen by the check, but Go refuses to build them.
   - Seven deliberate faults in the check each made its tests fail.
 - **Required changes and result:**
-  - R1, open: `imports_test.go` has 477 lines, and the rules and the check sit between and below the test tables.
+  - R1, fixed in `94b2b85`: `imports_test.go` had 477 lines, and the rules and the check sat between and below the test tables.
     Split it as described in the design, moving code only. The SA's brief had asked for one file.
+    Compared line by line: only the header of the second file is new, and the same 43 tests pass.
 - **Optional remarks left open:** none.
 - **Known limits, accepted:** two ways around the check work, and both are deliberate and visible in a pull request: a
   symbolic link to a folder outside `apps/api`, and a second Go module outside `apps/api` added with `replace` in

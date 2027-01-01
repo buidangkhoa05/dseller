@@ -4,7 +4,7 @@ title: Delivery status
 description: What the agent team is doing now, the story board, and what waits for the owner.
 tags: [delivery, status]
 status: stable
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T21:50:13Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T21:52:56Z" }
 ---
 
 # Delivery status
@@ -15,8 +15,8 @@ results and discussion. See [how the team works](../decisions/0010-agent-deliver
 ## Now
 
 - **Active story:** [S-006](./stories/S-006-module-import-check.md) on branch `story/s-006-module-import-check`
-- **Step:** Dev is splitting one long test file in S-006, as the SA asked
-- **Next:** the SA checks it, then QA tests
+- **Step:** QA is testing S-006
+- **Next:** the PO checks the evidence
 
 ## Board
 
@@ -27,7 +27,7 @@ results and discussion. See [how the team works](../decisions/0010-agent-deliver
 | [S-003: Vietnamese and English interface](./stories/S-003-vietnamese-and-english.md) | E01 | done | S-002 | [pull request 5](https://github.com/buidangkhoa05/dseller/pull/5) |
 | [S-004: one API contract for Go and TypeScript](./stories/S-004-api-contract.md) | E01 | done | - | [pull request 6](https://github.com/buidangkhoa05/dseller/pull/6) |
 | [S-005: the web app calls the API](./stories/S-005-web-calls-api.md) | E01 | done | S-003, S-004 | [pull request 7](https://github.com/buidangkhoa05/dseller/pull/7) |
-| [S-006: module rules are checked automatically](./stories/S-006-module-import-check.md) | E01 | building | - | |
+| [S-006: module rules are checked automatically](./stories/S-006-module-import-check.md) | E01 | testing | - | |
 | [S-007: migrations at startup and background jobs](./stories/S-007-startup-migrations-and-jobs.md) | E01 | draft | - | |
 | [S-008: jobs survive errors and restarts](./stories/S-008-job-retry-and-recovery.md) | E01 | draft | S-007 | |
 | [S-009: the backend stores files in object storage](./stories/S-009-object-storage-adapter.md) | E01 | draft | - | |
@@ -53,6 +53,8 @@ The plan lists the known
 
 Newest first, one line per step.
 
+- 2027-01-01T21:52:56Z: the SA approved S-006; QA testing started
+- 2027-01-01T21:51:36Z: Dev split the file in S-006; SA checking it
 - 2027-01-01T21:50:13Z: the SA reviewed S-006 and asked to split one long file; no change in behaviour
 - 2027-01-01T21:47:33Z: Dev finished S-006; SA review started
 - 2027-01-01T21:43:38Z: the SA closed the gaps Dev found; Dev building S-006
