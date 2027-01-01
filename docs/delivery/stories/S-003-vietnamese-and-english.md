@@ -4,11 +4,11 @@ title: "S-003: Vietnamese and English interface"
 description: Sellers use the interface in Vietnamese by default and can switch to English.
 tags: [delivery, e01]
 status: draft
-x-dseller-state: building
+x-dseller-state: testing
 x-dseller-epic: E01
 x-dseller-depends-on: [S-002]
 x-dseller-branch: "story/s-003-vietnamese-and-english"
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T16:08:53Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T16:11:34Z" }
 ---
 
 # S-003: Vietnamese and English interface
@@ -329,7 +329,7 @@ For QA:
 
 ## SA review
 - **Commit reviewed:** `bd8ff6f`, range `16d1f64..bd8ff6f`. Two changes were required, R1 and R2.
-  **Approved at `857dcaa`** on 2027-01-01, before CI ran.
+  Approved at `857dcaa` on 2027-01-01, before CI ran. QA then found B1 to B3; for the final approval see "After QA" below.
 - **Required changes and result:**
   - **R1**, `apps/web/checks/no-interface-text.mjs:93` and `:97`, fixed in `857dcaa`: the rule missed an accented letter in a type made from a template
     (`` type T = `Mới ${string}` ``) and in a private name (`#tên`). AC7 promises every accented letter in the code. The rule now reads
@@ -337,7 +337,7 @@ For QA:
   - **R2**, `apps/web/checks/no-interface-text.mjs:114`, fixed in `857dcaa`, a design gap: phrases that start with "A" or "I", such as "A new product" and "I agree", were missed,
     and the limits did not name them. They are now in the design and EC15.
 - **Check of the fix:** the SA read `857dcaa` and reran `pnpm lint`, the 501 web unit tests, the new code forms, and the 12 browser tests of the two changed files.
-- **After QA, fix round 1** on 2027-01-01, open until Dev's fix is checked:
+- **After QA, fix round 1:** fixed in `9b24d21` (B1, B2, false alarm) and `c14ac14` (B3). **Approved at `c14ac14`** on 2027-01-01, no required changes. CI has not run on it yet.
   - **B1, design gap and code bug:** the design named the kinds of expression as a list of examples, and `possibleTexts` followed that list but not the inside of a template. **Decision:** the rule now follows
     the value of an expression, with one written rule for what is a value and what is not.
   - **B2, same cause:** fixed with B1, not made a limit.
@@ -346,6 +346,11 @@ For QA:
     DSeller uses none of them yet, and one line with a reason solves it.
   - **Tried by the SA** in a copy: 26 kinds of expression, alone in nine places and nested in each other, 1,532 forms in all. The present rule misses 1,042, the new one none. 27 forms of
     ordinary code gave no false alarm, and all examples of the rule's test and `pnpm lint` passed.
+  - **Checked in the fix:** the SA read both commits and reran `pnpm lint`, 925 web unit tests with coverage, all 82 browser tests with the production build, and the 1,532 forms
+    against the committed rule: none missed, no false alarm. Dev also found `{...["save"]}` between tags, which the rule now reads. Not rerun: Go tests, because no Go code changed.
+  - **Browser test for EC24:** reliable enough for CI. All nine switch tests passed six times each with eight running at once. The test fails only when the next page needs more than 3 seconds to
+    load. Its slow server uses a free port of this computer, and is stopped also when the test fails.
+  - **925 unit tests:** the whole run took 8.5 seconds. Most are combinations of two short lists, and a failed one names the kind of expression, the place and the exact code.
 - **CI evidence**, run 53160858250 on draft pull request 5 (code of `857dcaa`), reported by the lead: lint, Go tests, 501 web unit tests, 81 browser tests without a flaky or skipped one, and the scan
   passed. `/vi` and `/en` are static pages. SonarQube: gate passed, 98.9 % coverage of new code, no issue and no security hotspot.
 - **Rerun by the SA** on `bd8ff6f`: `pnpm lint`, 497 web unit tests with coverage (97 % of lines), 81 browser tests with the production build, and `pnpm audit` (no known
@@ -444,3 +449,5 @@ Remarks, no bugs:
 - Verify round 1, QA to SA: fail on AC7, everything a seller sees passes. B1 (major): the lint rule misses a text inside `${...}` in a template, the usual way to write a plural. B2 (minor): it misses a text picked from an object or list. B3 (minor): following a link while the language is being stored can lose the choice. CI and SonarQube passed with 98.9 % coverage of new code.
 - Verify round 1, SA to QA and Dev: all three bugs are fixed now. The lint rule follows the value of an expression however deep, tried with 1,532 nested forms without a miss; the language request survives leaving the page (EC24). The PO must confirm the exact wording of one limit, and EC24.
 - Verify round 1, PO to SA: both points accepted. With a slow server, one page in the old language is fine, but the choice must never be lost.
+- Verify round 1, Dev to SA: fixed in `9b24d21` (B1, B2, one false alarm) and `c14ac14` (B3), 925 unit and 82 browser tests pass. EC24 now has a browser test with a slow server in front of the app.
+- Verify round 1, SA to Dev and QA: fix approved at `c14ac14` with no required changes.
