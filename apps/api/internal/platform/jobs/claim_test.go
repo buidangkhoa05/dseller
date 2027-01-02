@@ -159,7 +159,7 @@ func TestClaimSurvivesAFailedRenewal(t *testing.T) {
 		"connections busy": {
 			openPool: openSmallPool,
 			fail: func(t *testing.T, _ *dbtest.Proxy, _, runnerPool *pgxpool.Pool, _ int64) func() {
-				return takeAllConnections(t, runnerPool)
+				return takeConnections(t, runnerPool, runnerPool.Config().MaxConns)
 			},
 		},
 	}
@@ -219,11 +219,11 @@ func openSmallPool(t *testing.T, url string) *pgxpool.Pool {
 	return pool
 }
 
-func takeAllConnections(t *testing.T, pool *pgxpool.Pool) (giveBack func()) {
+func takeConnections(t *testing.T, pool *pgxpool.Pool, count int32) (giveBack func()) {
 	t.Helper()
 
 	var taken []*pgxpool.Conn
-	for range pool.Config().MaxConns {
+	for range count {
 		conn, err := pool.Acquire(context.Background())
 		if err != nil {
 			t.Fatal(err)
@@ -795,4 +795,52 @@ func TestJobsOfTheFirstVersionRun(t *testing.T) {
 	if want := []string{"later", "running", "waiting"}; !slices.Equal(got, want) || len(ran) != 0 {
 		t.Errorf("the jobs %q ran, want %q", got, want)
 	}
+}
+
+// Without new connections, every query would use up its whole time on a dead one, and there
+// are more of them than tries.
+func TestDeadConnectionsCostNoClaim(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	pool := newDatabase(t)
+	proxy := dbtest.NewProxy(t, pool)
+	runnerPool := openAgain(t, proxy.URL)
+	held := newHeldJob()
+	handlers := handlersFor(held.ignoreContext)
+	const dueJob = jobs.Type[string]("test.due")
+	jobs.Handle(handlers, dueJob, succeed)
+
+	const interval = time.Second
+	startRunnerWith(t, runnerPool, handlers, jobs.Times{
+		Lease: 5 * interval, RenewInterval: interval, RenewLimit: interval, ClaimLimit: interval,
+	})
+
+	running := mustAdd(t, pool, simpleJob, "data")
+	handlerCtx := <-held.started
+	t.Cleanup(func() { held.finish <- nil })
+
+	// The transaction gets a new connection, because the test holds all idle ones.
+	giveBack := takeConnections(t, runnerPool, 5)
+	proxy.SilenceOpenConnections()
+	tx, err := runnerPool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	giveBack()
+	inTransaction := mustAdd(t, tx, dueJob, "data")
+	waitForState(t, pool, mustAdd(t, pool, dueJob, "data"), "succeeded")
+
+	if handlerCtx.Err() != nil {
+		t.Error("the running job was cancelled")
+	}
+
+	requireAttemptNumber(t, pool, running, 1)
+
+	if err := tx.Commit(ctx); err != nil {
+		t.Errorf("the transaction was cut off: %v", err)
+	}
+
+	waitForState(t, pool, inTransaction, "succeeded")
 }

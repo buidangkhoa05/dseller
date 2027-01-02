@@ -22,6 +22,9 @@ type Proxy struct {
 	target     string
 	silent     atomic.Bool
 	unanswered atomic.Pointer[string]
+
+	opened atomic.Int64 // number of the latest connection
+	dead   atomic.Int64 // the connections up to this number are silent for good
 }
 
 // NewProxy starts a proxy to the pool's database. It ends with the test.
@@ -52,6 +55,10 @@ func NewProxy(t *testing.T, pool *pgxpool.Pool) *Proxy {
 // connection, or forward it again.
 func (p *Proxy) SetSilent(silent bool) { p.silent.Store(silent) }
 
+// SilenceOpenConnections makes the connections of this moment silent for good, without
+// closing them. New ones work, as after a short failure of the network.
+func (p *Proxy) SilenceOpenConnections() { p.dead.Store(p.opened.Load()) }
+
 // LoseAnswersTo forwards the queries that contain this text, but drops the answers to them,
 // and all later answers on the same connection. An empty text ends this for the
 // connections that have not lost any. Open the client's pool with
@@ -72,8 +79,9 @@ func (p *Proxy) accept(listener net.Listener) {
 			continue
 		}
 
-		answers := &gate{proxy: p, to: client}
-		queries := &gate{proxy: p, to: server, answers: answers}
+		number := p.opened.Add(1)
+		answers := &gate{proxy: p, number: number, to: client}
+		queries := &gate{proxy: p, number: number, to: server, answers: answers}
 
 		go forward(queries, client, server)
 		go forward(answers, server, client)
@@ -90,13 +98,14 @@ func forward(through *gate, from, to net.Conn) {
 // shut, because the rest of the conversation would make no sense.
 type gate struct {
 	proxy   *Proxy
+	number  int64 // of the connection
 	to      io.Writer
 	answers *gate // the other direction, for the queries of the client
 	shut    atomic.Bool
 }
 
 func (g *gate) Write(data []byte) (int, error) {
-	if g.proxy.silent.Load() {
+	if g.proxy.silent.Load() || g.number <= g.proxy.dead.Load() {
 		g.shut.Store(true)
 	}
 

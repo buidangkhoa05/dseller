@@ -94,14 +94,27 @@ func (q queue) acquire(taking context.Context, deadline time.Time) (conn *pgxpoo
 	return nil, errStopped
 }
 
-// limited runs a query with a deadline.
+// limited runs a query with a deadline. If that ends it, the connections may be dead
+// without being closed, and pgx would find out one at a time. So it replaces them all;
+// those in use are only closed when they are given back.
 func (q queue) limited(
 	parent context.Context, deadline time.Time, query func(context.Context) error,
 ) error {
 	ctx, cancel := context.WithDeadline(parent, deadline)
 	defer cancel()
 
-	return query(ctx)
+	err := query(ctx)
+	if !hasAnswer(err) && errors.Is(ctx.Err(), context.DeadlineExceeded) {
+		q.pool.Reset()
+	}
+
+	return err
+}
+
+// hasAnswer says whether the database did what it was asked, also if it found no job.
+func hasAnswer(err error) bool {
+	return err == nil || errors.Is(err, pgx.ErrNoRows) || errors.Is(err, errNotHeld) ||
+		errors.Is(err, errStopped)
 }
 
 // failInterrupted ends one job whose last claim ran out.
