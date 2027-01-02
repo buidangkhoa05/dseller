@@ -8,7 +8,7 @@ x-dseller-state: testing
 x-dseller-epic: E01
 x-dseller-depends-on: []
 x-dseller-branch: "story/s-009-object-storage-adapter"
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T07:43:43Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T08:03:34Z" }
 ---
 
 # S-009: the backend stores files in object storage
@@ -20,7 +20,7 @@ generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T07:43:43Z" }
 - [x] Dev: analysed, questions answered, approach confirmed by SA
 - [x] Dev: implemented, checks pass
 - [x] SA: one full code review done, required changes fixed, approved
-- [ ] QA: all criteria and edge cases pass
+- [x] QA: all criteria and edge cases pass
 - [ ] PO: accepted
 - [ ] Lead: checks rerun, branch pushed, pull request opened
 - [ ] CI passed
@@ -313,12 +313,61 @@ for reads) and got tests. Now each one makes a test fail. Without the 30 s limit
 
 | ID | Result | Evidence |
 |---|---|---|
+| AC1 | pass | `TestSavedFileIsReadBack`, from 0 bytes to 16 MiB; by hand also a complete exchange over `https` |
+| AC2 | pass | `TestDelete` for `ErrNotFound`; EC9 and EC12 for the other errors |
+| AC3 | pass | `TestDelete` |
+| AC4 | pass | `TestNoAccessWithoutCredentials`: 403 |
+| AC5 | pass | By hand with the real limits: EC9, EC13, EC14, EC26 |
+| AC6 | pass | The real server program: EC15, EC17, EC18. Its log never had the secret key |
+| AC7 | pass | EC20, EC34. CI run 53267894607 passed with the storage tests |
+| AC8 | pass | `TestSavedFileIsReadBack/largest_allowed`, EC23 |
+| EC1 | pass | `TestSavedFileIsReadBack`, `TestSaveRefusesWithoutARequest` |
+| EC2 | pass | `TestReadRefusesATooLargeFile`; `TestReadNeverReturnsAShortenedFile` states the size without sending content |
+| EC3 | pass | `TestSaveRefusesWithoutARequest/no_type` |
+| EC4 | pass | `TestKeys` |
+| EC5 | pass | `TestSavingAgainReplacesTheFile` |
+| EC6 | pass | `TestManyFilesAtOnce` with `-race` |
+| EC7 | pass | `TestBrokenSaveLeavesTheEarlierFile` |
+| EC8 | pass | `TestReadNeverReturnsAShortenedFile` |
+| EC9 | pass | By hand, real limits, save of 10 MB, read and delete: refused and unknown name at once, no answer 4.1 to 4.2 s, silent 5.1 to 5.2 s, also with `https` |
+| EC10 | pass | `TestErrorAnswerOfS3IsNotRepeatedOrFollowed` |
+| EC11 | pass | `TestAnswerOfAnotherServer` |
+| EC12 | pass | `TestMissingBucketIsNotAMissingFile` |
+| EC13 | pass | By hand: save, read and delete with a slow answer, a read of slow content and a save at 256 KiB/s all stopped after 30.0 to 30.1 s |
+| EC14 | pass | `TestCancelledBeforeTheOperation`, `TestCallerEndsARunningOperation` |
+| EC15 | pass | The server program with each of the five missing and empty: exit 1 and, for example, `S3_REGION is not set` |
+| EC16 | pass | `TestNewRefusesAnEndpoint` |
+| EC17 | pass | `TestWrongSecretKeyIsNotShown`, `TestSecretIsNeverPrinted` |
+| EC18 | pass | Server started with the storage container stopped: `/readyz` gave 200, also after storage started and while it was paused |
+| EC19 | pass | `TestNoAccessWithoutCredentials` |
+| EC20 | pass | Three pairs of `pnpm test`, without cached Go results and with only the ports overridden: 6 of 6 passed, up to 131 connections seen. Same buckets before and after; the file in `dseller-images` was unchanged |
+| EC21 | pass | `TestAnswerOfAnotherServer`; by hand the port of the storage console |
+| EC22 | pass | `TestSaveRefusesWithoutARequest`, `TestSavedFileIsReadBack`, `TestRefusedSaveLeavesTheEarlierFile` |
+| EC23 | pass | `TestRefusedSaveLeavesTheEarlierFile` |
+| EC24 | pass | `TestReadNeverReturnsAShortenedFile`, `TestSavedFileIsReadBack/nil_content` |
+| EC25 | pass | `TestReadDuringSavesGivesOneWholeVersion` |
+| EC26 | pass | By hand, `docker pause` halfway through a 10 MB save and a 10 MB read, and before a delete: errors 5.2 to 5.5 s after the pause, the earlier file unchanged, and the same store worked again afterwards. Silence before the answer: `TestServerGoesSilent` |
+| EC27 | pass | By hand: 16 MiB at 1 MiB/s took 16.5 s, for a save and for a read |
+| EC28 | pass | `TestCallerEndsARunningOperation` |
+| EC29 | pass | `TestErrorAnswerOfS3IsNotRepeatedOrFollowed` |
+| EC30 | pass | `TestKeyThatStartsAnotherKey` |
+| EC31 | pass | `TestNoAccessWithoutCredentials/delete` |
+| EC32 | pass | `TestStoreNeverPrintsTheSecret`, `TestSecretIsNeverPrinted` |
+| EC33 | pass | `TestRunReportsStartupFailures`; it fails when `start` leaves out a storage setting |
+| EC34 | pass | `pnpm dev` started storage and the web app reached the API; `pnpm test:e2e`: 156 passed; CI passed; `pnpm contract:generate` started no other service |
+| EC35 | pass | By hand: a test that failed and one that panicked both left no bucket |
+| EC36 | pass | Two first runs: one ended with "Conflict", the other passed; the next runs passed and no `test-...` bucket was left |
+
+- **Verdict: pass**, tested at `ab23960`.
+- **Checks:** `pnpm lint`, `pnpm build`, `pnpm test` and `pnpm test:e2e` passed. `pnpm lint` and `pnpm test` also passed with the test that QA added.
+- **Broken on purpose in a copy, 19 changes:** the tests noticed 16. Not noticed: certificates not checked (`TestServerWithAnUnknownCertificateIsRefused` added, in `59f95b4`), a proxy from the
+  environment, and a bucket kept after a failed test. The last two have no test; the code is right.
+- **Not tested:** storage servers other than Silo, and a certificate from a public authority. No criterion asks for them.
 
 ## Bugs
 (QA)
 
-| ID | Severity | Steps, expected, actual | State |
-|---|---|---|---|
+None found.
 
 ## Discussion
 
@@ -342,3 +391,4 @@ for reads) and got tests. Now each one makes a test fail. Without the 30 s limit
 - Build round 2, Dev to SA: T1 to T5 built. Two runs of `pnpm test` at once fail in `jobs` with too many PostgreSQL connections, also with the code before S-009; the SA decides (AC7).
 - Review, SA to Dev: three required changes (R1 to R3), none in the store itself. Two test runs need more PostgreSQL connections; the hang Dev saw comes from `dbtest` and is older than S-009.
 - Review, SA to Dev and QA: R1 to R3 are fixed, and the code is approved at `6980f7d`. QA can start.
+- Test, QA to SA and PO: passed, no bug found. One test added, for a server with an unknown certificate.

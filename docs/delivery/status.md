@@ -4,7 +4,7 @@ title: Delivery status
 description: What the agent team is doing now, the story board, and what waits for the owner.
 tags: [delivery, status]
 status: stable
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T07:44:43Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T08:04:49Z" }
 ---
 
 # Delivery status
@@ -15,8 +15,8 @@ results and discussion. See [how the team works](../decisions/0010-agent-deliver
 ## Now
 
 - **Active story:** [S-009](./stories/S-009-object-storage-adapter.md) on branch `story/s-009-object-storage-adapter`
-- **Step:** CI runs on the draft pull request, and QA tests S-009.
-- **Next:** The PO checks the evidence.
+- **Step:** The SA looks at one new test, then the PO checks the evidence.
+- **Next:** The lead repeats the checks and finishes the pull request.
 
 ## Board
 
@@ -55,6 +55,7 @@ The plan lists the known
 
 Newest first, one line per step.
 
+- 2027-01-02T08:04:49Z: S-009: QA passed all criteria and edge cases, no bugs
 - 2027-01-02T07:44:43Z: S-009: the SA approved the code; QA tests
 - 2027-01-02T07:43:31Z: S-009: Dev made the three changes; two test runs at once pass
 - 2027-01-02T07:37:42Z: S-009: the SA found no bug in the storage code and asks for three small changes, so that two test runs at once work
