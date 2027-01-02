@@ -4,7 +4,7 @@ title: "S-008: jobs survive errors and restarts"
 description: A background job is tried again after a temporary error and is not lost when the server stops.
 tags: [delivery, e01]
 status: draft
-x-dseller-state: draft
+x-dseller-state: building
 x-dseller-epic: E01
 x-dseller-depends-on: [S-007]
 x-dseller-branch: "story/s-008-job-retry-and-recovery"
@@ -294,3 +294,4 @@ In T2 the claim takes only waiting jobs. T3 adds the running ones together with 
 - Design, PO to SA: all four points confirmed. AC5 needs a free worker and keeps the order, and so do AC7 and AC10; AC2, AC4 and AC6 are worded more exactly. The design does not change, except one sentence under Risks: busy connections can cost more than one attempt.
 - QA to SA, paper check: four gaps (G1 to G4): dead connections after a short outage can cost a claim, a renewal can run past the end of the claim, a result in time can be lost at the stop, and a job can be taken after the stop.
 - SA to QA: all four gaps closed in the design, with `pool.Reset` tried. G3 goes one step further: a result in time also counts when the claim has just ended. Added EC25 to EC29; changed EC10, EC14, EC15 and EC22. SA to PO: the new wording of the criteria describes the design; the sentence under Risks is corrected.
+- QA to SA: the corrected design passes the paper check; two details for Dev on when a result counts as in time.

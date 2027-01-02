@@ -4,7 +4,7 @@ title: Delivery status
 description: What the agent team is doing now, the story board, and what waits for the owner.
 tags: [delivery, status]
 status: stable
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T01:41:13Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T01:41:51Z" }
 ---
 
 # Delivery status
@@ -15,8 +15,8 @@ results and discussion. See [how the team works](../decisions/0010-agent-deliver
 ## Now
 
 - **Active story:** [S-008](./stories/S-008-job-retry-and-recovery.md) on branch `story/s-008-job-retry-and-recovery`
-- **Step:** QA is confirming the corrected S-008 design
-- **Next:** Dev analyses S-008
+- **Step:** Dev is analysing S-008
+- **Next:** the SA answers Dev's questions, then Dev builds
 
 ## Board
 
@@ -29,7 +29,7 @@ results and discussion. See [how the team works](../decisions/0010-agent-deliver
 | [S-005: the web app calls the API](./stories/S-005-web-calls-api.md) | E01 | done | S-003, S-004 | [pull request 7](https://github.com/buidangkhoa05/dseller/pull/7) |
 | [S-006: module rules are checked automatically](./stories/S-006-module-import-check.md) | E01 | done | - | [pull request 8](https://github.com/buidangkhoa05/dseller/pull/8) |
 | [S-007: migrations at startup and background jobs](./stories/S-007-startup-migrations-and-jobs.md) | E01 | done | - | [pull request 9](https://github.com/buidangkhoa05/dseller/pull/9) |
-| [S-008: jobs survive errors and restarts](./stories/S-008-job-retry-and-recovery.md) | E01 | draft | S-007 | |
+| [S-008: jobs survive errors and restarts](./stories/S-008-job-retry-and-recovery.md) | E01 | building | S-007 | |
 | [S-009: the backend stores files in object storage](./stories/S-009-object-storage-adapter.md) | E01 | draft | - | |
 | [S-010: unsafe or oversized images are refused](./stories/S-010-image-upload-limits.md) | E01 | draft | S-009 | |
 | [S-011: two worktrees run side by side](./stories/S-011-parallel-worktrees.md) | E01 | draft | S-005, S-009 | |
@@ -55,6 +55,7 @@ The plan lists the known
 
 Newest first, one line per step.
 
+- 2027-01-02T01:41:51Z: QA agreed to the corrected S-008 design; Dev analysing
 - 2027-01-02T01:41:13Z: the SA settled all four gaps in the S-008 design and tried the riskier fixes; QA confirming
 - 2027-01-02T01:22:07Z: QA found four gaps in the S-008 design before the build; SA answering
 - 2027-01-02T01:12:02Z: the PO confirmed the S-008 design and made six criteria more exact; QA checking the design on paper
