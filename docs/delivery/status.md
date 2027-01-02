@@ -4,7 +4,7 @@ title: Delivery status
 description: What the agent team is doing now, the story board, and what waits for the owner.
 tags: [delivery, status]
 status: stable
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T06:27:51Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T06:34:16Z" }
 ---
 
 # Delivery status
@@ -15,8 +15,8 @@ results and discussion. See [how the team works](../decisions/0010-agent-deliver
 ## Now
 
 - **Active story:** [S-009](./stories/S-009-object-storage-adapter.md) on branch `story/s-009-object-storage-adapter`
-- **Step:** Dev analyses S-009 and proposes an approach.
-- **Next:** The SA confirms the approach, then Dev builds.
+- **Step:** Dev builds S-009 (tasks T1 to T5).
+- **Next:** The SA reviews the code.
 
 ## Board
 
@@ -55,6 +55,8 @@ The plan lists the known
 
 Newest first, one line per step.
 
+- 2027-01-02T06:34:16Z: S-009: the SA confirmed Dev's approach; Dev builds
+- 2027-01-02T06:31:49Z: S-009: Dev found one gap in the design (shortened files) and proposed an approach
 - 2027-01-02T06:27:51Z: S-009: PO, SA and QA agree on the design; Dev analyses
 - 2027-01-02T06:26:02Z: S-009: the PO settled the last gap
 - 2027-01-02T06:25:37Z: S-009: the SA settled three of QA's gaps; the PO decides the fourth
