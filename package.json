@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "pnpm -r --parallel run dev",
     "build": "pnpm -r run build",
-    "test": "pnpm -r run test",
+    "test": "pnpm -r --no-bail run test",
+    "test:e2e": "pnpm --filter web run test:e2e",
     "lint": "pnpm -r run lint",
     "db:up": "docker compose up -d postgres",
     "storage:up": "docker compose up -d --wait storage && docker compose run --rm storage-init",

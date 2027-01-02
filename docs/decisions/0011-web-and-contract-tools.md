@@ -4,7 +4,7 @@ title: Web test and API contract tools
 description: Vitest and Playwright for the web app, and one OpenAPI file that generates Go and TypeScript types.
 tags: [decision, tech-stack, frontend, testing, api]
 status: draft
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T12:25:48Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T12:56:31Z" }
 sources:
   - id: openapi-typescript
     resource: https://github.com/openapi-ts/openapi-typescript
@@ -14,14 +14,17 @@ sources:
 # Web test and API contract tools
 
 Chosen by the SA while planning [E01](../delivery/planning/E01.md). Not yet reviewed by the developer.
-Nothing here is in use yet; the story that adds a tool moves it to "In use".
+The story that adds a tool moves it to "In use".
 
-## Chosen
+## In use
 
 - **Web unit tests (S-001):** Vitest 5, Testing Library and happy-dom. jsdom 31 needs a newer Node.js than
   the development computer has.
 - **Browser tests (S-001):** Playwright with its own Chromium. It ran with Smart App Control on. Installed
   Microsoft Edge is the fallback if that changes.
+
+## Chosen, not in use yet
+
 - **API contract (S-004):** one OpenAPI 3.0 file, `apps/api/contract/openapi.yaml`, written by hand.
 - **Go types (S-004):** `oapi-codegen`, models only, run in the Go container. Routes stay in `net/http`.
 - **TypeScript types (S-004):** `@hey-api/openapi-ts`, types only, with an exact version because it is below 1.0.
