@@ -8,7 +8,7 @@ x-dseller-state: testing
 x-dseller-epic: E01
 x-dseller-depends-on: [S-007]
 x-dseller-branch: "story/s-008-job-retry-and-recovery"
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T04:46:15Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T05:51:40Z" }
 ---
 
 # S-008: jobs survive errors and restarts
@@ -20,7 +20,7 @@ generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T04:46:15Z" }
 - [x] Dev: analysed, questions answered, approach confirmed by SA
 - [x] Dev: implemented, checks pass
 - [x] SA: one full code review done, required changes fixed, approved
-- [ ] QA: all criteria and edge cases pass
+- [x] QA: all criteria and edge cases pass
 - [ ] PO: accepted
 - [ ] Lead: checks rerun, branch pushed, pull request opened
 - [ ] CI passed
@@ -335,14 +335,81 @@ permanent errors, and the attempts in the migration.
 ## Test results
 (QA)
 
+Tested on commit `a350ae0`, plus QA's test `b5ee52f`, on Docker Desktop for Windows. "Server" is the program built from that commit with a temporary handler and a slow endpoint, outside the repository, with the real times and its own PostgreSQL 18.
+A proxy made the database silent, closed or unable to answer. A trigger recorded every change of a row, so the times below are measured in the database. Test names are in `platform/jobs`.
+
+**Verdict: pass.** No bugs. One test was weak and is corrected (see "Broken on purpose" below).
+
 | ID | Result | Evidence |
 |---|---|---|
+| AC1 | pass | Server: failed, then `succeeded`, attempt 2, after 30.4 s, no error left |
+| AC2 | pass | Server: three failures, `failed`, attempt 3, last error, after 5 min 32 s; not run again. `TestJobThatAlwaysFailsIsTriedThreeTimes` |
+| AC3 | pass | Server: waits of 30 s and 5 min; 664 new jobs ran meanwhile, none waited longer than 1.1 s |
+| AC4 | pass | Server: permanent error, `failed` after attempt 1 |
+| AC5 | pass | `docker kill` on attempts 1, 2 and 3. Another server took the job 55 s after the kill. With no server for 95 s, a new one took it 0.1 s after it had started |
+| AC6 | pass | Jobs of 150 s and 190 s with two servers ran once. Server cut off, or all its connections busy for 75 s: handler cancelled 60 s after the last renewal, job run by the other server, late result refused |
+| AC7 | pass | `docker stop` on attempts 1, 2 and 3, with a handler that respects its context and one that ignores it: taken over 51 to 61 s after the end of the shutdown time |
+| AC8 | pass | Read at `Handle` and in the architecture |
+| AC9 | pass | After the kill, the stop or the crash on attempt 3: `failed`, "interrupted", no handler started |
+| AC10 | pass | As EC12, EC14 and EC15; the longest time after the database was back was 9.5 s |
+| AC11 | pass | Server: unknown type, three attempts after 0 s, 30 s and 5 min, then `failed`, "no handler for job type qa.unknown" |
+| EC1 | pass | As AC1; between the attempts `waiting`, attempt 1, the error, no finish time |
+| EC2 | pass | As AC2; finished rows did not change after a restart |
+| EC3 | pass | As AC3; `TestNewJobsDoNotHoldBackARetry` |
+| EC4 | pass | Server: wrapped, joined, nil, and permanent on attempt 2. `TestPermanentErrorIsNotTriedAgain` |
+| EC5 | pass | Server: panic, `Goexit`, unreadable data, unknown type. Errors whose own methods panic: `TestFailedJobsAreRecordedAndTheNextOneRuns`, `TestPermanentErrorIsNotTriedAgain` |
+| EC6 | pass | As AC6 |
+| EC7 | pass | Server: all 10 connections busy for 30 s: two renewals failed, the job ended on attempt 1. `TestClaimSurvivesAFailedRenewal` |
+| EC8 | pass | Server: claim ended by hand, taken by another server after 0.7 s; handler cancelled at the next renewal, row unchanged |
+| EC9 | pass | Server: cancelled at 70.0 s, started on the other server at 70.5 s; the first server ran new jobs without a restart |
+| EC10 | pass | Server: both runs overlapped on one server; stop in 6.6 s, exit 1 |
+| EC11 | pass | As AC5 |
+| EC12 | pass | Server: only the answers to claims were lost: attempts after 0, 60 and 120 s, `failed`, "interrupted", after 180 s; no handler started |
+| EC13 | pass | The two queries of the program from 12 clients at once for 20 s: 4,271 claims, 8,640 renewals, 5,206 refused, no attempt given twice. `TestEachAbandonedJobIsTakenByOneServer` |
+| EC14 | pass | Server: handler ended during an outage of 35 s, silent and closed, attempts 1 and 3: recorded 1 to 3 s after the return, run once |
+| EC15 | pass | See the next table |
+| EC16 | pass | Server: answers to the recording lost: one change in the row, `result not recorded` with `maybe_recorded`. `TestSavedResultWithALostAnswerDoesNotDisturbTheNextRun` |
+| EC17 | pass | As AC7; exit 1, row unchanged |
+| EC18 | pass | Server, silent and closed, with a hanging renewal, with a result being recorded, and with one that arrived during the stop: 6.7 to 8.2 s, exit 1, job taken again |
+| EC19 | pass | Server: failed during the stop: `waiting`, due in 30 s, exit 0 |
+| EC20 | pass | Server: handler cancelled at the next renewal, 6 s after the row was deleted; next job ran |
+| EC21 | pass | The real S-007 program, killed during two jobs, left a row in every state: as designed, also after a second start. With an S-007 server still running and 119 jobs added during the migration: no error, no job lost (see remark 2) |
+| EC22 | pass | `docker pause` for 75 s. With a second server, handler still running or finished: first server changed nothing. Alone: taken again at once, or after the handler had finished |
+| EC23 | pass | All logs of these runs searched: no error or panic text, while the table has them. `TestLogsNeverShowTheData` |
+| EC24 | pass | Container that restarts by itself: three crashes, then `failed`, "interrupted"; the server stayed up and ran the next job (see remark 1) |
+| EC25 | pass | 9 or 10 idle connections dead: five jobs of 110 s on three servers kept claim and attempt; a due job ran after 10.7 s; `/readyz` worked again after 8 to 15 s. Ten open queries survived a reset |
+| EC26 | pass | Server: two busy workers, four older jobs: attempt 3 failed as soon as a worker was free; the older jobs ran first, then the interrupted one as attempt 2 |
+| EC27 | pass | `TestNoJobIsTakenWhenTheStopComesBetweenTheQueriesOfAClaim`; fails without the check |
+| EC28 | pass | Server: renewal hung on a locked row, handler ended, limit came: recorded 1.1 s after the limit, exit 0 |
+| EC29 | pass | `TestHandlerIsCancelledWhenTheLeaseEndsDuringARenewal`; fails without the limit. In all outages the handler was cancelled within 0.1 s of the end of the lease |
+
+**EC15, seconds from the return of the database until the job was taken again (attempt 1) and marked as failed (attempt 3).** The limit is 90.
+
+| Outage | Database | Start | Time |
+|---|---|---|---|
+| 75 s | silent / closed | just before the first renewal | 5.7 / 1.0 |
+| 100 s | silent / closed | just after it | 9.5 / 0.6 |
+| 130 s | silent / closed | between renewals | 7.1 / 1.1 |
+| 67 s | silent | at a renewal | 3.2 |
+| 90 s | silent / closed | the handler ended during the outage | 6.6 / 1.1 |
+| 100 s | container of PostgreSQL paused | between renewals | 0.1 |
+
+- **Checks:** `pnpm lint`, `pnpm test` (991 web tests, Go with `-race`), `pnpm build` and `pnpm test:e2e` (156) pass with the corrected test.
+- **Regression:** `docker compose stop api` with the unchanged `compose.yaml`: a job that fits is recorded; exit 1 with one that does not, and it was taken again after the restart. An open request and a job finished together, exit 0. Jobs that ended just
+  before the limit were recorded. An idle server with a silent database stopped in 1.7 s.
+- **Broken on purpose:** 19 rules in a copy. The tests found 18 each time. The last one, looking once more for a result when the limit comes, was missed in a whole run and in many single ones, because Go picks at random. `b5ee52f` repeats
+  that case of `TestResultThatArrivesDuringARenewalIsRecorded` 8 times; now the mistake was found in 10 of 10 runs. Its second case, the end of the lease, still runs once, because it takes 5 s.
+- **Load test:** `jobs` 48 of 48 before and 48 of 48 after that correction (12 at a time, `-race`, `GOMAXPROCS=1`). `TestResultIsSavedWhenTheLimitComesMeanwhile` passed in all 96 runs. PostgreSQL allowed 600 connections here, not 100.
+- **Not tested:** a deployment outside Docker Desktop, Ctrl+C in `pnpm dev` (`compose.yaml` and `cmd/server` did not change since S-007), and a jump of the database's clock (an accepted risk).
+
+**Remarks, no bugs**
+1. As named under Risks: a healthy job of 35 s beside the crashing one lost all three attempts too and ended as `failed`, "interrupted". A healthy job that was added later succeeded.
+2. While servers of S-007 and S-008 run side by side, both run the same job, because S-007 does not set `due_at`. With the real S-007 program this cannot matter: it has no job type. It confirms that S-008 must be released before the first one.
 
 ## Bugs
 (QA)
 
-| ID | Severity | Steps, expected, actual | State |
-|---|---|---|---|
+None.
 
 ## Discussion
 
@@ -361,3 +428,4 @@ permanent errors, and the attempts in the migration.
 - SA to Dev: all five recommendations accepted, the approach confirmed. Changed: what the log shows for a lost claim, recording at the stop limit, errors whose own methods crash (EC5), and one more risk.
 - Build, Dev: T1 to T5 done in 13 commits. Load tests found unreliable tests, corrected. One failure in 48 has no proven cause and did not come back.
 - SA review: approved without required changes. All differences from the design and the four untested rules are accepted; EC15, EC22, EC24 and EC25 stay for QA on the built server.
+- QA: pass, without bugs; one test corrected. Every criterion and edge case was tried on the built server with the real times, or is covered by a test.
