@@ -5,7 +5,11 @@ import (
 	"context"
 	"crypto/rand"
 	"errors"
+	"net/http"
+	"net/http/httptest"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/buidangkhoa05/dseller/apps/api/internal/platform/storage"
 )
@@ -72,5 +76,35 @@ func settingsFor(endpoint string) storage.Settings {
 		Bucket:    "images",
 		AccessKey: "key",
 		SecretKey: storage.NewSecret(rand.Text()),
+	}
+}
+
+// server is a fake server that counts the requests it gets.
+type server struct {
+	url      string
+	requests atomic.Int64
+}
+
+func newServer(t *testing.T, handler http.HandlerFunc) *server {
+	t.Helper()
+
+	counting := &server{}
+	listening := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		counting.requests.Add(1)
+		handler(w, r)
+	}))
+	t.Cleanup(listening.Close)
+
+	counting.url = listening.URL
+
+	return counting
+}
+
+// asS3 adds what every answer of S3 has. Without it, a test fails for another reason.
+func asS3(handler http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-Amz-Request-Id", "1")
+		w.Header().Set("Last-Modified", time.Now().UTC().Format(http.TimeFormat))
+		handler(w, r)
 	}
 }

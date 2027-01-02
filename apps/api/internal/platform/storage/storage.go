@@ -46,6 +46,14 @@ func New(settings Settings) (*Store, error) {
 // all of it or nothing. After an error it may still have stored it, if only its answer was
 // lost: treat the file as not saved, and use a new key for the next try.
 func (s *Store) Save(ctx context.Context, key string, file File) error {
+	if err := checkKey(key); err != nil {
+		return fmt.Errorf("save file %q: %w", key, err)
+	}
+
+	if err := checkFile(file); err != nil {
+		return fmt.Errorf("save file %q: %w", key, err)
+	}
+
 	hash := sha256.Sum256(file.Content)
 	options := minio.PutObjectOptions{
 		ContentType: file.ContentType,
@@ -66,6 +74,10 @@ func (s *Store) Save(ctx context.Context, key string, file File) error {
 
 // Read returns the file under the key, or ErrNotFound.
 func (s *Store) Read(ctx context.Context, key string) (File, error) {
+	if err := checkKey(key); err != nil {
+		return File{}, fmt.Errorf("read file %q: %w", key, err)
+	}
+
 	body, info, _, err := s.client.GetObject(ctx, s.bucket, key, minio.GetObjectOptions{})
 	if err != nil {
 		return File{}, fmt.Errorf("read file %q: %w", key, readError(err))
@@ -82,6 +94,10 @@ func (s *Store) Read(ctx context.Context, key string) (File, error) {
 
 // Delete removes the file under the key. It is no error if there is none.
 func (s *Store) Delete(ctx context.Context, key string) error {
+	if err := checkKey(key); err != nil {
+		return fmt.Errorf("delete file %q: %w", key, err)
+	}
+
 	err := s.client.RemoveObject(ctx, s.bucket, key, minio.RemoveObjectOptions{})
 	if err != nil {
 		return fmt.Errorf("delete file %q: %w", key, err)
@@ -105,8 +121,8 @@ func readContent(body io.Reader, size int64) ([]byte, error) {
 		return nil, errors.New("storage did not state the size of the file")
 	}
 
-	if size > MaxFileSize {
-		return nil, fmt.Errorf("the file has %d bytes, more than the limit of %d", size, MaxFileSize)
+	if err := checkSize(size); err != nil {
+		return nil, err
 	}
 
 	content := make([]byte, size)

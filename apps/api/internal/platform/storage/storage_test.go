@@ -158,6 +158,29 @@ func TestReadRefusesATooLargeFile(t *testing.T) {
 	requireFailure(t, err)
 }
 
+func TestRefusedSaveLeavesTheEarlierFile(t *testing.T) {
+	t.Parallel()
+	store := openStore(t, storagetest.New(t))
+	earlier := randomFile(10)
+	save(t, store, key, earlier)
+
+	tests := map[string]storage.File{
+		"too large":         randomFile(storage.MaxFileSize + 1),
+		"type is too long":  {ContentType: strings.Repeat("a", 9000), Content: []byte("x")},
+		"type is not valid": {ContentType: "image/png ", Content: []byte("x")},
+	}
+
+	for name, file := range tests {
+		t.Run(name, func(t *testing.T) {
+			requireFailure(t, store.Save(context.Background(), key, file))
+			requireFile(t, store, key, earlier)
+
+			requireFailure(t, store.Save(context.Background(), otherKey, file))
+			requireMissing(t, store, otherKey)
+		})
+	}
+}
+
 func TestManyFilesAtOnce(t *testing.T) {
 	t.Parallel()
 	store := openStore(t, storagetest.New(t))
