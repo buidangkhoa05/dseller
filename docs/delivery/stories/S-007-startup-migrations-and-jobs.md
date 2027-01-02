@@ -4,11 +4,11 @@ title: "S-007: migrations at startup and background jobs"
 description: The server prepares its own database when it starts and can run work in the background.
 tags: [delivery, e01]
 status: draft
-x-dseller-state: testing
+x-dseller-state: building
 x-dseller-epic: E01
 x-dseller-depends-on: []
 x-dseller-branch: "story/s-007-startup-migrations-and-jobs"
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T00:05:59Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T00:31:00Z" }
 ---
 
 # S-007: migrations at startup and background jobs
@@ -23,7 +23,7 @@ generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T00:05:59Z" }
 - [ ] QA: all criteria and edge cases pass
 - [ ] PO: accepted
 - [ ] Lead: checks rerun, branch pushed, pull request opened
-- [ ] CI passed
+- [x] CI passed
 
 ## Goal
 Long work, such as reading a large import file, can run without keeping the seller waiting on a
@@ -311,14 +311,59 @@ requests and jobs, `server.Close`, and taking jobs after serving failed.
 ## Test results
 (QA)
 
+Tested on commit `437ade0`, plus QA's own test in `449e703`, on Docker Desktop for Windows. "Real program" is the built server in a container. "QA copy" is the same
+program with a temporary handler and a slow endpoint, outside the repository. Its stop times were measured with a container limit of 10 seconds.
+
+**Verdict: fail.** The program itself does everything right, but AC9 and EC19 fail in the local environment because of B1.
+
 | ID | Result | Evidence |
 |---|---|---|
+| AC1 | pass | `pnpm dev` on an empty database made the table; a second start changed no version row. `TestRunCreatesTheJobTableAndStartsAgain` |
+| AC2 | pass | Two real programs at once on 20 empty databases: all 40 started, each migration recorded once |
+| AC3 | pass | Real program: exit 1, error `migrate jobs: ...`, the port never opened; with a taken port the same error |
+| AC4 | pass | `TestHandlerGetsTheDataUnchanged`; QA copy |
+| AC5 | pass | `TestAddBelongsToTheCallersTransaction` |
+| AC6 | pass | `TestEachJobRunsOnceWithTwoRunners`; fails without the row lock |
+| AC7 | pass | `TestFailedJobsAreRecordedAndTheNextOneRuns`; QA copy with an error, a panic and `Goexit`, then a job that succeeded |
+| AC8 | pass | Real program with an unknown type: `failed`, "no handler for job type qa.unknown" |
+| AC9 | **fail** | B1: `docker compose stop api` killed the program after 1 s, and a 4-second job stayed `running`. With a limit of 10 s it passes: a job ending 5.7 s after the stop was recorded |
+| AC10 | pass | Log lines of the real program and the QA copy; `TestLogsNeverShowTheData` |
+| EC1 | pass | As AC2. New test `TestMigrateWaitsForTheMigrationOfAnotherServer`, because no test noticed when goose's lock was removed |
+| EC2 | pass | Real program: killed during a migration, the next start worked; stopped with a paused database: ended in 1.5 s |
+| EC3 | pass | `TestMigrateErrorNamesTheSchema`, `TestMigrateWithDifferentVersionsOfTheServer`; the taken port as in AC3 |
+| EC4 | pass | Real program on a database with version 2 and one more column: started and ran jobs |
+| EC5 | pass | Real program: refused, at once; no route, 10.0 s; connected to a paused database, 10.2 s |
+| EC6 | pass | Real program: exit 1, "address already in use", 5 jobs still `waiting` |
+| EC7 | pass | `TestHandlerGetsTheDataUnchanged`, `TestAddReplacesInvalidUTF8` |
+| EC8 | pass | `TestAddRefusesBadJobs`, `TestAddAcceptsTheLargestData` |
+| EC9 | pass | `TestJobsThatCannotReachTheirHandlerFail`; QA copy |
+| EC10 | pass | `TestFailedJobsAreRecordedAndTheNextOneRuns` |
+| EC11 | pass | The same test and `TestErrorTextIsValidInTheTable` |
+| EC12 | pass | QA copy: texts in the table, positions in the log, neither text nor number. `TestLogsNeverShowTheData` fails with `debug.Stack` |
+| EC13 | pass | `TestHandlePanicsOnProgrammingMistakes` |
+| EC14 | pass | QA copy: database paused for 8 s, and moved to another address; jobs ran again without a restart, 8 s after the move |
+| EC15 | pass | QA copy, database paused while a job ran: `succeeded`, then "result not recorded"; job `running`; the next job ran |
+| EC16 | pass | QA copy: idle 0.5 s; failed jobs recorded as `failed`; the third job stayed `waiting`. `TestStopEndsThePauseAfterAnError` |
+| EC17 | pass | QA copy: ignoring or respecting the context 6.4 s, keeping a connection 7.5 s; exit 1, `interrupted`, job `running`. Worst case with a paused database: 9.3 s |
+| EC18 | pass | QA copy: both finished, exit 0; request cut off after 6.4 s, exit 1, jobs `succeeded`. `TestJobsAreRecordedWhenTheRequestIsCutOff` |
+| EC19 | **fail** | Without work: 0.9 s, exit 0. With a running job: B1, exit 137 |
+| EC20 | pass | `TestJobInAnOpenTransactionWaitsForTheCommit` |
+| EC21 | pass | `TestLockedJobDoesNotBlockTheNextOne`; fails without `SKIP LOCKED` |
+| EC22 | pass | Read in `runner.go`: the error is logged and the worker goes on |
+| EC23 | pass | `TestNoJobIsTakenAfterTheStopRequest` |
+| EC24 | pass | QA copy, listener closed: request and jobs finished, no new job taken, exit 1 |
+
+- **Checks:** `pnpm lint`, `pnpm test` (991 web tests, Go with `-race`), `pnpm build` and `pnpm test:e2e` (156) pass. The three Go packages with `-race` passed 4 times each, 12 processes at once.
+- **Broken on purpose:** 21 changes to a copy. The tests found 20. The last one, without goose's lock, is found by the new test.
+- **Databases:** `pnpm test` left `dseller` without a schema `jobs`.
+- **Not tested:** a stop with Ctrl+C in `pnpm dev`, and a deployment outside Docker Desktop.
 
 ## Bugs
 (QA)
 
 | ID | Severity | Steps, expected, actual | State |
 |---|---|---|---|
+| B1 | major | **Steps:** start the service `api`, run a job of 4 seconds, then `docker compose stop api`. **Expected (AC9, EC19):** the job is recorded and the exit code is 0. **Actual:** Docker kills the program after about 1 second, exit 137, and the job stays `running`. The same happens to open requests. **Cause:** `compose.yaml` sets no stop time, and Docker Desktop created every container on the test computer with `StopTimeout` 1, not 10. **Tried:** with `stop_grace_period: 10s` for `api`, the job was recorded after 3.6 s with exit 0, and a stuck job ended in 7.8 s with exit 1 | open |
 
 ## Discussion
 
