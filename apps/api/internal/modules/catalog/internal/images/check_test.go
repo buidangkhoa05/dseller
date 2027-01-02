@@ -160,6 +160,13 @@ func TestJPEGHeader(t *testing.T) {
 	}
 }
 
+// Apart from its size, this file is complete.
+func TestJPEGWithoutHeight(t *testing.T) {
+	_, err := upload(t, progressive{width: 20, height: 0, components: 1}.build())
+
+	requireRefusal(t, err, images.Damaged)
+}
+
 // An error can end up in a log, so text of a stranger does not belong in it.
 func TestRefusalHasNoTextFromTheFile(t *testing.T) {
 	const text = "SECRET"

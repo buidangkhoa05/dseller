@@ -26,6 +26,11 @@ func TestCutFile(t *testing.T) {
 				if _, isRefusal := errors.AsType[images.Refusal](err); !isRefusal {
 					t.Errorf("cut after %d of %d bytes: got %v, want a refusal", length, len(file), err)
 				}
+
+				// A broken upload gives this error, and it is no refusal.
+				if errors.Is(err, io.ErrUnexpectedEOF) {
+					t.Errorf("cut after %d bytes: looks like a broken upload: %v", length, err)
+				}
 			}
 		})
 	}

@@ -60,20 +60,22 @@ func TestImageIsSaved(t *testing.T) {
 }
 
 func TestSameImageGetsOtherKeys(t *testing.T) {
-	const count = 10
+	synctest.Test(t, func(t *testing.T) {
+		const count = 10
 
-	files := &fakeStorage{}
-	uploadMany(t, images.New(files), count).Wait()
-	uploadMany(t, images.New(files), count).Wait() // another server with the same storage
+		files := &fakeStorage{}
+		uploadMany(t, images.New(files), count).Wait()
+		uploadMany(t, images.New(files), count).Wait() // another server with the same storage
 
-	keys := map[string]bool{}
-	for _, saved := range files.saved {
-		keys[saved.key] = true
-	}
+		keys := map[string]bool{}
+		for _, saved := range files.saved {
+			keys[saved.key] = true
+		}
 
-	if len(keys) != 2*count {
-		t.Errorf("%d images have %d keys", 2*count, len(keys))
-	}
+		if len(keys) != 2*count {
+			t.Errorf("%d images have %d keys", 2*count, len(keys))
+		}
+	})
 }
 
 // Each kind of failure must be told apart from the others (AC11, AC12).

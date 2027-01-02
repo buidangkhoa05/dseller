@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"strings"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -33,9 +34,10 @@ func takes(duration time.Duration) images.Decoder {
 	}
 }
 
-// neverEnds is a decoder that works until its content cannot be read any more.
+// neverEnds is a decoder that works until its content cannot be read any more. It gives up after
+// twice the limit, so that a test fails instead of hanging.
 func neverEnds(content io.Reader, _ func() error) error {
-	for {
+	for started := time.Now(); time.Since(started) < 2*decodeLimit; {
 		// An empty read also works after the last byte has been read.
 		if _, err := content.Read(nil); err != nil {
 			return err
@@ -43,6 +45,8 @@ func neverEnds(content io.Reader, _ func() error) error {
 
 		time.Sleep(time.Millisecond)
 	}
+
+	return errors.New("nothing stopped the decoder")
 }
 
 func TestDecodingJustInTime(t *testing.T) {
@@ -80,6 +84,10 @@ func TestDecodingTakesTooLong(t *testing.T) {
 					_, err := images.NewWithDecoder(unusedStorage(t), decoder).Upload(t.Context(), bytes.NewReader(file))
 
 					requireNoRefusal(t, err, context.DeadlineExceeded)
+					if !strings.Contains(err.Error(), decodeLimit.String()) {
+						t.Errorf("the error does not name the limit: %v", err)
+					}
+
 					if took := time.Since(started); took > decodeLimit+time.Millisecond {
 						t.Errorf("ended after %v", took)
 					}
@@ -115,6 +123,10 @@ func TestCallerStopsDecoding(t *testing.T) {
 					_, err := images.NewWithDecoder(unusedStorage(t), decoder).Upload(ctx, bytes.NewReader(blackPNG(20, 10)))
 
 					requireNoRefusal(t, err, ending.want)
+					if strings.Contains(err.Error(), decodeLimit.String()) {
+						t.Errorf("the error names a limit that was not reached: %v", err)
+					}
+
 					if took := time.Since(started); took > patience+time.Millisecond {
 						t.Errorf("ended after %v", took)
 					}
@@ -126,8 +138,8 @@ func TestCallerStopsDecoding(t *testing.T) {
 
 // This one needs real time: a fake clock stands still while a decoder computes.
 func TestRealDecoderStopsInTheMiddle(t *testing.T) {
-	// Without a stop it takes far longer than the limit.
-	file := progressive{width: 2000, height: 2000, components: 1, extraScans: 140_000}.build()
+	// Large enough to take far longer than the 5 seconds below, and small enough to end.
+	file := progressive{width: 2000, height: 2000, components: 1, extraScans: 5_000}.build()
 
 	ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
 	defer cancel()
