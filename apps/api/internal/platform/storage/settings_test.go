@@ -91,3 +91,77 @@ func TestSecretReveals(t *testing.T) {
 		t.Fatalf("got %q for the zero value", got)
 	}
 }
+
+func settingsFor(endpoint string) storage.Settings {
+	return storage.Settings{
+		Endpoint:  endpoint,
+		Region:    "us-east-1",
+		Bucket:    "images",
+		AccessKey: "key",
+		SecretKey: storage.NewSecret(rand.Text()),
+	}
+}
+
+func TestNewAcceptsAnEndpoint(t *testing.T) {
+	endpoints := []string{
+		"http://storage:9000", "https://s3.example.com", "http://127.0.0.1:9000", "http://[::1]:9000",
+		"http://my_storage",
+	}
+
+	for _, endpoint := range endpoints {
+		t.Run(endpoint, func(t *testing.T) {
+			if _, err := storage.New(settingsFor(endpoint)); err != nil {
+				t.Fatalf("got %v", err)
+			}
+		})
+	}
+}
+
+// The message is always the same, so it cannot repeat a login that is part of the value.
+func TestNewRefusesAnEndpoint(t *testing.T) {
+	const want = "S3_ENDPOINT must be http://host[:port] or https://host[:port], without a login, a path or a / at the end"
+
+	endpoints := map[string]string{
+		"empty":                   "",
+		"no scheme":               "storage:9000",
+		"other scheme":            "ftp://storage",
+		"scheme in capitals":      "HTTP://storage",
+		"no host":                 "http://",
+		"no host, but a port":     "http://:9000",
+		"login":                   "http://user:password@storage",
+		"path":                    "http://storage/images",
+		"slash at the end":        "http://storage/",
+		"query":                   "http://storage?a=b",
+		"empty query":             "http://storage?",
+		"fragment":                "http://storage#a",
+		"empty fragment":          "http://storage#",
+		"space at the end":        "http://storage ",
+		"unreadable":              "http://storage:80:90",
+		"refused by the library":  "http://-x-",
+		"unreadable with a login": "http://user:pass%word@storage",
+	}
+
+	for name, endpoint := range endpoints {
+		t.Run(name, func(t *testing.T) {
+			_, err := storage.New(settingsFor(endpoint))
+
+			if err == nil || err.Error() != want {
+				t.Fatalf("got %v, want %q", err, want)
+			}
+		})
+	}
+}
+
+func TestStoreNeverPrintsTheSecret(t *testing.T) {
+	settings := settingsFor("http://storage:9000")
+
+	store, err := storage.New(settings)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	secret := settings.SecretKey.Reveal()
+	requireHidden(t, secret, printed(store))
+	requireHidden(t, secret, printed(*store))
+	requireHidden(t, secret, printed(struct{ store any }{store: *store}))
+}

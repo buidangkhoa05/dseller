@@ -1,6 +1,16 @@
 // Package storage keeps files in object storage, through the standard S3 API.
 package storage
 
+import (
+	"errors"
+	"net/url"
+)
+
+// errEndpoint stands for every mistake in the endpoint. It does not show the value or the
+// cause, because both can contain a login.
+var errEndpoint = errors.New("S3_ENDPOINT must be http://host[:port] or https://host[:port], " +
+	"without a login, a path or a / at the end")
+
 // Settings say where the files are kept, and how to get there.
 type Settings struct {
 	Endpoint  string // http://host[:port] or https://host[:port], without anything after it
@@ -25,4 +35,19 @@ func (s Secret) Reveal() string {
 	}
 
 	return *s.value
+}
+
+// parseEndpoint accepts only what consists of a scheme and a host, and nothing else.
+func parseEndpoint(value string) (*url.URL, error) {
+	endpoint, err := url.Parse(value)
+	if err != nil {
+		return nil, errEndpoint
+	}
+
+	isHTTP := endpoint.Scheme == "http" || endpoint.Scheme == "https"
+	if !isHTTP || value != endpoint.Scheme+"://"+endpoint.Host {
+		return nil, errEndpoint
+	}
+
+	return endpoint, nil
 }
