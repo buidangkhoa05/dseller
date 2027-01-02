@@ -4,7 +4,7 @@ title: Delivery status
 description: What the agent team is doing now, the story board, and what waits for the owner.
 tags: [delivery, status]
 status: stable
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T11:42:18Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T11:49:21Z" }
 ---
 
 # Delivery status
@@ -15,8 +15,8 @@ results and discussion. See [how the team works](../decisions/0010-agent-deliver
 ## Now
 
 - **Active story:** [S-011](./stories/S-011-parallel-worktrees.md) on branch `story/s-011-parallel-worktrees`
-- **Step:** Dev analyses S-011 and proposes an approach.
-- **Next:** The SA confirms the approach, then Dev builds.
+- **Step:** Dev builds S-011 (tasks T1 to T6).
+- **Next:** The SA reviews the code.
 
 ## Board
 
@@ -57,6 +57,8 @@ The plan lists the known
 
 Newest first, one line per step.
 
+- 2027-01-02T11:49:21Z: S-011: the SA confirmed Dev's approach; Dev builds
+- 2027-01-02T11:47:12Z: S-011: Dev proposed an approach in five commits
 - 2027-01-02T11:42:18Z: S-011: PO, SA and QA agree on the design; Dev analyses
 - 2027-01-02T11:40:09Z: S-011: the PO agreed to the changed design
 - 2027-01-02T11:39:11Z: S-011: the SA closed QA's four gaps with one rule: a worktree never takes its name from the shell
