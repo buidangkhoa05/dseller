@@ -1,6 +1,7 @@
 # Update Log
 
 ## 2027-01-02
+- **Update**: Git worktrees can run side by side, each with its own ports, containers and data after `pnpm worktree:setup` (S-011).
 - **Update**: The server limits its own memory to about 2.2 GB when it starts; `GOMEMLIMIT` changes it (S-010, B1).
 - **Update**: The catalog module checks images completely before it stores them, with safety limits of its own; nothing uses it yet (S-010).
 - **Update**: The backend can keep files in object storage; tests, `pnpm dev` and the browser tests start it, too (S-009).

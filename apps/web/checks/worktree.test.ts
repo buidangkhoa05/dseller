@@ -108,6 +108,13 @@ describe("a worktree that is set up", () => {
       unlinkSync(link);
     }
   });
+
+  // On other systems, other capitals are another folder.
+  test.runIf(process.platform === "win32")("is the same one with other capitals in the path", () => {
+    const worktree = repository.addReadyWorktree("s012");
+
+    expect(loadSettings(worktree.toUpperCase())).toEqual(loadSettings(worktree));
+  });
 });
 
 describe("a worktree that is not set up", () => {

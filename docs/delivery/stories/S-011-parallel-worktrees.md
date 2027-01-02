@@ -8,7 +8,7 @@ x-dseller-state: building
 x-dseller-epic: E01
 x-dseller-depends-on: [S-005, S-009]
 x-dseller-branch: "story/s-011-parallel-worktrees"
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T11:49:20Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T12:09:04Z" }
 ---
 
 # S-011: two worktrees run side by side
@@ -18,7 +18,7 @@ generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T11:49:20Z" }
 - [x] SA: design and edge cases written
 - [x] PO and SA agreed
 - [x] Dev: analysed, questions answered, approach confirmed by SA
-- [ ] Dev: implemented, checks pass
+- [x] Dev: implemented, checks pass
 - [ ] SA: one full code review done, required changes fixed, approved
 - [ ] QA: all criteria and edge cases pass
 - [ ] PO: accepted
@@ -179,12 +179,12 @@ Not tried: `pnpm dev`, `pnpm test` and a whole browser test run with the current
   fails, the owner's containers are still safe. AC1 with `docker compose config` and the unchanged names of containers and volumes. Memory is short: three worktrees only for a short check, and browser tests with `--workers=1` when two run at once.
 
 ### Tasks
-- [ ] T1: `compose.yaml` with the number, and its part of `compose-calls.test.ts`
-- [ ] T2: `worktree.cjs` and `worktree-setup.cjs` with `worktree.test.ts`, and the SonarQube setting
-- [ ] T3: `compose.cjs`, all `package.json` scripts, and the rest of `compose-calls.test.ts`
-- [ ] T4: web app and browser tests use `loadSettings()`
-- [ ] T5: the two commands in the go-testing skill, in a commit of their own
-- [ ] T6: docs: set-up, table of ports, errors, removal; replace the override file under "Migrations"; `AGENTS.md` command, `docs/log.md`
+- [x] T1: `compose.yaml` with the number, and its part of `compose-calls.test.ts`
+- [x] T2: `worktree.cjs` and `worktree-setup.cjs` with `worktree.test.ts`, and the SonarQube setting
+- [x] T3: `compose.cjs`, all `package.json` scripts, and the rest of `compose-calls.test.ts`
+- [x] T4: web app and browser tests use `loadSettings()`
+- [x] T5: the two commands in the go-testing skill, in a commit of their own
+- [x] T6: docs: set-up, table of ports, errors, removal; replace the override file under "Migrations"; `AGENTS.md` command, `docs/log.md`
 
 T6 says in the local environment page:
 - Create the worktree beside the repository, run `pnpm install` as in every checkout, then `pnpm worktree:setup`.
@@ -235,7 +235,26 @@ T6 says in the local environment page:
 - EC25: `pnpm dev` is stopped with Ctrl+C: the API container and the web app of this worktree stop, as before the change, and those of the others run on.
 
 ## Implementation notes
-(Dev)
+Built as designed, one commit per task. How to use it: [Git worktrees](../../development/local-environment.md#git-worktrees).
+
+- **Main checkout:** before and after the change, `docker compose config --hash '*'` and the volume names are the same.
+- **Test helpers:** `checks/temporary-worktrees.ts` makes the temporary repository. The copied scripts run as programs.
+- **Set-up after the main checkout was moved (EC19):** below git's own error, Node also prints where the script stopped.
+- **Interrupted browser tests (AC8):** with the container left, `down --volumes` deletes the database and files, and keeps the two Go caches with "Resource is still in use".
+  The page explains it at this message. After `docker rm --force`, the same command deletes the rest.
+
+Checked by hand on Windows, in a worktree `dseller-s1` of a clone:
+- Without the set-up and with Docker unreachable, the six commands of AC9 stopped with the message.
+- `pnpm storage:up`, `pnpm dev`, `pnpm test` and `pnpm test:e2e` (156 tests) worked on the ports of number 1 beside the owner's database and storage. All ports listened on `127.0.0.1` or `::1`.
+  After the API was stopped, the web app answered 500. The containers used about 320 MB, without Next.js.
+- Ctrl+C in `pnpm dev`: the API ended after 2 seconds with exit code 0 and the web app stopped, the same as with the commands from before this story.
+- `compose.cjs` passed on the exit code 7 of a container. Without `docker` it says so and ends with 1.
+- On Linux (Alpine, a fake `docker`): SIGTERM, Ctrl+C, arguments with spaces and exit codes were passed on.
+
+Not tested: two or three worktrees at once, macOS, CI, and `pnpm dev` in the main checkout on today's ports.
+
+QA should look at: two browser test runs at once, and how many worktrees fit in memory. The page does not say either yet. In a plain clone without `COMPOSE_PROJECT_NAME`,
+the browser tests use the container `dseller-e2e-api`, as before, so do not run them there while the owner runs his.
 
 ## SA review
 (SA)
