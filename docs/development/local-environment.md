@@ -4,7 +4,7 @@ title: Local development environment
 description: Commands, addresses and local-only logins for running DSeller on a developer machine.
 tags: [development, docker, storage]
 status: draft
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T06:47:10Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T07:38:37Z" }
 ---
 
 # Local development environment
@@ -51,7 +51,8 @@ Each storage test makes a bucket of its own, `test-...`, and removes it. A test 
 console. No test uses `dseller-images`.
 
 **Two first test runs at the same time:** while the containers do not exist yet, one or both can end with "Conflict" or "already exists",
-because both try to create them. Run the failed one again, or run the tests once alone first. After that, runs at the same time work.
+because both try to create them. Run the failed one again, or run the tests once alone first. After that, runs at the same time work. The same can happen once after
+`compose.yaml` changes a container, because Docker then replaces it. The data is kept.
 
 **Local only.** This repository is public, so never use these values anywhere else. Production
 needs its own secrets, kept out of the repository, and a limited access key for the backend.
