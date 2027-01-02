@@ -121,6 +121,13 @@ func startRunner(t *testing.T, pool *pgxpool.Pool, handlers jobs.Handlers) (*job
 	t.Helper()
 	logger, logs := logtest.New()
 	runner := jobs.NewRunner(logger, pool, handlers)
+	start(t, runner)
+
+	return runner, logs
+}
+
+func start(t *testing.T, runner *jobs.Runner) {
+	t.Helper()
 	runner.Start(context.Background())
 
 	t.Cleanup(func() {
@@ -129,8 +136,6 @@ func startRunner(t *testing.T, pool *pgxpool.Pool, handlers jobs.Handlers) (*job
 
 		_ = runner.Stop(ctx)
 	})
-
-	return runner, logs
 }
 
 // ended returns a context whose time is already up.

@@ -5,37 +5,51 @@ import (
 	"errors"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-const (
-	claimTimeout  = 5 * time.Second
-	recordTimeout = 2 * time.Second
+// textInterrupted is the error of a job whose last attempt never ended.
+const textInterrupted = "interrupted"
+
+var (
+	// errStopped means that no job was claimed, because no more may be taken.
+	errStopped = errors.New("no more jobs are taken")
+
+	// errNotHeld means that the claim is not valid any more, so nothing was changed.
+	errNotHeld = errors.New("another server has the job, or it is gone")
 )
 
-// errStopped means that no job was claimed, because no more may be taken.
-var errStopped = errors.New("no more jobs are taken")
-
-// queue runs all queries on the job table except Add.
+// queue runs all queries on the job table except Add. Only PostgreSQL's clock sets the
+// times in the table, because the clocks of the servers can differ.
 type queue struct {
-	pool *pgxpool.Pool
+	pool  *pgxpool.Pool
+	times times
 }
 
-// job is one claimed row.
+// job is one claimed row. The claim is a lease, and the attempt is its fencing number:
+// every later claim has a higher one, so a server that lost the job cannot change it.
 type job struct {
 	id      int64
 	jobType string
 	data    []byte
-	attempt int // with the id, it is the claim: every later claim has a higher number
+	attempt int
+
+	// leaseEnd is never later than the time in the table.
+	leaseEnd time.Time
+
+	// isOver means that the job was not claimed but failed: a server claimed it for the
+	// last time and never said how it ended.
+	isOver bool
 }
 
-// take marks the job that has been due longest as running and returns it. Its time limit includes
-// the wait for a connection, and finds a database that no longer answers.
+// take claims the job that has been due longest, or fails one that is over. Its time limit
+// includes the wait for a connection, and finds a database that no longer answers.
 //
-// The wait ends with taking. Once the query is sent only working ends it, because
+// The wait ends with taking. Once a query is sent only working ends it, because
 // PostgreSQL may already have saved the claim.
-func (q queue) take(taking, working context.Context) (job, error) {
-	deadline := time.Now().Add(claimTimeout)
+func (q queue) take(taking, working context.Context) (taken job, err error) {
+	deadline := time.Now().Add(q.times.claimLimit)
 
 	conn, err := q.acquire(taking, deadline)
 	if err != nil {
@@ -43,30 +57,32 @@ func (q queue) take(taking, working context.Context) (job, error) {
 	}
 	defer conn.Release()
 
-	ctx, cancel := context.WithDeadline(working, deadline)
-	defer cancel()
+	err = q.limited(working, deadline, func(ctx context.Context) error {
+		taken, err = q.failInterrupted(ctx, conn)
+		if !errors.Is(err, pgx.ErrNoRows) {
+			return err
+		}
 
-	// "id = (...)", not "id IN (...)", which PostgreSQL may run more than once.
-	const query = `
-		UPDATE jobs.job SET state = 'running', attempt = attempt + 1, started_at = now()
-		WHERE id = (
-			SELECT id FROM jobs.job
-			WHERE state = 'waiting' AND due_at <= now() AND attempt < $1
-			ORDER BY due_at, id LIMIT 1 FOR UPDATE SKIP LOCKED) RETURNING id, type, data, attempt`
+		// The stop request can have come during the first query.
+		if taking.Err() != nil {
+			return errStopped
+		}
 
-	var claimed job
-	row := conn.QueryRow(ctx, query, maxAttempts)
-	err = row.Scan(&claimed.id, &claimed.jobType, &claimed.data, &claimed.attempt)
+		taken, err = q.claim(ctx, conn)
 
-	return claimed, err
+		return err
+	})
+
+	return taken, err
 }
 
 // acquire returns errStopped if taking has ended, also when a connection arrived.
-func (q queue) acquire(taking context.Context, deadline time.Time) (*pgxpool.Conn, error) {
-	ctx, cancel := context.WithDeadline(taking, deadline)
-	defer cancel()
+func (q queue) acquire(taking context.Context, deadline time.Time) (conn *pgxpool.Conn, err error) {
+	err = q.limited(taking, deadline, func(ctx context.Context) error {
+		conn, err = q.pool.Acquire(ctx)
+		return err
+	})
 
-	conn, err := q.pool.Acquire(ctx)
 	if taking.Err() == nil {
 		return conn, err
 	}
@@ -78,13 +94,75 @@ func (q queue) acquire(taking context.Context, deadline time.Time) (*pgxpool.Con
 	return nil, errStopped
 }
 
-// record saves how an attempt ended. It returns false if the claim is not valid any more.
-func (q queue) record(ctx context.Context, claimed job, ended result) (bool, error) {
-	// Not ended by ctx, or a result just before the limit would be lost.
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), recordTimeout)
+// limited runs a query with a deadline.
+func (q queue) limited(
+	parent context.Context, deadline time.Time, query func(context.Context) error,
+) error {
+	ctx, cancel := context.WithDeadline(parent, deadline)
 	defer cancel()
 
+	return query(ctx)
+}
+
+// failInterrupted ends one job whose last claim ran out.
+func (q queue) failInterrupted(ctx context.Context, conn *pgxpool.Conn) (job, error) {
+	// "id = (...)", not "id IN (...)", which PostgreSQL may run more than once.
+	const query = `
+		UPDATE jobs.job SET state = 'failed', error = $2, finished_at = now()
+		WHERE id = (
+			SELECT id FROM jobs.job
+			WHERE state = 'running' AND due_at <= now() AND attempt >= $1
+			ORDER BY due_at, id LIMIT 1 FOR UPDATE SKIP LOCKED) RETURNING id, type, attempt`
+
+	over := job{isOver: true}
+	row := conn.QueryRow(ctx, query, maxAttempts, textInterrupted)
+	err := row.Scan(&over.id, &over.jobType, &over.attempt)
+
+	return over, err
+}
+
+func (q queue) claim(ctx context.Context, conn *pgxpool.Conn) (job, error) {
+	const query = `
+		UPDATE jobs.job
+		SET state = 'running', attempt = attempt + 1, started_at = now(), due_at = now() + $2
+		WHERE id = (
+			SELECT id FROM jobs.job
+			WHERE state IN ('waiting', 'running') AND due_at <= now() AND attempt < $1
+			ORDER BY due_at, id LIMIT 1 FOR UPDATE SKIP LOCKED) RETURNING id, type, data, attempt`
+
+	claimed := job{leaseEnd: time.Now().Add(q.times.lease)}
+	row := conn.QueryRow(ctx, query, maxAttempts, q.times.lease)
+	err := row.Scan(&claimed.id, &claimed.jobType, &claimed.data, &claimed.attempt)
+
+	return claimed, err
+}
+
+// renew makes the claim valid for another lease, and returns its new end.
+func (q queue) renew(ctx context.Context, claimed job) (leaseEnd time.Time, err error) {
+	start := time.Now()
+	deadline := start.Add(q.times.renewLimit)
+	if claimed.leaseEnd.Before(deadline) {
+		deadline = claimed.leaseEnd
+	}
+
+	const query = `
+		UPDATE jobs.job SET due_at = now() + $3
+		WHERE id = $1 AND attempt = $2 AND state = 'running'`
+
+	err = q.limited(ctx, deadline, func(ctx context.Context) error {
+		return q.change(ctx, query, claimed.id, claimed.attempt, q.times.lease)
+	})
+
+	return start.Add(q.times.lease), err
+}
+
+// record saves how an attempt ended.
+func (q queue) record(ctx context.Context, claimed job, ended result) error {
 	state, wait := ended.nextState(claimed.attempt)
+
+	// Not ended by ctx, or a result just before the limit would be lost.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), q.times.recordLimit)
+	defer cancel()
 
 	const query = `
 		UPDATE jobs.job
@@ -92,7 +170,15 @@ func (q queue) record(ctx context.Context, claimed job, ended result) (bool, err
 			finished_at = CASE WHEN $3 <> 'waiting' THEN now() END
 		WHERE id = $1 AND attempt = $2 AND state = 'running'`
 
-	updated, err := q.pool.Exec(ctx, query, claimed.id, claimed.attempt, state, ended.failure, wait)
+	return q.change(ctx, query, claimed.id, claimed.attempt, state, ended.failure, wait)
+}
 
-	return updated.RowsAffected() > 0, err
+// change runs a query for the holder of a claim, and returns errNotHeld if no row matched.
+func (q queue) change(ctx context.Context, query string, args ...any) error {
+	changed, err := q.pool.Exec(ctx, query, args...)
+	if err == nil && changed.RowsAffected() == 0 {
+		return errNotHeld
+	}
+
+	return err
 }

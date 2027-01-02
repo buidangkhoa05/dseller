@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"testing"
 	"time"
 
@@ -61,6 +62,8 @@ func requireAttempts(t *testing.T, logs *logtest.Recorder, id int64, results ...
 			got = append(got, fmt.Sprint(line["attempt"], " ", line["result"]))
 		}
 	}
+
+	slices.Sort(got) // two runs of a job can overlap
 
 	var want []string
 	for i, result := range results {
@@ -194,6 +197,8 @@ func TestNewJobsDoNotHoldBackARetry(t *testing.T) {
 }
 
 func TestPermanentErrorIsNotTriedAgain(t *testing.T) {
+	t.Parallel()
+
 	broken := jobs.Permanent(errors.New("broken file"))
 
 	tests := map[string]struct {

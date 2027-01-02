@@ -13,16 +13,16 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
+const workerCount = 2
+
+// Results that are only logged.
 const (
-	workerCount = 2
-
-	idlePause  = time.Second
-	errorPause = 5 * time.Second
-
-	// resultRetry is logged for a job that waits for its next attempt.
+	// resultRetry means that the job waits for its next attempt.
 	resultRetry = "retry"
-	// resultInterrupted is only logged: the job stays running in the table.
-	resultInterrupted = "interrupted"
+
+	// The job stays as it is in the table, and is taken again when the claim ends.
+	resultInterrupted = "interrupted" // by the stop
+	resultLost        = "lost"        // the claim, to another server or to the time
 )
 
 // Runner is a worker pool: its workers take due jobs from the table and run them.
@@ -39,7 +39,11 @@ type Runner struct {
 
 // NewRunner returns a runner for these handlers. Handlers added later have no effect.
 func NewRunner(logger *slog.Logger, pool *pgxpool.Pool, handlers Handlers) *Runner {
-	return &Runner{logger: logger, queue: queue{pool: pool}, handlers: maps.Clone(handlers)}
+	return &Runner{
+		logger:   logger,
+		queue:    queue{pool: pool, times: realTimes()},
+		handlers: maps.Clone(handlers),
+	}
 }
 
 // Start runs jobs in the background until ctx ends. Jobs that run at that moment go
@@ -93,7 +97,7 @@ func (r *Runner) runNext(taking, working context.Context) time.Duration {
 	}
 
 	if errors.Is(err, pgx.ErrNoRows) {
-		return idlePause
+		return r.queue.times.idlePause
 	}
 
 	if err != nil {
@@ -104,7 +108,12 @@ func (r *Runner) runNext(taking, working context.Context) time.Duration {
 			r.interrupted.Store(true)
 		}
 
-		return errorPause
+		return r.queue.times.errorPause
+	}
+
+	if next.isOver {
+		r.jobLogger(next).Info("job", "result", stateFailed, "reason", textInterrupted)
+		return 0
 	}
 
 	r.run(working, next)
@@ -112,26 +121,63 @@ func (r *Runner) runNext(taking, working context.Context) time.Duration {
 	return 0
 }
 
-func (r *Runner) run(ctx context.Context, claimed job) {
-	logger := r.logger.With("type", claimed.jobType, "id", claimed.id, "attempt", claimed.attempt)
-	start := time.Now()
+func (r *Runner) run(working context.Context, claimed job) {
+	logger := r.jobLogger(claimed)
 
-	ended, finished := r.handle(ctx, claimed)
-	duration := time.Since(start)
-
-	if !finished {
-		r.interrupted.Store(true)
-		logger.Info("job", "result", resultInterrupted, "duration", duration)
-
+	handle, known := r.handlers[claimed.jobType]
+	if !known {
+		r.finish(working, logger, claimed, failed("no handler for job type "+claimed.jobType))
 		return
 	}
 
-	logResult(logger, claimed, ended, duration)
-	r.record(ctx, logger, claimed, ended)
+	// Cancelled only after the recording, so a context that has ended means that the job was
+	// cut off.
+	ctx, cancel := context.WithCancel(working)
+	defer cancel()
+
+	start := time.Now()
+	results := startHandler(ctx, handle, claimed.data)
+	current := attempt{queue: r.queue, logger: logger, claimed: claimed, results: results, cancel: cancel}
+	ended, isLost := current.wait(working)
+
+	if ended != nil && ended.isInTime {
+		r.finish(working, logger, current.claimed, *ended)
+		return
+	}
+
+	outcome := resultInterrupted
+	if isLost {
+		outcome = resultLost
+	}
+
+	logger.Info("job", "result", outcome, "duration", time.Since(start))
+
+	if ended == nil || !isLost {
+		r.interrupted.Store(true)
+	}
+}
+
+func (r *Runner) jobLogger(claimed job) *slog.Logger {
+	return r.logger.With("type", claimed.jobType, "id", claimed.id, "attempt", claimed.attempt)
+}
+
+// finish logs and records a result that counts.
+func (r *Runner) finish(ctx context.Context, logger *slog.Logger, claimed job, ended result) {
+	logResult(logger, claimed, ended)
+
+	err := r.queue.record(ctx, claimed, ended)
+	if errors.Is(err, errNotHeld) {
+		logger.Error("result not recorded")
+		return
+	}
+
+	if err != nil {
+		logger.Error("result not recorded", "error", err)
+	}
 }
 
 // logResult leaves out the error text, because it can contain seller data.
-func logResult(logger *slog.Logger, claimed job, ended result, duration time.Duration) {
+func logResult(logger *slog.Logger, claimed job, ended result) {
 	if ended.panicCalls != nil {
 		logger = logger.With("panic_at", ended.panicCalls)
 	}
@@ -141,34 +187,5 @@ func logResult(logger *slog.Logger, claimed job, ended result, duration time.Dur
 		name = resultRetry
 	}
 
-	logger.Info("job", "result", name, "duration", duration)
-}
-
-// handle returns false if the limit came before the handler was done. A result that
-// arrives after the limit does not count, because it may only say that.
-func (r *Runner) handle(ctx context.Context, claimed job) (ended result, finished bool) {
-	handle, known := r.handlers[claimed.jobType]
-	if !known {
-		return failed("no handler for job type " + claimed.jobType), true
-	}
-
-	select {
-	case ended = <-startHandler(ctx, handle, claimed.data):
-		return ended, ctx.Err() == nil
-	case <-ctx.Done():
-		return result{}, false
-	}
-}
-
-// record saves how the attempt ended. If that fails, the job stays running.
-func (r *Runner) record(ctx context.Context, logger *slog.Logger, claimed job, ended result) {
-	saved, err := r.queue.record(ctx, claimed, ended)
-	if err != nil {
-		logger.Error("result not recorded", "error", err)
-		return
-	}
-
-	if !saved {
-		logger.Error("result not recorded")
-	}
+	logger.Info("job", "result", name, "duration", ended.duration)
 }

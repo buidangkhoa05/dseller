@@ -34,6 +34,15 @@ type result struct {
 	failure    *string // nil if the job succeeded
 	permanent  bool    // trying again is useless
 	panicCalls []string
+	ending
+}
+
+// ending says when the handler ended.
+type ending struct {
+	// isInTime means: before its context ended. Any other result does not count, because
+	// it may only say that the context ended.
+	isInTime bool
+	duration time.Duration
 }
 
 func failed(text string) result { return result{failure: new(storable(text))} }
@@ -60,10 +69,14 @@ func startHandler(ctx context.Context, handle handler, data []byte) <-chan resul
 	results := make(chan result, 1)
 
 	go func() {
+		var seen ending
 		ended := failed(textEndedGoroutine)
 
 		// Registered first, so it runs last, whatever happens below.
-		defer func() { results <- ended }()
+		defer func() {
+			ended.ending = seen
+			results <- ended
+		}()
 
 		defer func() {
 			if cause := recover(); cause != nil {
@@ -74,7 +87,7 @@ func startHandler(ctx context.Context, handle handler, data []byte) <-chan resul
 			}
 		}()
 
-		err := handle(ctx, data)
+		err := seen.observe(ctx, handle, data)
 		if err == nil {
 			ended = result{}
 			return
@@ -86,6 +99,15 @@ func startHandler(ctx context.Context, handle handler, data []byte) <-chan resul
 	}()
 
 	return results
+}
+
+// observe runs the handler and notes when it ended, also if by a panic or runtime.Goexit,
+// and before anything reads its error, which can take time.
+func (e *ending) observe(ctx context.Context, handle handler, data []byte) error {
+	start := time.Now()
+	defer func() { *e = ending{isInTime: ctx.Err() == nil, duration: time.Since(start)} }()
+
+	return handle(ctx, data)
 }
 
 // readText survives a cause whose own Error or String method panics. fmt.Sprint does
