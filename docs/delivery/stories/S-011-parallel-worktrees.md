@@ -8,7 +8,7 @@ x-dseller-state: draft
 x-dseller-epic: E01
 x-dseller-depends-on: [S-005, S-009]
 x-dseller-branch: "story/s-011-parallel-worktrees"
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T11:18:09Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T11:21:43Z" }
 ---
 
 # S-011: two worktrees run side by side
@@ -32,7 +32,8 @@ each. Today every checkout uses the same fixed ports, so the second one cannot s
 ## Scope
 In:
 - Different local ports per worktree for the web app, browser tests, API, PostgreSQL and storage
-- Separate containers and data per worktree
+- Separate containers and data per worktree, and a way to delete them when the worktree is no longer needed
+- Protection of the main checkout when the set-up of a worktree was forgotten
 - Instructions in the [local environment page](../../development/local-environment.md)
 
 Out: changing the team workflow to run agents in parallel (an owner decision), creating worktrees
@@ -40,17 +41,29 @@ automatically, CI changes, production ports.
 
 ## Acceptance criteria
 - AC1: With nothing configured, the main checkout uses the same addresses as today: API 8080,
-  PostgreSQL 5433, storage 9000 and 9001, and web 3000.
+  PostgreSQL 5433, storage 9000 and 9001, and web 3000. It keeps its local database and stored files.
 - AC2: Three worktrees, set up as documented, run `pnpm dev` and `pnpm storage:up` at the same time
-  without a port or container name conflict.
+  without a port or container name conflict. The main checkout, without set-up, can be one of them.
 - AC3: In each worktree the web app shows the service as available through its own API: stopping the API
   of one worktree changes the status only there.
-- AC4: `pnpm test` and the browser tests pass in two worktrees when started at the same time.
+- AC4: `pnpm test` and the browser tests pass in two worktrees when started at the same time. The
+  browser tests may run with `--workers=1`, if the local environment page says so for two runs at once.
 - AC5: A row written to PostgreSQL or a file written to storage in one worktree is not visible in
-  another, and `pnpm db:down` in one does not stop the containers of another.
+  another or in the main checkout, and `pnpm db:down` in one does not stop the containers of the others.
 - AC6: In every worktree, all services are reachable from this computer only.
-- AC7: The set-up takes at most one documented step per worktree, and the settings it makes are not
-  committed to git.
+- AC7: Besides `pnpm install`, which every checkout needs, the set-up is at most one documented command per
+  worktree. Git ignores the settings it makes.
+- AC8: One documented command deletes the containers and data of one worktree, also after its folder is gone and
+  after `pnpm db:down`.
+  - The command contains the full name of that worktree's project, so the folder it runs in does not matter.
+  - The containers and data of the main checkout and of every other worktree stay. A name that does not
+    exist deletes nothing.
+  - The page says how to find the name when the folder is gone, and warns that `down --volumes` without a
+    project name in the main checkout deletes the main checkout's data.
+  - Exception: a container left by an interrupted browser test run may need one more documented command first.
+- AC9: In a git worktree without the set-up, whatever its folder is called, `pnpm dev`, `pnpm test`, `pnpm test:e2e`,
+  `pnpm db:up`, `pnpm storage:up` and `pnpm db:down`, run from its root, stop with an error that names the set-up
+  command. They do not create, change, start or stop any container before that. The main checkout and CI need no set-up.
 
 ## Technical design
 One git-ignored file, `.env` in the root of the worktree, holds four settings. `pnpm worktree:setup` writes it. Without the file everything works as today.
@@ -189,3 +202,8 @@ T4 says in the local environment page:
 - Round 2, PO to SA: accepted; the browser test port is in scope.
 - Round 2, SA to PO: scope and criteria confirmed; a design is needed before building.
 - Round 3, SA to PO: design written. Scope holds. Proposed: a more exact AC1, AC2 and AC7, and a new AC8 for removing a worktree's data.
+- Round 4, PO to SA: AC1, AC2, AC7 and AC8 accepted, AC8 with protection for other data. Accepted limits: four numbered worktrees, the shared
+  language choice, about 1 GB of disk each. Not accepted: a note as the only protection when the set-up is forgotten, because a folder called
+  `dseller` would change the main checkout's containers and database without a word. Under any folder name, `pnpm test:e2e` would also remove
+  the container `dseller-e2e-api` of a test run in the main checkout. New AC9; the SA adds it to the design. Plain `docker compose`
+  commands cannot be checked this way, so a warning on the page is enough for them.
