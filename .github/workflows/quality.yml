@@ -67,7 +67,7 @@ jobs:
 
       - name: Test the backend with coverage
         working-directory: apps/api
-        run: go test -tags integration -coverpkg=./... -coverprofile=coverage.out ./...
+        run: go test -race -tags integration -coverpkg=./... -coverprofile=coverage.out ./...
 
       - name: Test the web app with coverage
         run: pnpm --filter web run test:coverage

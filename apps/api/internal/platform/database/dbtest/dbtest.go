@@ -10,6 +10,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -17,7 +18,12 @@ import (
 	"github.com/buidangkhoa05/dseller/apps/api/internal/platform/database"
 )
 
-const serverURLVariable = "TEST_DATABASE_URL"
+const (
+	serverURLVariable = "TEST_DATABASE_URL"
+
+	waitLimit    = 30 * time.Second
+	waitInterval = 10 * time.Millisecond
+)
 
 // New creates a database on the server in TEST_DATABASE_URL, drops it when the
 // test ends, and fails the test if the variable is not set.
@@ -66,5 +72,20 @@ func dropDatabase(t *testing.T, admin *pgx.Conn, name string) {
 	_, err := admin.Exec(context.Background(), "DROP DATABASE "+name+" WITH (FORCE)")
 	if err != nil {
 		t.Errorf("drop test database: %v", err)
+	}
+}
+
+// WaitFor checks the condition until it is true, and fails the test if that
+// takes too long. The description completes "waited too long for ...".
+func WaitFor(t *testing.T, description string, condition func() bool) {
+	t.Helper()
+	deadline := time.Now().Add(waitLimit)
+
+	for !condition() {
+		if time.Now().After(deadline) {
+			t.Fatalf("waited too long for %s", description)
+		}
+
+		time.Sleep(waitInterval)
 	}
 }

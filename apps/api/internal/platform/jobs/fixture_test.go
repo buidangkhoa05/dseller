@@ -1,0 +1,165 @@
+//go:build integration
+
+package jobs_test
+
+import (
+	"context"
+	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/buidangkhoa05/dseller/apps/api/internal/platform/database"
+	"github.com/buidangkhoa05/dseller/apps/api/internal/platform/database/dbtest"
+	"github.com/buidangkhoa05/dseller/apps/api/internal/platform/jobs"
+	"github.com/buidangkhoa05/dseller/apps/api/internal/platform/logtest"
+)
+
+const (
+	// simpleJob is a job whose data does not matter to the test.
+	simpleJob = jobs.Type[string]("test.simple")
+
+	// workerCount is the number of jobs that one runner runs at the same time.
+	workerCount = 2
+
+	// promptly is how soon something without a wait must end on a slow computer. It is
+	// shorter than every wait and limit of the runner that it must not hit.
+	promptly = 3 * time.Second
+
+	cleanupTimeout = 20 * time.Second
+)
+
+// storedJob is the part of a row that the runner changes.
+type storedJob struct {
+	state      string
+	errorText  *string
+	startedAt  *time.Time
+	finishedAt *time.Time
+}
+
+func readJob(t *testing.T, pool *pgxpool.Pool, id int64) storedJob {
+	t.Helper()
+
+	const query = "SELECT state, error, started_at, finished_at FROM jobs.job WHERE id = $1"
+
+	var job storedJob
+	row := pool.QueryRow(context.Background(), query, id)
+	err := row.Scan(&job.state, &job.errorText, &job.startedAt, &job.finishedAt)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return job
+}
+
+func waitForState(t *testing.T, pool *pgxpool.Pool, id int64, state string) storedJob {
+	t.Helper()
+
+	dbtest.WaitFor(t, "a job to be "+state, func() bool { return readJob(t, pool, id).state == state })
+
+	return readJob(t, pool, id)
+}
+
+func requireState(t *testing.T, pool *pgxpool.Pool, id int64, state string) {
+	t.Helper()
+
+	if got := readJob(t, pool, id).state; got != state {
+		t.Fatalf("the job is %s, want %s", got, state)
+	}
+}
+
+func mustAdd[D any](t *testing.T, db jobs.Queryer, jobType jobs.Type[D], data D) int64 {
+	t.Helper()
+
+	id, err := jobs.Add(context.Background(), db, jobType, data)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return id
+}
+
+// startRunner runs jobs until the test ends, or until it stops the runner itself.
+func startRunner(t *testing.T, pool *pgxpool.Pool, handlers jobs.Handlers) (*jobs.Runner, *logtest.Recorder) {
+	t.Helper()
+	logger, logs := logtest.New()
+	runner := jobs.NewRunner(logger, pool, handlers)
+	runner.Start(context.Background())
+
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), cleanupTimeout)
+		defer cancel()
+
+		_ = runner.Stop(ctx)
+	})
+
+	return runner, logs
+}
+
+// ended returns a context whose time is already up.
+func ended() context.Context {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	return ctx
+}
+
+func handlersFor(handle func(context.Context, string) error) jobs.Handlers {
+	handlers := jobs.Handlers{}
+	jobs.Handle(handlers, simpleJob, handle)
+
+	return handlers
+}
+
+func succeed(context.Context, string) error { return nil }
+
+// heldJob is a handler that reports its context when it starts, and then waits.
+type heldJob struct {
+	started chan context.Context
+	finish  chan error
+}
+
+func newHeldJob() *heldJob {
+	return &heldJob{started: make(chan context.Context, 1), finish: make(chan error, 1)}
+}
+
+// ignoreContext returns only when the test says so.
+func (h *heldJob) ignoreContext(ctx context.Context, _ string) error {
+	h.started <- ctx
+	return <-h.finish
+}
+
+func (h *heldJob) respectContext(ctx context.Context, _ string) error {
+	h.started <- ctx
+
+	select {
+	case err := <-h.finish:
+		return err
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+func openAgain(t *testing.T, url string) *pgxpool.Pool {
+	t.Helper()
+
+	pool, err := database.Open(context.Background(), url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { database.Close(pool) })
+
+	return pool
+}
+
+func countState(t *testing.T, pool *pgxpool.Pool, state string) int {
+	t.Helper()
+
+	var n int
+	const query = "SELECT count(*) FROM jobs.job WHERE state = $1"
+	if err := pool.QueryRow(context.Background(), query, state).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+
+	return n
+}

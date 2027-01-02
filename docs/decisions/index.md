@@ -11,3 +11,4 @@
 - [Backend libraries](./0009-backend-libraries.md) - net/http, pgx, goose and one error shape
 - [Agent delivery team](./0010-agent-delivery-team.md) - PO, SA, Dev and QA agents deliver stories up to an open pull request
 - [Web test and API contract tools](./0011-web-and-contract-tools.md) - Vitest, Playwright, and one OpenAPI file that generates both sides' types
+- [Background jobs](./0012-background-jobs.md) - A small job runner of our own on PostgreSQL instead of the River library

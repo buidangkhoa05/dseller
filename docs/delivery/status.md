@@ -4,7 +4,7 @@ title: Delivery status
 description: What the agent team is doing now, the story board, and what waits for the owner.
 tags: [delivery, status]
 status: stable
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T22:02:56Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T00:52:00Z" }
 ---
 
 # Delivery status
@@ -14,8 +14,8 @@ results and discussion. See [how the team works](../decisions/0010-agent-deliver
 
 ## Now
 
-- **Active story:** [S-006](./stories/S-006-module-import-check.md) on branch `story/s-006-module-import-check`
-- **Step:** S-006 is done; the next story starts
+- **Active story:** [S-007](./stories/S-007-startup-migrations-and-jobs.md) on branch `story/s-007-startup-migrations-and-jobs`
+- **Step:** S-007 is done; the next story starts
 - **Next:** the SA designs the next story
 
 ## Board
@@ -28,7 +28,7 @@ results and discussion. See [how the team works](../decisions/0010-agent-deliver
 | [S-004: one API contract for Go and TypeScript](./stories/S-004-api-contract.md) | E01 | done | - | [pull request 6](https://github.com/buidangkhoa05/dseller/pull/6) |
 | [S-005: the web app calls the API](./stories/S-005-web-calls-api.md) | E01 | done | S-003, S-004 | [pull request 7](https://github.com/buidangkhoa05/dseller/pull/7) |
 | [S-006: module rules are checked automatically](./stories/S-006-module-import-check.md) | E01 | done | - | [pull request 8](https://github.com/buidangkhoa05/dseller/pull/8) |
-| [S-007: migrations at startup and background jobs](./stories/S-007-startup-migrations-and-jobs.md) | E01 | draft | - | |
+| [S-007: migrations at startup and background jobs](./stories/S-007-startup-migrations-and-jobs.md) | E01 | done | - | [pull request 9](https://github.com/buidangkhoa05/dseller/pull/9) |
 | [S-008: jobs survive errors and restarts](./stories/S-008-job-retry-and-recovery.md) | E01 | draft | S-007 | |
 | [S-009: the backend stores files in object storage](./stories/S-009-object-storage-adapter.md) | E01 | draft | - | |
 | [S-010: unsafe or oversized images are refused](./stories/S-010-image-upload-limits.md) | E01 | draft | S-009 | |
@@ -43,6 +43,7 @@ results and discussion. See [how the team works](../decisions/0010-agent-deliver
 - Review and merge [pull request 6](https://github.com/buidangkhoa05/dseller/pull/6) (S-004) after pull request 5.
 - Review and merge [pull request 7](https://github.com/buidangkhoa05/dseller/pull/7) (S-005) after pull request 6.
 - Review and merge [pull request 8](https://github.com/buidangkhoa05/dseller/pull/8) (S-006) after pull request 7.
+- Review and merge [pull request 9](https://github.com/buidangkhoa05/dseller/pull/9) (S-007) after pull request 8.
 - Before the first pilot shop: listen to the home page with a real screen reader and try Firefox. The agents could test neither.
 - Recommended: enable the ruleset for `main` and require the `quality` check. Today GitHub still allows merging
   when it fails.
@@ -54,6 +55,27 @@ The plan lists the known
 
 Newest first, one line per step.
 
+- 2027-01-02T00:52:00Z: S-007 done: QA passed it, the PO accepted it and [pull request 9](https://github.com/buidangkhoa05/dseller/pull/9) is ready for review
+- 2027-01-02T00:50:29Z: QA passed S-007 after one fix round; CI passed on the fix
+- 2027-01-02T00:40:06Z: the SA approved the fix for B1; QA retesting
+- 2027-01-02T00:39:07Z: Dev fixed B1; SA checking
+- 2027-01-02T00:36:50Z: the SA found the cause of B1: the design relied on a Docker default that is shorter on this computer; Dev fixing
+- 2027-01-02T00:32:16Z: QA failed S-007 on AC9: Docker on this computer stops the local server after 1 second, so a running job is cut off (B1); CI passed on the draft [pull request 9](https://github.com/buidangkhoa05/dseller/pull/9)
+- 2027-01-02T00:06:56Z: the SA approved S-007; QA testing started
+- 2027-01-02T00:03:01Z: Dev corrected the unreliable test and three similar ones in S-007; SA checking
+- 2027-01-01T23:53:31Z: the SA approved the S-007 application code; one more unreliable test needs a correction
+- 2027-01-01T23:49:01Z: Dev made the three changes for S-007; SA checking them
+- 2027-01-01T23:30:09Z: the SA reviewed S-007 and asked for three changes: no job may start after the stop, and two unreliable tests
+- 2027-01-01T23:14:52Z: Dev finished S-007; SA review started
+- 2027-01-01T22:39:16Z: the SA confirmed Dev's approach; Dev building S-007
+- 2027-01-01T22:37:44Z: Dev analysed S-007, tried the risky parts and asked six design questions
+- 2027-01-01T22:33:44Z: QA agreed to the corrected S-007 design; Dev analysing
+- 2027-01-01T22:33:23Z: the SA settled all five gaps in the S-007 design; QA confirming
+- 2027-01-01T22:29:27Z: QA found five gaps in the S-007 design before the build; SA answering
+- 2027-01-01T22:20:02Z: the SA settled the PO's points on S-007; QA checking the design on paper
+- 2027-01-01T22:18:05Z: the PO confirmed the S-007 design and asked that no job data can reach the log through a crash report
+- 2027-01-01T22:16:35Z: the SA designed S-007 after trying it in a prototype; PO confirming
+- 2027-01-01T22:03:41Z: S-007 started, stacked on pull request 8; SA designing
 - 2027-01-01T22:02:56Z: S-006 done: QA passed it, the PO accepted it and [pull request 8](https://github.com/buidangkhoa05/dseller/pull/8) is ready for review
 - 2027-01-01T22:02:08Z: QA passed S-006 with no bugs; CI passed on the draft [pull request 8](https://github.com/buidangkhoa05/dseller/pull/8)
 - 2027-01-01T21:52:56Z: the SA approved S-006; QA testing started
