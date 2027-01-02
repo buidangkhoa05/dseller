@@ -8,7 +8,7 @@ x-dseller-state: building
 x-dseller-epic: E01
 x-dseller-depends-on: []
 x-dseller-branch: "story/s-007-startup-migrations-and-jobs"
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T00:31:00Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T00:35:45Z" }
 ---
 
 # S-007: migrations at startup and background jobs
@@ -74,7 +74,7 @@ The server connects, migrates, listens, starts the runner, and stops in the oppo
 - Errors, panics, `panic(nil)`, `runtime.Goexit`, an `Error()` that panics, NUL, invalid UTF-8 and 5,000 Vietnamese letters: all recorded.
 - A failed or cancelled migration left nothing behind; the next one started at once. SQL files with Windows line endings worked.
 - Lost database connections: the runner logged one error and went on with the next job.
-- `docker stop` with `go run`: the server was killed (exit 143) without stopping in order. With a built program: exit 0.
+- `docker stop` with `go run`: the server was killed (exit 143) without stopping in order. With a built program: exit 0. This trial set Docker's limit to 10 seconds by hand, which hid B1.
 - `-race` works in the container: the whole backend test run took 50 s instead of 41 s with an empty build cache, and about 1 s more after that.
 
 Not tried: `cmd/server` with the runner in it, `pnpm dev`, the browser tests and GitHub Actions.
@@ -181,9 +181,12 @@ func Handle[D any](handlers Handlers, jobType Type[D], handle func(context.Conte
 | at most 8 s | A result that was just being recorded is saved |
 | at most 9 s | The pool is closed, waiting at most 1 second: `pool.Close` waits for ever for a handler that keeps a connection |
 
-- That stays below the 10 seconds after which Docker kills a container; today's limit alone is 10. When serving fails, the same steps run, with 6 seconds from the failure for open requests and
+- That stays below 10 seconds, Docker's documented limit before it kills a container. The old limit alone was 10. **Never rely on that default:** Docker Desktop on the
+  owner's computer gives every container only 1 second (B1). So `compose.yaml` sets `stop_grace_period: 15s` for `api`: the 9 seconds and room for a slow computer. When serving fails, the same steps run, with 6 seconds from the failure for open requests and
   jobs, and the result is always an error.
 - **`compose.yaml`:** `go run` does not pass the stop signal on. Use `sh -c "go build -o /tmp/server ./cmd/server && exec /tmp/server"`.
+- **Ctrl+C in `pnpm dev`** uses the same limit: pnpm ends at once, and Compose goes on stopping the container. A second Ctrl+C kills it.
+- **The browser tests** remove their container with `docker rm --force`, which kills at once whatever the limit is. That is fine: they start no job, and need no orderly stop.
 
 ### Tests
 - Each test has its own database from `dbtest`, so packages can run in parallel. A second pool or `run` uses `pool.Config().ConnString()`.
@@ -203,7 +206,8 @@ func Handle[D any](handlers Handlers, jobType Type[D], handle func(context.Conte
 **Refused:** River (decision 0012); `LISTEN/NOTIFY` (one more connection, and polling is still needed); a lock while the job runs; settings for workers and times; a retry while
 connecting at start.
 
-**Risks:** during a deployment an old server can take a job of a new type and record it as failed. A panic in a goroutine that a handler starts itself, or a fatal
+**Risks:** a host that allows less than about 10 seconds for a stop cuts off jobs and requests. The deployment (E17) must set the time explicitly, 15 seconds or more.
+during a deployment an old server can take a job of a new type and record it as failed. A panic in a goroutine that a handler starts itself, or a fatal
 Go error, ends the server; no code can catch that. goose releases its
 lock without a time limit, so a database that stops answering at that moment can hang the start.
 
@@ -246,7 +250,8 @@ lock without a time limit, so a database that stops answering at that moment can
   and the job stays `running`. A handler that respects its context and returns the cancellation error at the limit is logged as `interrupted`, never recorded as `failed`.
 - EC18: an open request and a running job at the stop: they share the 6 seconds, not one after the other. If the request is cut off, the exit code is 1, its
   context is cancelled, and the job is still recorded if it finished in time.
-- EC19: `docker compose stop api`: the program stops in order, with exit code 0.
+- EC19: `docker compose stop api`, and Ctrl+C in `pnpm dev`, without work and with a running job or an open request: the program stops in order, with exit code 0 if everything finished in
+  time. An idle stop alone proves nothing, because it also fits into 1 second.
 - EC20: a job added in a transaction that stays open: not run before the commit, and it blocks no other job.
 - EC21: another transaction holds a row lock on the first waiting job: the next waiting job still runs.
 - EC22: a claim is saved but its answer is lost: the job stays `running` without having run, the error is logged, and the runner continues. Accepted here; S-008 picks it up. Checked
@@ -302,6 +307,9 @@ requests and jobs, `server.Close`, and taking jobs after serving failed.
      before the commit that the handler has not got the job; then 0 of 300 failed. Fixed in `437ade0`, with three similar places that Dev found.
 - **Dev's two points:** the late claim is required change 1. The check without a failing test stays as it is: when the result and the limit arrive together, Go chooses at random, so no reliable
   test exists. The line is correct.
+- **QA's test `449e703`:** read and approved. It waits for states, not for times.
+- **B1, decision:** a gap in the design, not in the program. Confirmed with a plain container (`StopTimeout` 1, killed after 1.5 s). In the real `pnpm dev` with Ctrl+C and an open request the server
+  was killed after 1.5 s (exit 137); with `stop_grace_period: 15s` it ended by itself after 5.2 s (exit 0). Open until Dev's fix is in.
 - **Optional remarks left open:** `TestCloseClosesTheConnections` counts all connections, so PostgreSQL's autovacuum could very rarely disturb it. Add
   `AND backend_type = 'client backend'` the next time `database_test.go` changes, in S-008 at the latest. (the helpers of `runner_test.go` were moved in `6a669e4`) `TestStopEndsAtOnceWithoutARunningJob` allows 3 seconds, so it would not
   notice a stop that waits for the pause of 1 second. A shorter limit could fail on a slow computer, so it stays.

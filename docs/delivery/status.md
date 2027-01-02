@@ -4,7 +4,7 @@ title: Delivery status
 description: What the agent team is doing now, the story board, and what waits for the owner.
 tags: [delivery, status]
 status: stable
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T00:32:16Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T00:36:50Z" }
 ---
 
 # Delivery status
@@ -15,8 +15,8 @@ results and discussion. See [how the team works](../decisions/0010-agent-deliver
 ## Now
 
 - **Active story:** [S-007](./stories/S-007-startup-migrations-and-jobs.md) on branch `story/s-007-startup-migrations-and-jobs`
-- **Step:** the SA is briefing the fix for B1 in S-007 (fix round 1)
-- **Next:** Dev fixes it, the SA checks, QA retests
+- **Step:** Dev is fixing B1 in S-007 (fix round 1)
+- **Next:** the SA checks it, then QA retests
 
 ## Board
 
@@ -54,6 +54,7 @@ The plan lists the known
 
 Newest first, one line per step.
 
+- 2027-01-02T00:36:50Z: the SA found the cause of B1: the design relied on a Docker default that is shorter on this computer; Dev fixing
 - 2027-01-02T00:32:16Z: QA failed S-007 on AC9: Docker on this computer stops the local server after 1 second, so a running job is cut off (B1); CI passed on the draft [pull request 9](https://github.com/buidangkhoa05/dseller/pull/9)
 - 2027-01-02T00:06:56Z: the SA approved S-007; QA testing started
 - 2027-01-02T00:03:01Z: Dev corrected the unreliable test and three similar ones in S-007; SA checking
