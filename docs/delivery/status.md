@@ -4,7 +4,7 @@ title: Delivery status
 description: What the agent team is doing now, the story board, and what waits for the owner.
 tags: [delivery, status]
 status: stable
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T01:41:51Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T01:46:12Z" }
 ---
 
 # Delivery status
@@ -15,8 +15,8 @@ results and discussion. See [how the team works](../decisions/0010-agent-deliver
 ## Now
 
 - **Active story:** [S-008](./stories/S-008-job-retry-and-recovery.md) on branch `story/s-008-job-retry-and-recovery`
-- **Step:** Dev is analysing S-008
-- **Next:** the SA answers Dev's questions, then Dev builds
+- **Step:** Dev is building S-008
+- **Next:** the SA reviews the change
 
 ## Board
 
@@ -55,6 +55,8 @@ The plan lists the known
 
 Newest first, one line per step.
 
+- 2027-01-02T01:46:12Z: the SA confirmed Dev's approach; Dev building S-008
+- 2027-01-02T01:44:47Z: Dev analysed S-008 and asked five small design questions
 - 2027-01-02T01:41:51Z: QA agreed to the corrected S-008 design; Dev analysing
 - 2027-01-02T01:41:13Z: the SA settled all four gaps in the S-008 design and tried the riskier fixes; QA confirming
 - 2027-01-02T01:22:07Z: QA found four gaps in the S-008 design before the build; SA answering

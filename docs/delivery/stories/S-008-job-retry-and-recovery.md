@@ -8,7 +8,7 @@ x-dseller-state: building
 x-dseller-epic: E01
 x-dseller-depends-on: [S-007]
 x-dseller-branch: "story/s-008-job-retry-and-recovery"
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T01:41:13Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T01:45:14Z" }
 ---
 
 # S-008: jobs survive errors and restarts
@@ -17,7 +17,7 @@ generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T01:41:13Z" }
 - [x] PO: goal, scope and criteria written
 - [x] SA: design and edge cases written
 - [x] PO and SA agreed
-- [ ] Dev: analysed, questions answered, approach confirmed by SA
+- [x] Dev: analysed, questions answered, approach confirmed by SA
 - [ ] Dev: implemented, checks pass
 - [ ] SA: one full code review done, required changes fixed, approved
 - [ ] QA: all criteria and edge cases pass
@@ -166,15 +166,17 @@ One worker does both in turn, on one connection, as two separate statements, and
 | The same on attempt 3, or a permanent error | `failed` | |
 | Cut off by the stop, or claim lost | unchanged | Taken over when the lease ends |
 
-- **`func Permanent(err error) error`** marks an error. It is found with `errors.As`, also when it is wrapped. `Permanent(nil)` is nil. The text does not change. Look for the mark in the handler's goroutine,
-  below its `recover`, because an error's own methods can panic.
+- **`func Permanent(err error) error`** marks an error. It is found with `errors.As`, also when it is wrapped. `Permanent(nil)` is nil. The text does not change. Look for the mark in the handler's goroutine, after
+  the error text is kept and with a `recover` of its own. If one of the error's methods panics or ends the goroutine, the job is tried again with its real error text.
 - A panic is tried again, also with a permanent error as its value: nobody has marked the job on purpose. Unreadable data is tried again like an unknown type, because a newer server may read it.
-- **A result counts if the handler returned before its context ended.** The handler's goroutine notes this, and the duration, when the handler returns. The moment when the worker looks does not decide, because a
+- **A result counts if the handler returned before its context ended.** The handler's goroutine notes this, and the duration, as soon as the handler ends: by returning, by a panic or by `Goexit`, and
+  before any error text is read. This note decides, also for a result that arrives after the claim was lost. The moment when the worker looks does not decide, because a
   renewal can keep it waiting until the limit of the stop or the end of the lease. So before the worker logs `interrupted` or `lost`, it looks once more for such a result.
 - **A result that counts always gets its first try,** also just after the limit or the end of the lease. This is safe, because a newer claim has another `attempt`.
 - **Recording is tried again** until it succeeds, changes no row, the lease ends or the limit of the stop comes. The claim is not renewed any more, so this takes at most 60 s. Without it, a job that succeeded on its last
   attempt would become `failed` after a short database problem.
-- If the limit of the stop ends these tries, that counts as cut off: exit code 1. After the limit only a first try may start, at most 2 s long, so the stop still takes at most 9 seconds.
+- If the limit of the stop ends these tries, that counts as cut off: exit code 1. After the limit only a first try may start. A try that has
+  started may use its 2 s, so the stop still takes at most 9 seconds. A try that changes no row does not change the exit code.
 - An unknown type has no handler to wait for; its result is recorded directly.
 
 ### Stopping (AC7)
@@ -185,6 +187,8 @@ job would run twice. The price is up to a minute of waiting after a deployment, 
 - The line `job` also has `attempt`. Its `result` is `succeeded`, `retry`, `failed` (for good), `interrupted` (stop) or `lost` (claim lost).
 - A job failed by step 1 above gets the same line with `failed` and `reason` "interrupted", without a duration.
 - `renewing a claim failed` and `recording a result failed` are warnings with the database error. `claim lost` and `result not recorded` are errors. All have `type`, `id` and `attempt`.
+- `claim lost` is logged at once, and the line `job` once the worker stops waiting for the handler: with the real result if that counts, otherwise `lost`. If the limit of the stop ends that wait, it is also `lost`, with
+  exit code 1. If a result that counts is already there when the loss is noticed, `claim lost` is not logged.
 - If an earlier try failed and the next changes no row, the earlier one may have been saved. The line `result not recorded` then has `maybe_recorded`: true.
 - Error and panic texts still never appear.
 
@@ -197,7 +201,8 @@ An old server that does not know a type uses up its attempts: at once, after 30 
 can fail a new type for good. This protects only servers from this story on: S-007 servers ignore `due_at` and `attempt`, which is harmless, because they have no job type.
 
 ### Tests
-- **Two ways to avoid waiting.** The times are fields of the runner, not package variables, because tests run in parallel. Most tests keep the real times and change `due_at` in the table, for example to end a lease or a wait. Tests of renewing, losing and recording again use short times through `export_test.go`.
+- **Two ways to avoid waiting.** The times are fields of the runner, not package variables, because tests run in parallel. Most tests keep the real times and change `due_at` in the table, for example to end a lease or a wait. Tests of renewing, losing and recording again use short times through `export_test.go`. It can also
+  change the limit of a claim and the two pauses, without work and after an error.
   A check of `due_at - started_at` and of the two waits in the table proves the real values.
 - No Go test waits 60 s or kills a process. New tests run in parallel; the backend tests may take at most 10 s longer than now.
 - **Tests of S-007 that change,** because a first failure is no longer final: those that wait for `failed` now wait for `waiting` with `attempt = 1` and the error; `waiting` alone is also true before the job has run. This concerns
@@ -216,6 +221,7 @@ cannot be recorded; leaving jobs of unknown types to other servers (they would w
   connections are all busy, the job can be claimed and lost again, and can use up its attempts.
 - A handler that never ends, on a server that lives, is renewed for ever. As in S-007 there is no limit on a job's time; handlers must limit their external calls.
 - If the clock of the database jumps forward, claims end early: a job can run twice, and on attempt 3 a running job can be recorded as `failed`, "interrupted". If it jumps back, waits and leases last longer.
+- Step 1 reads every due job: 10 ms with 100,000 of them waiting (tried by Dev). A second index on running jobs would solve that, in a later migration if it is ever needed.
 - A `waiting` job with 3 attempts would never be taken. This can only happen if someone lowers the limit, or resets a job by hand without `attempt = 0`. Say so at the constant.
 
 ### Tasks
@@ -233,6 +239,7 @@ In T2 the claim takes only waiting jobs. T3 adds the running ones together with 
 - EC3: the waits in the table are 30 s and 5 min. Meanwhile new jobs run, and many new jobs do not hold back a retry that is due.
 - EC4: permanent: marked directly, wrapped with `%w`, or joined: `failed` after attempt 1, with the full text. `Permanent(nil)` is a success. Permanent on attempt 2 is final too.
 - EC5: a panic, `Goexit`, an error whose `Error`, `As` or `Unwrap` panics, unreadable data, an unknown type: tried again, and the worker lives.
+  If only `As` or `Unwrap` panics, the real error text is stored. A panic or `Goexit` after the context has ended is not recorded.
 - EC6: a job longer than the lease, with two servers: runs once, attempt 1.
 - EC7: a renewal fails briefly (database away, all connections busy, slow answer) and the next succeeds: the handler is not cancelled.
 - EC8: another server has taken the job: the next renewal cancels the handler; its result, success or error, changes nothing in the row.
@@ -246,7 +253,7 @@ In T2 the claim takes only waiting jobs. T3 adds the running ones together with 
   database that falls silent; at most 90 s after the database is back, with a free worker and no job that has been due longer.
 - EC16: a result was saved but the answer lost: the next try changes nothing, also when the job already runs again.
 - EC17: a stop while a job runs longer than 6 s: `interrupted`, the row unchanged, exit code 1, and taken over as in EC11.
-- EC18: a stop while a renewal hangs, or while a result is tried again: the program ends in under 10 seconds; a result that was not recorded gives exit code 1.
+- EC18: a stop while a renewal hangs, or while a result is tried again: the program ends in under 10 seconds; a result that is not recorded because the limit ends the tries gives exit code 1.
 - EC19: a job fails just before the stop: `waiting` with its wait, exit code 0.
 - EC20: the row is deleted while its job runs: the handler is cancelled, and the server lives.
 - EC21: migration `00002` on a table with rows of S-007 in every state: waiting rows run, running rows are taken as attempt 2, finished rows never run.
@@ -295,3 +302,5 @@ In T2 the claim takes only waiting jobs. T3 adds the running ones together with 
 - QA to SA, paper check: four gaps (G1 to G4): dead connections after a short outage can cost a claim, a renewal can run past the end of the claim, a result in time can be lost at the stop, and a job can be taken after the stop.
 - SA to QA: all four gaps closed in the design, with `pool.Reset` tried. G3 goes one step further: a result in time also counts when the claim has just ended. Added EC25 to EC29; changed EC10, EC14, EC15 and EC22. SA to PO: the new wording of the criteria describes the design; the sentence under Risks is corrected.
 - QA to SA: the corrected design passes the paper check; two details for Dev on when a result counts as in time.
+- Dev to SA, before the build: the design fits the code; five small questions on test times, log lines of a lost claim, recording at the stop limit, the exit code and errors whose own methods crash.
+- SA to Dev: all five recommendations accepted, the approach confirmed. Changed: what the log shows for a lost claim, recording at the stop limit, errors whose own methods crash (EC5), and one more risk.
