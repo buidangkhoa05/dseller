@@ -27,6 +27,7 @@ const (
 	// shorter than every wait and limit of the runner that it must not hit.
 	promptly = 3 * time.Second
 
+	receiveTimeout = 30 * time.Second
 	cleanupTimeout = 20 * time.Second
 )
 
@@ -179,6 +180,19 @@ func (h *heldJob) respectContext(ctx context.Context, _ string) error {
 		return err
 	case <-ctx.Done():
 		return ctx.Err()
+	}
+}
+
+// receive fails the test if nothing arrives.
+func receive[T any](t *testing.T, channel <-chan T) T {
+	t.Helper()
+
+	select {
+	case value := <-channel:
+		return value
+	case <-time.After(receiveTimeout):
+		t.Fatal("waited too long for the other side")
+		panic("unreachable")
 	}
 }
 

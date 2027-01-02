@@ -120,7 +120,7 @@ func TestInterruptedJobIsTakenOverAfterTheStop(t *testing.T) {
 	held := newHeldJob()
 	runner, _ := startRunner(t, pool, handlersFor(held.respectContext))
 	id := mustAdd(t, pool, simpleJob, "data")
-	<-held.started
+	receive(t, held.started)
 	before := readJob(t, pool, id)
 	requireCutOff(t, runner)
 
@@ -148,14 +148,14 @@ func TestAbandonedJobWaitsForItsTurn(t *testing.T) {
 	mustExec(t, pool, "UPDATE jobs.job SET due_at = now() - interval '2 minutes' WHERE id = $1", older)
 
 	held.finish <- nil
-	<-held.started
+	receive(t, held.started)
 
 	requireState(t, pool, over, "failed")
 	requireState(t, pool, older, "running")
 	requireAttemptNumber(t, pool, abandoned, 1)
 
 	held.finish <- nil
-	<-held.started
+	receive(t, held.started)
 	requireAttemptNumber(t, pool, abandoned, 2)
 
 	held.finish <- nil
@@ -188,7 +188,7 @@ func TestNoJobIsTakenWhenTheStopComesBetweenTheQueriesOfAClaim(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := <-stopped; err != nil {
+	if err := receive(t, stopped); err != nil {
 		t.Fatal(err)
 	}
 
@@ -238,7 +238,7 @@ func TestJobsOfTheFirstVersionRun(t *testing.T) {
 	waitForAttempt(t, pool, ids["running"], "succeeded", 2)
 	waitForState(t, pool, mustAdd(t, pool, simpleJob, "later"), "succeeded")
 
-	got := []string{<-ran, <-ran, <-ran}
+	got := []string{receive(t, ran), receive(t, ran), receive(t, ran)}
 	slices.Sort(got)
 
 	if want := []string{"later", "running", "waiting"}; !slices.Equal(got, want) || len(ran) != 0 {

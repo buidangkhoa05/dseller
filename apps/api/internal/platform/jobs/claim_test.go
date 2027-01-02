@@ -6,10 +6,12 @@ import (
 	"context"
 	"errors"
 	"runtime"
+	"slices"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/buidangkhoa05/dseller/apps/api/internal/platform/database"
@@ -64,7 +66,8 @@ func lockJob(t *testing.T, pool *pgxpool.Pool, id int64) (unlock func()) {
 	return unlock
 }
 
-// keepOneWorkerBusy lets one of the two workers run a job until the test ends.
+// keepOneWorkerBusy lets one of the two workers run a job until the test ends. Its row is
+// deleted, or a slow computer could lose the claim, and the other worker would take it.
 func keepOneWorkerBusy(t *testing.T, handlers jobs.Handlers) (occupy func(*pgxpool.Pool)) {
 	t.Helper()
 	held := newHeldJob()
@@ -73,8 +76,9 @@ func keepOneWorkerBusy(t *testing.T, handlers jobs.Handlers) (occupy func(*pgxpo
 	return func(pool *pgxpool.Pool) {
 		t.Helper()
 		t.Cleanup(func() { held.finish <- nil })
-		mustAdd(t, pool, busyJob, "data")
-		<-held.started
+		id := mustAdd(t, pool, busyJob, "data")
+		receive(t, held.started)
+		mustExec(t, pool, "DELETE FROM jobs.job WHERE id = $1", id)
 	}
 }
 
@@ -83,6 +87,19 @@ func waitForLine(t *testing.T, logs *logtest.Recorder, message string) map[strin
 	dbtest.WaitFor(t, "the line "+message, func() bool { return len(logs.Lines(t, message)) > 0 })
 
 	return logs.Lines(t, message)[0]
+}
+
+func linesOf(t *testing.T, logs *logtest.Recorder, message string, id int64) []map[string]any {
+	t.Helper()
+
+	return slices.DeleteFunc(logs.Lines(t, message), func(line map[string]any) bool {
+		return line["id"] != float64(id)
+	})
+}
+
+func waitForLineOf(t *testing.T, logs *logtest.Recorder, message string, id int64) {
+	t.Helper()
+	dbtest.WaitFor(t, "the line "+message, func() bool { return len(linesOf(t, logs, message, id)) > 0 })
 }
 
 func requireEnds(t *testing.T, ctx context.Context) {
@@ -101,7 +118,7 @@ func TestClaimLastsSixtySeconds(t *testing.T) {
 	held := newHeldJob()
 	startRunnerWith(t, pool, handlersFor(held.ignoreContext), jobs.Times{RenewInterval: never})
 	id := mustAdd(t, pool, simpleJob, "data")
-	<-held.started
+	receive(t, held.started)
 	job := readJob(t, pool, id)
 	held.finish <- nil
 
@@ -118,7 +135,7 @@ func TestLongJobRunsOnceWithTwoServers(t *testing.T) {
 	startRunnerWith(t, pool, handlersFor(held.ignoreContext), times)
 	startRunnerWith(t, openAgain(t, pool.Config().ConnString()), handlersFor(held.ignoreContext), times)
 	id := mustAdd(t, pool, simpleJob, "data")
-	<-held.started
+	receive(t, held.started)
 
 	dbtest.WaitFor(t, "the first lease to be over", func() bool {
 		return databaseTime(t, pool).Sub(*readJob(t, pool, id).startedAt) > longLease+shortLease
@@ -179,7 +196,7 @@ func TestClaimSurvivesAFailedRenewal(t *testing.T) {
 			})
 
 			id := mustAdd(t, pool, simpleJob, "data")
-			handlerCtx := <-held.started
+			handlerCtx := receive(t, held.started)
 
 			endFault := test.fail(t, proxy, pool, runnerPool, id)
 			line := waitForLine(t, logs, "renewing a claim failed")
@@ -268,7 +285,7 @@ func TestLostClaimCancelsTheHandlerAndKeepsTheRow(t *testing.T) {
 			times := jobs.Times{RenewInterval: often}
 			runner, logs := startRunnerWith(t, pool, handlersFor(held.ignoreContext), times)
 			id := mustAdd(t, pool, simpleJob, "data")
-			handlerCtx := <-held.started
+			handlerCtx := receive(t, held.started)
 
 			mustExec(t, pool, test.change)
 			changed := readJob(t, pool, id)
@@ -303,13 +320,13 @@ func TestDeletedJobIsCancelled(t *testing.T) {
 	held := newHeldJob()
 	startRunnerWith(t, pool, handlersFor(held.respectContext), jobs.Times{RenewInterval: often})
 	mustAdd(t, pool, simpleJob, "data")
-	handlerCtx := <-held.started
+	handlerCtx := receive(t, held.started)
 
 	mustExec(t, pool, "DELETE FROM jobs.job")
 	requireEnds(t, handlerCtx)
 
 	next := mustAdd(t, pool, simpleJob, "next")
-	<-held.started
+	receive(t, held.started)
 	held.finish <- nil
 	waitForState(t, pool, next, "succeeded")
 }
@@ -324,7 +341,7 @@ func TestHandlerIsCancelledWhenTheLeaseEndsDuringARenewal(t *testing.T) {
 	})
 
 	id := mustAdd(t, pool, simpleJob, "data")
-	handlerCtx := <-held.started
+	handlerCtx := receive(t, held.started)
 	cancelled := make(chan time.Time, 1)
 	context.AfterFunc(handlerCtx, func() { cancelled <- time.Now() })
 
@@ -352,7 +369,7 @@ func TestServerWithoutDatabaseLosesItsJobAndContinues(t *testing.T) {
 
 	_, logs := startRunnerWith(t, openAgain(t, proxy.URL), handlersFor(held.ignoreContext), times)
 	id := mustAdd(t, pool, simpleJob, "data")
-	handlerCtx := <-held.started
+	handlerCtx := receive(t, held.started)
 
 	proxy.SetSilent(true)
 	ranElsewhere := make(chan bool, 1)
@@ -361,7 +378,7 @@ func TestServerWithoutDatabaseLosesItsJobAndContinues(t *testing.T) {
 		return nil
 	}), times)
 
-	<-ranElsewhere
+	receive(t, ranElsewhere)
 	waitForAttempt(t, pool, id, "succeeded", 2)
 	requireEnds(t, handlerCtx)
 	proxy.SetSilent(false)
@@ -383,7 +400,7 @@ func TestRunsOverlapWhenTheHandlerIgnoresALostClaim(t *testing.T) {
 	})
 
 	id := mustAdd(t, pool, simpleJob, "data")
-	first := <-held.started
+	first := receive(t, held.started)
 	t.Cleanup(func() { held.finish <- nil; held.finish <- nil })
 
 	dbtest.WaitFor(t, "the other worker to take the job", func() bool {
@@ -391,7 +408,7 @@ func TestRunsOverlapWhenTheHandlerIgnoresALostClaim(t *testing.T) {
 		return readJob(t, pool, id).attempt == 2
 	})
 
-	second := <-held.started
+	second := receive(t, held.started)
 	requireEnds(t, first)
 
 	if second.Err() != nil {
@@ -449,20 +466,20 @@ func TestResultThatArrivesDuringARenewalIsRecorded(t *testing.T) {
 			runner, logs := startRunnerWith(t, pool, handlers, test.times)
 			occupy(pool)
 			id := mustAdd(t, pool, simpleJob, "data")
-			<-held.started
+			receive(t, held.started)
 
 			unlock := lockJob(t, pool, id)
 			dbtest.WaitFor(t, "the renewal to wait", func() bool { return countWaitingForLock(t, pool) == 1 })
 			held.finish <- nil
-			<-returned
+			receive(t, returned)
 
 			test.wait(t, runner)
-			waitForLine(t, logs, "job")
+			waitForLineOf(t, logs, "job", id)
 			unlock()
 
 			waitForAttempt(t, pool, id, "succeeded", 1)
 
-			if lines := logs.Lines(t, "claim lost"); len(lines) != 0 {
+			if lines := linesOf(t, logs, "claim lost", id); len(lines) != 0 {
 				t.Errorf("got %v, want no line about a lost claim", lines)
 			}
 		})
@@ -473,7 +490,7 @@ func TestResultThatArrivesDuringARenewalIsRecorded(t *testing.T) {
 func loseClaim(t *testing.T, pool *pgxpool.Pool, id int64, logs *logtest.Recorder) {
 	t.Helper()
 	unlock := lockJob(t, pool, id)
-	waitForLine(t, logs, "claim lost")
+	waitForLineOf(t, logs, "claim lost", id)
 	unlock()
 }
 
@@ -506,11 +523,11 @@ func TestResultAfterTheCancellationDoesNotCount(t *testing.T) {
 			_, logs := startRunnerWith(t, pool, handlers, jobs.Times{Lease: shortLease, RenewInterval: often})
 			occupy(pool)
 			id := mustAdd(t, pool, simpleJob, "data")
-			<-held.started
+			receive(t, held.started)
 
 			loseClaim(t, pool, id, logs)
 			held.finish <- nil
-			<-held.started
+			receive(t, held.started)
 			requireAttemptNumber(t, pool, id, 2)
 			held.finish <- nil
 
@@ -539,7 +556,7 @@ func TestResultInTimeCountsAfterTheClaimWasLost(t *testing.T) {
 	_, logs := startRunnerWith(t, pool, handlers, jobs.Times{Lease: shortLease, RenewInterval: often})
 	occupy(pool)
 	id := mustAdd(t, pool, simpleJob, "data")
-	<-reading
+	receive(t, reading)
 
 	loseClaim(t, pool, id, logs)
 	close(read)
@@ -560,7 +577,7 @@ func TestStopDoesNotWaitForARenewal(t *testing.T) {
 	})
 
 	id := mustAdd(t, pool, simpleJob, "data")
-	<-held.started
+	receive(t, held.started)
 	t.Cleanup(func() { held.finish <- nil })
 
 	lockJob(t, pool, id)
@@ -589,16 +606,13 @@ func TestDeadConnectionsCostNoClaim(t *testing.T) {
 	})
 
 	running := mustAdd(t, pool, simpleJob, "data")
-	handlerCtx := <-held.started
+	handlerCtx := receive(t, held.started)
 	t.Cleanup(func() { held.finish <- nil })
 
-	// The transaction gets a new connection, because the test holds all idle ones.
+	// The test holds the dead connections until the transaction has a live one.
 	giveBack := takeConnections(t, runnerPool, 5)
 	proxy.SilenceOpenConnections()
-	tx, err := runnerPool.Begin(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
+	tx := beginOnLiveConnection(t, runnerPool)
 	defer func() { _ = tx.Rollback(ctx) }()
 
 	giveBack()
@@ -616,4 +630,22 @@ func TestDeadConnectionsCostNoClaim(t *testing.T) {
 	}
 
 	waitForState(t, pool, inTransaction, "succeeded")
+}
+
+// beginOnLiveConnection tries again when it gets a dead connection of a worker.
+func beginOnLiveConnection(t *testing.T, pool *pgxpool.Pool) pgx.Tx {
+	t.Helper()
+
+	var tx pgx.Tx
+	dbtest.WaitFor(t, "a live connection", func() bool {
+		ctx, cancel := context.WithTimeout(context.Background(), shortLease)
+		defer cancel()
+
+		var err error
+		tx, err = pool.Begin(ctx)
+
+		return err == nil
+	})
+
+	return tx
 }

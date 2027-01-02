@@ -82,13 +82,18 @@ func loseDatabaseAtTheEnd(
 	id = mustAdd(t, pool, simpleJob, "data")
 	mustExec(t, pool, "UPDATE jobs.job SET attempt = $1", attempt-1)
 
-	held := newHeldJob()
-	_, logs = startRunnerWith(t, openAgain(t, proxy.URL), handlersFor(held.respectContext), times)
-	<-held.started
+	started := make(chan struct{}, 3)
+	finish := make(chan struct{}) // closed, so that a second run ends at once
+	_, logs = startRunnerWith(t, openAgain(t, proxy.URL), handlersFor(func(context.Context, string) error {
+		started <- struct{}{}
+		<-finish
 
+		return nil
+	}), times)
+
+	receive(t, started)
 	away.begin(t, proxy, admin, database)
-	held.finish <- nil
-	held.finish <- nil // for a second run
+	close(finish)
 
 	return id, logs, func() {
 		t.Helper()
@@ -141,7 +146,7 @@ func TestJobIsTakenAgainWhenItsResultWasLost(t *testing.T) {
 				t.Parallel()
 				pool := newDatabase(t)
 				id, logs, comeBack := loseDatabaseAtTheEnd(t, pool, away, end.attempt, jobs.Times{
-					Lease: shortLease, RenewInterval: often, RecordLimit: shortLease / 4, RecordPause: often,
+					Lease: longLease, RenewInterval: often, RecordLimit: shortLease / 4, RecordPause: often,
 					ClaimLimit: shortLease, ErrorPause: often,
 				})
 
@@ -195,11 +200,11 @@ func TestSavedResultWithALostAnswerDoesNotDisturbTheNextRun(t *testing.T) {
 	})
 
 	id := mustAdd(t, pool, simpleJob, "data")
-	<-held.started
+	receive(t, held.started)
 	waitForRetry(t, pool, id, 1)
 	proxy.LoseAnswersTo("")
 	makeDue(t, pool, id)
-	<-held.started
+	receive(t, held.started)
 
 	waitForLine(t, logs, "result not recorded")
 	waitForAttempt(t, pool, id, "running", 2)
@@ -233,7 +238,7 @@ func TestStopEndsTheTriesToRecord(t *testing.T) {
 			held := newHeldJob()
 			runner, logs := startRunnerWith(t, pool, handlersFor(held.ignoreContext), test.times)
 			id := mustAdd(t, pool, simpleJob, "data")
-			<-held.started
+			receive(t, held.started)
 
 			lockJob(t, pool, id)
 			held.finish <- nil
@@ -255,11 +260,11 @@ func TestTriesThatEndWithTheLeaseAreNotCutOff(t *testing.T) {
 	pool := newDatabase(t)
 	held := newHeldJob()
 	runner, logs := startRunnerWith(t, pool, handlersFor(held.ignoreContext), jobs.Times{
-		Lease: shortLease, RenewInterval: never, RecordLimit: shortLease / 4, RecordPause: often,
+		Lease: longLease, RenewInterval: never, RecordLimit: shortLease / 4, RecordPause: often,
 	})
 
 	id := mustAdd(t, pool, simpleJob, "data")
-	<-held.started
+	receive(t, held.started)
 	lockJob(t, pool, id)
 	held.finish <- nil
 
@@ -283,7 +288,7 @@ func TestResultIsRecordedInSpiteOfDeadConnections(t *testing.T) {
 
 	occupy(pool)
 	id := mustAdd(t, pool, simpleJob, "data")
-	<-held.started
+	receive(t, held.started)
 
 	giveBack := takeConnections(t, runnerPool, 5)
 	proxy.SilenceOpenConnections()

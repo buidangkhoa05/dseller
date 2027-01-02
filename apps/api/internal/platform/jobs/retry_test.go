@@ -146,7 +146,7 @@ func TestWaitsGrowAndOtherJobsRunMeanwhile(t *testing.T) {
 	id := mustAdd(t, pool, simpleJob, "data")
 
 	for i, wait := range []time.Duration{firstWait, secondWait} {
-		<-held.started
+		receive(t, held.started)
 		before := databaseTime(t, pool)
 		held.finish <- errors.New("no answer")
 		job := waitForRetry(t, pool, id, i+1)
@@ -162,7 +162,7 @@ func TestWaitsGrowAndOtherJobsRunMeanwhile(t *testing.T) {
 		makeDue(t, pool, id)
 	}
 
-	<-held.started
+	receive(t, held.started)
 	held.finish <- nil
 }
 
@@ -201,7 +201,7 @@ func TestNewJobsDoNotHoldBackARetry(t *testing.T) {
 	}))
 	t.Cleanup(func() { close(finish) })
 
-	if first, second := <-started, <-started; first != "retry" && second != "retry" {
+	if first, second := receive(t, started), receive(t, started); first != "retry" && second != "retry" {
 		t.Error("two newer jobs ran first")
 	}
 }
