@@ -103,39 +103,18 @@ func TestCallerStopsDecoding(t *testing.T) {
 		},
 	}
 
-	contexts := map[string]struct {
-		create func(context.Context) (context.Context, context.CancelFunc)
-		want   error
-	}{
-		"cancelled": {
-			create: func(parent context.Context) (context.Context, context.CancelFunc) {
-				ctx, cancel := context.WithCancel(parent)
-				time.AfterFunc(patience, cancel)
-
-				return ctx, cancel
-			},
-			want: context.Canceled,
-		},
-		"own deadline": {
-			create: func(parent context.Context) (context.Context, context.CancelFunc) {
-				return context.WithTimeout(parent, patience)
-			},
-			want: context.DeadlineExceeded,
-		},
-	}
-
 	for name, decoder := range decoders {
-		for reason, test := range contexts {
+		for reason, ending := range endingsAfter(patience) {
 			t.Run(name+"/"+reason, func(t *testing.T) {
 				synctest.Test(t, func(t *testing.T) {
-					ctx, cancel := test.create(t.Context())
+					ctx, cancel := ending.start(t.Context())
 					defer cancel()
 
 					started := time.Now()
 
 					_, err := images.NewWithDecoder(decoder).Upload(ctx, bytes.NewReader(blackPNG(20, 10)))
 
-					requireNoRefusal(t, err, test.want)
+					requireNoRefusal(t, err, ending.want)
 					if took := time.Since(started); took > patience+time.Millisecond {
 						t.Errorf("ended after %v", took)
 					}

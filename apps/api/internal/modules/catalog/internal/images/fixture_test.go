@@ -1,8 +1,10 @@
 package images_test
 
 import (
+	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/buidangkhoa05/dseller/apps/api/internal/modules/catalog/internal/images"
 )
@@ -25,5 +27,31 @@ func requireNoRefusal(t *testing.T, err, cause error) {
 
 	if !errors.Is(err, cause) {
 		t.Fatalf("got %v, want %v", err, cause)
+	}
+}
+
+// ending is a way in which the caller ends its own request.
+type ending struct {
+	start func(context.Context) (context.Context, context.CancelFunc)
+	want  error
+}
+
+func endingsAfter(patience time.Duration) map[string]ending {
+	return map[string]ending{
+		"cancelled": {
+			start: func(parent context.Context) (context.Context, context.CancelFunc) {
+				ctx, cancel := context.WithCancel(parent)
+				time.AfterFunc(patience, cancel)
+
+				return ctx, cancel
+			},
+			want: context.Canceled,
+		},
+		"own deadline": {
+			start: func(parent context.Context) (context.Context, context.CancelFunc) {
+				return context.WithTimeout(parent, patience)
+			},
+			want: context.DeadlineExceeded,
+		},
 	}
 }

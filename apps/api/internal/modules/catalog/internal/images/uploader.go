@@ -14,15 +14,18 @@ type Image struct {
 	Size          int    // bytes
 }
 
-// Uploader checks images. It is safe to use from several goroutines.
+// Uploader checks images. It is safe to use from several goroutines. A server creates only one,
+// because the limit on images that are decoded at the same time counts for each Uploader.
 type Uploader struct {
+	turns turns
+
 	// decode is always decodePixels, except in tests.
 	decode func(format, io.Reader) error
 }
 
 // New returns an Uploader.
 func New() *Uploader {
-	return &Uploader{decode: decodePixels}
+	return &Uploader{turns: newTurns(), decode: decodePixels}
 }
 
 // Upload checks the image that content gives. An image that DSeller does not accept gives a
@@ -45,7 +48,7 @@ func (u *Uploader) Upload(ctx context.Context, content io.Reader) (Image, error)
 		return Image{}, err
 	}
 
-	if err := u.checkPixels(ctx, format, data); err != nil {
+	if err := u.checkPixelsInTurn(ctx, format, data); err != nil {
 		return Image{}, err
 	}
 

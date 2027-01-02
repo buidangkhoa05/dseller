@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"runtime"
 	"time"
 )
 
@@ -23,6 +24,23 @@ func decodePixels(format format, content io.Reader) error {
 	_, err := format.decode(content)
 
 	return err
+}
+
+// checkPixelsInTurn waits for a turn, which it holds only while it decodes.
+func (u *Uploader) checkPixelsInTurn(ctx context.Context, format format, data []byte) error {
+	if err := u.turns.take(ctx); err != nil {
+		return fmt.Errorf("wait to decode the image: %w", err)
+	}
+
+	// Deferred, so that a panic in the decoder does not keep the turn.
+	defer func() {
+		// Without this, the pixels of earlier images add up: two of the worst images at a time
+		// then need 3.1 GB instead of 1.9 GB. No test notices when it is missing.
+		runtime.GC()
+		u.turns.giveBack()
+	}()
+
+	return u.checkPixels(ctx, format, data)
 }
 
 // checkPixels refuses an image that cannot be decoded completely. It stops when the context ends,
