@@ -8,7 +8,7 @@ x-dseller-state: draft
 x-dseller-epic: E01
 x-dseller-depends-on: [S-009]
 x-dseller-branch: "story/s-010-image-upload-limits"
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T08:24:34Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T08:27:21Z" }
 ---
 
 # S-010: unsafe or oversized images are refused
@@ -16,7 +16,7 @@ generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T08:24:34Z" }
 ## Progress
 - [x] PO: goal, scope and criteria written
 - [x] SA: design and edge cases written
-- [ ] PO and SA agreed
+- [x] PO and SA agreed
 - [ ] Dev: analysed, questions answered, approach confirmed by SA
 - [ ] Dev: implemented, checks pass
 - [ ] SA: one full code review done, required changes fixed, approved
@@ -43,11 +43,19 @@ Out: an upload endpoint or screen (E11; an open endpoint before login would let 
 storage), removing EXIF data and re-encoding (E11), other formats, resizing, number of images per product,
 storage limits per shop.
 
-Condition for E11: no link to a stored image is given out before re-encoding and EXIF removal exist.
+Conditions for E11:
+- No link to a stored image is given out before re-encoding and EXIF removal exist.
+- No running server accepts uploads before it has the memory named under Risks, or decodes only one image at a time.
+
+Known limits, accepted by the PO because nobody sees a stored image before E11:
+- A damaged JPEG that still decodes is stored. So are animated PNG, CMYK, and files with extra data after the image.
+- A few rare but valid kinds of JPEG are refused. The seller can save the image again as an ordinary JPEG or PNG.
+
+What E11 must do about them is in the [notes for later epics](../planning/E01.md#notes-for-later-epics).
 
 ## Acceptance criteria
 - AC1: A valid JPEG and a valid PNG within the limits are stored, and the caller gets the storage key,
-  type, width, height and size in bytes.
+  type, width, height and size in bytes. Width and height are those stored in the file, without the EXIF rotation.
 - AC2: A file of exactly 10,000,000 bytes is accepted by the size check. A larger file is
   refused, and at most 10,000,001 bytes of it are read.
 - AC3: An image of more than 40 million pixels is refused before its pixels are decoded.
@@ -55,15 +63,21 @@ Condition for E11: no link to a stored image is given out before re-encoding and
   HTML, SVG, GIF or WebP file named `photo.jpg` is refused.
 - AC5: An empty file and a file that is cut off halfway are refused.
 - AC6: Too large, too many pixels, type not supported, and damaged or empty each give a different stable
-  error code that the web app can translate.
-- AC7: A refused file leaves nothing in storage.
+  error code that the web app can translate. "Type not supported" also covers a rare kind of JPEG or PNG that DSeller
+  cannot read, and a PNG whose header claims more than 2^60 pixels.
+- AC7: A refused file leaves nothing in storage: nothing is sent to storage before all checks have passed.
 - AC8: The storage key is random and contains no part of the original file name. Storing the same image
   twice gives two keys.
 - AC9: The three limits are defined in one place, with a comment that they are not marketplace rules.
 - AC10: One server decodes at most two images at the same time. A further image waits for its turn and is
-  not refused for this reason; cancelling its request ends the wait.
-- AC11: If storage fails, the caller gets no storage key, and can tell this error apart from a refused
-  image.
+  not refused for this reason; cancelling its request ends the wait. Receiving the file and saving it to
+  storage do not use a turn.
+- AC11: If storage fails, or the file cannot be read from the sender, the caller gets no storage key, and can
+  tell these two errors apart from each other and from a refused image. After a storage failure the file may
+  still be in storage (S-009).
+- AC12: Decoding an image is stopped after 15 seconds, counted from the start of its turn. The caller gets an error that is
+  neither a refusal nor a storage failure, nothing is stored, and the next image gets its turn. The decoder can
+  only be stopped when it reads on, so with one CPU per image the turn may end up to 3 seconds late.
 
 ## Technical design
 A package inside the catalog module, `internal/modules/catalog/internal/images`, reads the upload, checks it and saves the unchanged bytes with the S-009 adapter.
@@ -249,3 +263,5 @@ Not applicable: Vietnamese file names, because the function takes no name; acces
 - Round 2, PO to SA: accepted; AC10 is per server, and a third image waits instead of being refused.
 - Round 2, SA to PO: scope and criteria confirmed; a design is needed before building.
 - Design round 1, SA to PO: the scope holds. A 200 KB JPEG can keep the server busy for 49 seconds, so the SA proposes AC12, a time limit of 15 seconds for decoding, and more exact wording for AC6, AC10 and AC11.
+- Design round 1, PO to SA: agreed, all four proposals and the known limits accepted. AC12 also says that nothing is stored and how late the stop may be. AC1 names the missing
+  EXIF rotation, AC6 the PNG of EC8, and AC7 that saving comes after all checks. The memory needed is now a condition for the first server that accepts uploads.
