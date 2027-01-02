@@ -92,16 +92,6 @@ func TestSecretReveals(t *testing.T) {
 	}
 }
 
-func settingsFor(endpoint string) storage.Settings {
-	return storage.Settings{
-		Endpoint:  endpoint,
-		Region:    "us-east-1",
-		Bucket:    "images",
-		AccessKey: "key",
-		SecretKey: storage.NewSecret(rand.Text()),
-	}
-}
-
 func TestNewAcceptsAnEndpoint(t *testing.T) {
 	endpoints := []string{
 		"http://storage:9000", "https://s3.example.com", "http://127.0.0.1:9000", "http://[::1]:9000",
