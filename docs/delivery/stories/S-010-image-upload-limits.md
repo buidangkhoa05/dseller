@@ -4,11 +4,11 @@ title: "S-010: unsafe or oversized images are refused"
 description: Only real JPEG and PNG images within safe limits reach storage, and each refusal has a clear reason.
 tags: [delivery, e01]
 status: draft
-x-dseller-state: testing
+x-dseller-state: done
 x-dseller-epic: E01
 x-dseller-depends-on: [S-009]
 x-dseller-branch: "story/s-010-image-upload-limits"
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T10:55:32Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T11:02:26Z" }
 ---
 
 # S-010: unsafe or oversized images are refused
@@ -21,9 +21,9 @@ generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T10:55:32Z" }
 - [x] Dev: implemented, checks pass
 - [x] SA: one full code review done, required changes fixed, approved
 - [x] QA: all criteria and edge cases pass
-- [ ] PO: accepted
-- [ ] Lead: checks rerun, branch pushed, pull request opened
-- [ ] CI passed
+- [x] PO: accepted
+- [x] Lead: checks rerun, branch pushed, pull request opened
+- [x] CI passed
 
 ## Goal
 A wrong, damaged or hostile file cannot fill the storage or stop the server, and the seller can be told
@@ -469,6 +469,18 @@ Not applicable: Vietnamese file names, because the function takes no name; acces
 |---|---|---|---|
 | B1 | major | **Images of different sizes need more memory than planned.** Steps: without `-race`, on 2 CPUs, two uploads at once, each taking valid images at random from 11 files: progressive CMYK JPEGs from 2000 x 18000 to 8000 x 5000, one with three colours, and 16-bit PNGs. Repeat with 20 more uploads of 10 MB waiting. Expected: below 2.2 GB (EC19) and 2.5 GB (EC38). Actual: 2.14 to 2.47 GB in four runs, and 2.51 to 2.56 GB in three. About 0.02 GB of this are the test files. With a limit of 2,500 MiB, 1 of 2 runs with waiting uploads was killed. Likely cause: `runtime.GC()` frees memory but does not give it back, and the next image does not fit into the gaps. Tried in a copy: `debug.FreeOSMemory()` instead gave 1.91 GB and 2.07 to 2.22 GB, but the same work took about twice as long. **Fixed by** the memory limit of the server (`3228c01`); round 2: at most 2.19 GB in 14 runs, in a smaller container, never killed. | fixed |
 
+## PO acceptance
+**Accepted.** QA's results give evidence for each of AC1 to AC13. The PO read the results, the code of the checks and of the memory limit, and the tests named for AC2, AC6, AC8, AC11 and part of AC13, and ran no tests.
+
+- **Hostile images (AC12):** with the real limit, decoding ended after at most 15.39 s. In the worst case, the turn was free 1.85 s after the stop; 3 s are allowed.
+- **Memory (AC13):** at most 2.19 GB in the 14 runs of EC19 and EC38, and 2.21 GB for a whole server with a trial upload endpoint; 2.5 GB are allowed. Without an effective limit the same server was killed, so B1 was real and the limit fixes it.
+- **Without an automated test, accepted:** the memory, and the real 15 seconds with the heaviest images. They need too much memory or time for `pnpm test`, so QA measured them by hand.
+  A later change to the decoding, the turns or the memory limit needs these measurements again.
+- **Not tested, and accepted:** less than one CPU per image, a server busy with other work, and more than 20 waiting uploads. Nothing calls this code yet; the [notes for later epics](../planning/E01.md#notes-for-later-epics) cover them for E11 and E17.
+- **Nothing changes for sellers yet:** they can upload images only from E11 on. Only the memory limit of the server works from now on.
+
+The acceptance covers the code of `3228c01`, which QA tested at `976302b`. The lead's repeat of the checks must still pass.
+
 ## Discussion
 
 - Round 1, SA to PO: asked to clarify AC2, add AC10 and AC11, and allow no image link before re-encoding exists.
@@ -493,3 +505,4 @@ Not applicable: Vietnamese file names, because the function takes no name; acces
   The change does not turn B1 into a pass: EC38 had 2.5 GB from the start, and the code of round 1 failed it. The new AC13 fixes the 2.5 GB as a criterion. The failed results of round 1 stay on record.
 - Test round 1, SA to Dev and QA: T6 approved without changes. QA measures AC13, EC16, EC19, EC30, EC38 and EC41 with the limit.
 - Test round 2, QA to SA and PO: passed. B1 is fixed: at most 2.21 GB, also in a whole server that uses its own limit. Without the limit that server was killed. QA does not object to the 2.5 GB in EC19.
+- Acceptance, PO: accepted. The epic plan has a new note for E17 on processors, and the memory note for E11 says what is still to be measured.

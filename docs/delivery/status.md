@@ -4,7 +4,7 @@ title: Delivery status
 description: What the agent team is doing now, the story board, and what waits for the owner.
 tags: [delivery, status]
 status: stable
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T10:55:32Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T11:02:26Z" }
 ---
 
 # Delivery status
@@ -15,8 +15,8 @@ results and discussion. See [how the team works](../decisions/0010-agent-deliver
 ## Now
 
 - **Active story:** [S-010](./stories/S-010-image-upload-limits.md) on branch `story/s-010-image-upload-limits`
-- **Step:** The PO checks the evidence for S-010.
-- **Next:** The lead repeats the checks and finishes the pull request.
+- **Step:** S-010 is done; the next story starts
+- **Next:** the SA designs the next story
 
 ## Board
 
@@ -31,7 +31,7 @@ results and discussion. See [how the team works](../decisions/0010-agent-deliver
 | [S-007: migrations at startup and background jobs](./stories/S-007-startup-migrations-and-jobs.md) | E01 | done | - | [pull request 9](https://github.com/buidangkhoa05/dseller/pull/9) |
 | [S-008: jobs survive errors and restarts](./stories/S-008-job-retry-and-recovery.md) | E01 | done | S-007 | [pull request 10](https://github.com/buidangkhoa05/dseller/pull/10) |
 | [S-009: the backend stores files in object storage](./stories/S-009-object-storage-adapter.md) | E01 | done | - | [pull request 11](https://github.com/buidangkhoa05/dseller/pull/11) |
-| [S-010: unsafe or oversized images are refused](./stories/S-010-image-upload-limits.md) | E01 | testing | S-009 | |
+| [S-010: unsafe or oversized images are refused](./stories/S-010-image-upload-limits.md) | E01 | done | S-009 | [pull request 12](https://github.com/buidangkhoa05/dseller/pull/12) |
 | [S-011: two worktrees run side by side](./stories/S-011-parallel-worktrees.md) | E01 | draft | S-005, S-009 | |
 
 ## Waiting for the owner
@@ -45,6 +45,7 @@ results and discussion. See [how the team works](../decisions/0010-agent-deliver
 - Review and merge [pull request 9](https://github.com/buidangkhoa05/dseller/pull/9) (S-007) after pull request 8.
 - Review and merge [pull request 10](https://github.com/buidangkhoa05/dseller/pull/10) (S-008) after pull request 9.
 - Review and merge [pull request 11](https://github.com/buidangkhoa05/dseller/pull/11) (S-009) after pull request 10.
+- Review and merge [pull request 12](https://github.com/buidangkhoa05/dseller/pull/12) (S-010) after pull request 11.
 - Before the first pilot shop: listen to the home page with a real screen reader and try Firefox. The agents could test neither.
 - Recommended: enable the ruleset for `main` and require the `quality` check. Today GitHub still allows merging
   when it fails.
@@ -56,6 +57,7 @@ The plan lists the known
 
 Newest first, one line per step.
 
+- 2027-01-02T11:02:26Z: S-010 done: QA passed it, the PO accepted it and [pull request 12](https://github.com/buidangkhoa05/dseller/pull/12) is ready for review
 - 2027-01-02T10:55:32Z: S-010: QA passed the second round; the memory bug is fixed
 - 2027-01-02T10:30:02Z: S-010: the SA approved the memory fix; QA tests again
 - 2027-01-02T10:28:43Z: S-010: Dev built the memory limit of the server
