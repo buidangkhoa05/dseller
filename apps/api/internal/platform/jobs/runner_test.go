@@ -85,6 +85,7 @@ func TestEachJobRunsOnceWithTwoRunners(t *testing.T) {
 }
 
 func TestJobInAnOpenTransactionWaitsForTheCommit(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	pool := newDatabase(t)
 	tx, err := pool.Begin(ctx)
@@ -145,7 +146,7 @@ func TestHandlersAddedAfterwardsAreIgnored(t *testing.T) {
 
 	id := mustAdd(t, pool, simpleJob, "data")
 	runner.Start(context.Background())
-	waitForState(t, pool, id, "failed")
+	waitForRetry(t, pool, id, 1)
 
 	if err := runner.Stop(context.Background()); err != nil {
 		t.Fatal(err)
@@ -299,16 +300,19 @@ func openSlowPool(
 }
 
 func TestStopRecordsTheRealResult(t *testing.T) {
+	t.Parallel()
+
 	tests := map[string]struct {
 		result error
 		state  string
 	}{
 		"succeeded": {nil, "succeeded"},
-		"failed":    {errors.New("no such file"), "failed"},
+		"failed":    {errors.New("no such file"), "waiting"},
 	}
 
 	for name, test := range tests {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			pool := newDatabase(t)
 			held := newHeldJob()
 			requestStop := startStoppableRunner(t, pool, held.respectContext)
@@ -331,10 +335,14 @@ func TestStopRecordsTheRealResult(t *testing.T) {
 			}
 
 			for _, id := range running {
-				requireState(t, pool, id, test.state)
+				if job := readJob(t, pool, id); job.state != test.state || job.attempt != 1 {
+					t.Errorf("got %+v, want state %s after one attempt", job, test.state)
+				}
 			}
 
-			requireState(t, pool, waiting, "waiting")
+			if job := readJob(t, pool, waiting); job.state != "waiting" || job.attempt != 0 {
+				t.Errorf("got %+v, want a job that was never taken", job)
+			}
 		})
 	}
 }
@@ -429,7 +437,9 @@ func TestResultIsSavedWhenTheLimitComesMeanwhile(t *testing.T) {
 	ctx := context.Background()
 	pool := newDatabase(t)
 	held := newHeldJob()
-	runner, _ := startRunner(t, pool, handlersFor(held.ignoreContext))
+	// On a slow computer, the real 2 seconds can be over before the lock ends.
+	times := jobs.Times{RecordLimit: cleanupTimeout}
+	runner, _ := startRunnerWith(t, pool, handlersFor(held.ignoreContext), times)
 	id := mustAdd(t, pool, simpleJob, "data")
 	handlerCtx := <-held.started
 

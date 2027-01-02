@@ -1,6 +1,8 @@
 # Update Log
 
 ## 2027-01-02
+- **Update**: Background jobs are tried again after an error and taken over when a server stops; handlers must be safe to repeat (S-008).
+- **Decision**: Proposed leases, three attempts and their waits for background jobs (decision 0012, draft).
 - **Update**: The server applies migrations when it starts and runs background jobs from a table in PostgreSQL (S-007).
 - **Decision**: Proposed a small job runner of our own on PostgreSQL instead of River (decision 0012, draft).
 - **Update**: A Go test checks the module import rules; only modules and `cmd/server` may import a module (S-006).

@@ -4,6 +4,7 @@ package jobs_test
 
 import (
 	"context"
+	"fmt"
 	"testing"
 	"time"
 
@@ -26,6 +27,7 @@ const (
 	// shorter than every wait and limit of the runner that it must not hit.
 	promptly = 3 * time.Second
 
+	receiveTimeout = 30 * time.Second
 	cleanupTimeout = 20 * time.Second
 )
 
@@ -35,17 +37,21 @@ type storedJob struct {
 	errorText  *string
 	startedAt  *time.Time
 	finishedAt *time.Time
+	attempt    int
+	dueAt      time.Time
 }
 
 func readJob(t *testing.T, pool *pgxpool.Pool, id int64) storedJob {
 	t.Helper()
 
-	const query = "SELECT state, error, started_at, finished_at FROM jobs.job WHERE id = $1"
+	const query = `
+		SELECT state, error, started_at, finished_at, attempt, due_at
+		FROM jobs.job WHERE id = $1`
 
 	var job storedJob
 	row := pool.QueryRow(context.Background(), query, id)
-	err := row.Scan(&job.state, &job.errorText, &job.startedAt, &job.finishedAt)
-	if err != nil {
+	columns := []any{&job.state, &job.errorText, &job.startedAt, &job.finishedAt, &job.attempt, &job.dueAt}
+	if err := row.Scan(columns...); err != nil {
 		t.Fatal(err)
 	}
 
@@ -58,6 +64,38 @@ func waitForState(t *testing.T, pool *pgxpool.Pool, id int64, state string) stor
 	dbtest.WaitFor(t, "a job to be "+state, func() bool { return readJob(t, pool, id).state == state })
 
 	return readJob(t, pool, id)
+}
+
+// waitForRetry waits until this attempt has failed and the job waits for the next one.
+func waitForRetry(t *testing.T, pool *pgxpool.Pool, id int64, attempt int) storedJob {
+	t.Helper()
+
+	return waitForAttempt(t, pool, id, "waiting", attempt)
+}
+
+func waitForAttempt(t *testing.T, pool *pgxpool.Pool, id int64, state string, attempt int) storedJob {
+	t.Helper()
+
+	dbtest.WaitFor(t, fmt.Sprintf("a job to be %s at attempt %d", state, attempt), func() bool {
+		job := readJob(t, pool, id)
+		return job.state == state && job.attempt == attempt
+	})
+
+	return readJob(t, pool, id)
+}
+
+// makeDue ends the wait of a job, or the claim of a running one.
+func makeDue(t *testing.T, pool *pgxpool.Pool, id int64) {
+	t.Helper()
+	mustExec(t, pool, "UPDATE jobs.job SET due_at = now() WHERE id = $1", id)
+}
+
+func mustExec(t *testing.T, pool *pgxpool.Pool, query string, args ...any) {
+	t.Helper()
+
+	if _, err := pool.Exec(context.Background(), query, args...); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func requireState(t *testing.T, pool *pgxpool.Pool, id int64, state string) {
@@ -84,6 +122,13 @@ func startRunner(t *testing.T, pool *pgxpool.Pool, handlers jobs.Handlers) (*job
 	t.Helper()
 	logger, logs := logtest.New()
 	runner := jobs.NewRunner(logger, pool, handlers)
+	start(t, runner)
+
+	return runner, logs
+}
+
+func start(t *testing.T, runner *jobs.Runner) {
+	t.Helper()
 	runner.Start(context.Background())
 
 	t.Cleanup(func() {
@@ -92,8 +137,6 @@ func startRunner(t *testing.T, pool *pgxpool.Pool, handlers jobs.Handlers) (*job
 
 		_ = runner.Stop(ctx)
 	})
-
-	return runner, logs
 }
 
 // ended returns a context whose time is already up.
@@ -137,6 +180,19 @@ func (h *heldJob) respectContext(ctx context.Context, _ string) error {
 		return err
 	case <-ctx.Done():
 		return ctx.Err()
+	}
+}
+
+// receive fails the test if nothing arrives.
+func receive[T any](t *testing.T, channel <-chan T) T {
+	t.Helper()
+
+	select {
+	case value := <-channel:
+		return value
+	case <-time.After(receiveTimeout):
+		t.Fatal("waited too long for the other side")
+		panic("unreachable")
 	}
 }
 

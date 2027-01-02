@@ -2,33 +2,64 @@ package jobs
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"runtime"
 	"strings"
+	"time"
 )
 
 const (
 	maxErrorLength = 2000 // characters
 	maxPanicCalls  = 32
 
+	// maxAttempts also limits the claims: a waiting job with this many is never taken. So
+	// whoever resets a job by hand must set its attempt to 0.
+	maxAttempts = 3
+
+	// The first wait covers a short problem, the second a longer one or a deployment.
+	firstWait  = 30 * time.Second
+	secondWait = 5 * time.Minute
+
+	stateWaiting   = "waiting"
+	stateSucceeded = "succeeded"
+	stateFailed    = "failed"
+
 	textUnreadable     = "error text could not be read"
 	textEndedGoroutine = "the handler ended its goroutine"
 )
 
-// result says how a job ended.
+// result says how an attempt ended.
 type result struct {
 	failure    *string // nil if the job succeeded
+	permanent  bool    // trying again is useless
 	panicCalls []string
+	ending
+}
+
+// ending says when the handler ended.
+type ending struct {
+	// isInTime means: before its context ended. Any other result does not count, because
+	// it may only say that the context ended.
+	isInTime bool
+	duration time.Duration
 }
 
 func failed(text string) result { return result{failure: new(storable(text))} }
 
-func (r result) state() string {
-	if r.failure == nil {
-		return stateSucceeded
+// nextState returns the state of the job after this attempt, and how long a waiting job
+// has to wait.
+func (r result) nextState(attempt int) (state string, wait time.Duration) {
+	switch {
+	case r.failure == nil:
+		return stateSucceeded, 0
+	case r.permanent || attempt >= maxAttempts:
+		return stateFailed, 0
+	case attempt == 1:
+		return stateWaiting, firstWait
+	default:
+		return stateWaiting, secondWait
 	}
-
-	return stateFailed
 }
 
 // startHandler runs the handler in a goroutine of its own, so that neither a panic nor
@@ -38,10 +69,14 @@ func startHandler(ctx context.Context, handle handler, data []byte) <-chan resul
 	results := make(chan result, 1)
 
 	go func() {
+		var seen ending
 		ended := failed(textEndedGoroutine)
 
 		// Registered first, so it runs last, whatever happens below.
-		defer func() { results <- ended }()
+		defer func() {
+			ended.ending = seen
+			results <- ended
+		}()
 
 		defer func() {
 			if cause := recover(); cause != nil {
@@ -52,7 +87,7 @@ func startHandler(ctx context.Context, handle handler, data []byte) <-chan resul
 			}
 		}()
 
-		err := handle(ctx, data)
+		err := seen.observe(ctx, handle, data)
 		if err == nil {
 			ended = result{}
 			return
@@ -60,9 +95,19 @@ func startHandler(ctx context.Context, handle handler, data []byte) <-chan resul
 
 		ended = failed(textUnreadable)
 		ended = failed(readText(err))
+		ended.permanent = isPermanent(err)
 	}()
 
 	return results
+}
+
+// observe runs the handler and notes when it ended, also if by a panic or runtime.Goexit,
+// and before anything reads its error, which can take time.
+func (e *ending) observe(ctx context.Context, handle handler, data []byte) error {
+	start := time.Now()
+	defer func() { *e = ending{isInTime: ctx.Err() == nil, duration: time.Since(start)} }()
+
+	return handle(ctx, data)
 }
 
 // readText survives a cause whose own Error or String method panics. fmt.Sprint does
@@ -72,6 +117,16 @@ func readText(cause any) (text string) {
 	defer func() { _ = recover() }()
 
 	return fmt.Sprint(cause)
+}
+
+// isPermanent looks for the mark of Permanent. It survives an error whose own As or Unwrap
+// method panics, and then says no.
+func isPermanent(err error) (marked bool) {
+	defer func() { _ = recover() }()
+
+	var mark permanentError
+
+	return errors.As(err, &mark)
 }
 
 // storable makes a text that PostgreSQL accepts, of a limited length.

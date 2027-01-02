@@ -162,8 +162,19 @@ func TestServerRunsJobs(t *testing.T) {
 	id := addJob(t, pool)
 	server := start(t, databaseURL(pool), "127.0.0.1:0")
 
-	// Failed, because the server has no handler yet.
-	dbtest.WaitFor(t, "the job to fail", func() bool { return jobState(t, pool, id) == "failed" })
+	// It fails, because the server has no handler yet, and waits for the next attempt.
+	const query = `
+		SELECT EXISTS (SELECT FROM jobs.job
+		WHERE id = $1 AND state = 'waiting' AND attempt = 1 AND error IS NOT NULL)`
+
+	dbtest.WaitFor(t, "the job to fail once", func() bool {
+		var hasFailed bool
+		if err := pool.QueryRow(context.Background(), query, id).Scan(&hasFailed); err != nil {
+			t.Fatal(err)
+		}
+
+		return hasFailed
+	})
 
 	if err := server.stopWhenListening(t); err != nil {
 		t.Fatal(err)
