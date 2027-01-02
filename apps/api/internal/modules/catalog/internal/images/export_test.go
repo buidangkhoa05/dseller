@@ -7,8 +7,8 @@ import "io"
 type Decoder func(content io.Reader, decode func() error) error
 
 // NewWithDecoder is New with a replaced decoder.
-func NewWithDecoder(decoder Decoder) *Uploader {
-	uploader := New()
+func NewWithDecoder(files fileSaver, decoder Decoder) *Uploader {
+	uploader := New(files)
 
 	realDecode := uploader.decode
 	uploader.decode = func(format format, content io.Reader) error {

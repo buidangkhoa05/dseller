@@ -66,7 +66,7 @@ func TestDataThatUnpacksToHundredsOfMegabytes(t *testing.T) {
 	file := pngFile(greyHeader(100, 100).chunk(), pngChunk("IDAT", compressedBomb(300)), pngChunk("IEND", nil))
 	read := 0
 
-	uploader := images.NewWithDecoder(func(content io.Reader, decode func() error) error {
+	uploader := images.NewWithDecoder(unusedStorage(t), func(content io.Reader, decode func() error) error {
 		err := decode()
 		unread, _ := io.Copy(io.Discard, content)
 		read = len(file) - int(unread)

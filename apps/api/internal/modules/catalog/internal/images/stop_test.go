@@ -49,7 +49,7 @@ func TestDecodingJustInTime(t *testing.T) {
 	for name, file := range smallImages() {
 		t.Run(name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
-				uploader := images.NewWithDecoder(takes(decodeLimit - 1))
+				uploader := images.NewWithDecoder(&fakeStorage{}, takes(decodeLimit-1))
 
 				if _, err := uploader.Upload(t.Context(), bytes.NewReader(file)); err != nil {
 					t.Error(err)
@@ -77,7 +77,7 @@ func TestDecodingTakesTooLong(t *testing.T) {
 				synctest.Test(t, func(t *testing.T) {
 					started := time.Now()
 
-					_, err := images.NewWithDecoder(decoder).Upload(t.Context(), bytes.NewReader(file))
+					_, err := images.NewWithDecoder(unusedStorage(t), decoder).Upload(t.Context(), bytes.NewReader(file))
 
 					requireNoRefusal(t, err, context.DeadlineExceeded)
 					if took := time.Since(started); took > decodeLimit+time.Millisecond {
@@ -112,7 +112,7 @@ func TestCallerStopsDecoding(t *testing.T) {
 
 					started := time.Now()
 
-					_, err := images.NewWithDecoder(decoder).Upload(ctx, bytes.NewReader(blackPNG(20, 10)))
+					_, err := images.NewWithDecoder(unusedStorage(t), decoder).Upload(ctx, bytes.NewReader(blackPNG(20, 10)))
 
 					requireNoRefusal(t, err, ending.want)
 					if took := time.Since(started); took > patience+time.Millisecond {
@@ -134,7 +134,7 @@ func TestRealDecoderStopsInTheMiddle(t *testing.T) {
 
 	started := time.Now()
 
-	_, err := images.New().Upload(ctx, bytes.NewReader(file))
+	_, err := images.New(unusedStorage(t)).Upload(ctx, bytes.NewReader(file))
 
 	requireNoRefusal(t, err, context.DeadlineExceeded)
 	took := time.Since(started)
@@ -151,7 +151,7 @@ func TestDecoderReadsLittleAtATime(t *testing.T) {
 
 	file := blackPNG(20, 10, pngChunk("teSt", make([]byte, 10_000)))
 
-	uploader := images.NewWithDecoder(func(content io.Reader, _ func() error) error {
+	uploader := images.NewWithDecoder(&fakeStorage{}, func(content io.Reader, _ func() error) error {
 		var read []byte
 		for {
 			buffer := make([]byte, 4096)

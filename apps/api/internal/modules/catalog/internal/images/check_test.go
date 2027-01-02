@@ -31,6 +31,7 @@ func TestAcceptedImage(t *testing.T) {
 				t.Fatal(err)
 			}
 
+			got.Key = "" // random, see TestImageIsSaved
 			if got != test.want {
 				t.Errorf("got %+v, want %+v", got, test.want)
 			}
@@ -183,12 +184,23 @@ func TestRefusalHasNoTextFromTheFile(t *testing.T) {
 	}
 }
 
+// upload checks that only an accepted image is saved.
 func upload(t *testing.T, file []byte) (images.Image, error) {
 	t.Helper()
 
-	got, err := images.New().Upload(t.Context(), bytes.NewReader(file))
-	if err != nil && got != (images.Image{}) {
+	files := &fakeStorage{}
+
+	got, err := images.New(files).Upload(t.Context(), bytes.NewReader(file))
+	if err == nil {
+		return got, nil
+	}
+
+	if got != (images.Image{}) {
 		t.Errorf("%+v came with the error", got)
+	}
+
+	if len(files.saved) != 0 {
+		t.Error("the image was saved")
 	}
 
 	return got, err

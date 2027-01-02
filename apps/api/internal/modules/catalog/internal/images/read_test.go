@@ -55,7 +55,7 @@ func TestTooManyBytes(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			from := &sender{t: t, left: test.size, err: test.err}
 
-			_, err := images.New().Upload(t.Context(), from)
+			_, err := images.New(unusedStorage(t)).Upload(t.Context(), from)
 
 			requireRefusal(t, err, images.TooLarge)
 			if from.sent != maxBytes+1 {
@@ -81,7 +81,7 @@ func TestReadingFails(t *testing.T) {
 
 	for name, test := range tests {
 		t.Run(name, func(t *testing.T) {
-			_, err := images.New().Upload(t.Context(), test.content)
+			_, err := images.New(unusedStorage(t)).Upload(t.Context(), test.content)
 
 			requireNoRefusal(t, err, test.want)
 		})

@@ -77,7 +77,7 @@ func TestTwoImagesAreDecodedAtATime(t *testing.T) {
 		started := time.Now()
 
 		// The last ones wait far longer than the limit for decoding, which does not count.
-		uploadMany(t, images.NewWithDecoder(decoder.decode), 10).Wait()
+		uploadMany(t, images.NewWithDecoder(&fakeStorage{}, decoder.decode), 10).Wait()
 
 		if most := decoder.most.Load(); most != 2 {
 			t.Errorf("%d images were decoded at once, want 2", most)
@@ -94,7 +94,7 @@ func TestCallerStopsWaiting(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				decoder := &slowDecoder{takes: 10 * time.Second}
-				uploader := images.NewWithDecoder(decoder.decode)
+				uploader := images.NewWithDecoder(&fakeStorage{}, decoder.decode)
 
 				others := uploadMany(t, uploader, 2)
 				synctest.Wait()
@@ -123,7 +123,7 @@ func TestContextHadEndedBefore(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 
-	uploader := images.NewWithDecoder(func(io.Reader, func() error) error {
+	uploader := images.NewWithDecoder(unusedStorage(t), func(io.Reader, func() error) error {
 		t.Error("the image was decoded")
 		return nil
 	})
@@ -148,7 +148,7 @@ func TestRefusalNeedsNoTurn(t *testing.T) {
 	for name, file := range files {
 		t.Run(name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
-				uploader := images.NewWithDecoder((&slowDecoder{takes: time.Second}).decode)
+				uploader := images.NewWithDecoder(&fakeStorage{}, (&slowDecoder{takes: time.Second}).decode)
 				others := uploadMany(t, uploader, 2)
 				synctest.Wait()
 
@@ -175,7 +175,7 @@ func TestRefusalNeedsNoTurn(t *testing.T) {
 func TestTurnIsFreeAfterAFailure(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		decoder := &slowDecoder{takes: time.Second}
-		uploader := images.NewWithDecoder(decoder.decode)
+		uploader := images.NewWithDecoder(&fakeStorage{}, decoder.decode)
 
 		cut := blackPNG(20, 10)[:60]
 		for range 3 {
@@ -211,7 +211,7 @@ func requirePanic(t *testing.T, call func()) {
 func TestSlowSenderHoldsNoTurn(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		decoder := &slowDecoder{takes: time.Second}
-		uploader := images.NewWithDecoder(decoder.decode)
+		uploader := images.NewWithDecoder(&fakeStorage{}, decoder.decode)
 
 		content, sending := io.Pipe()
 		defer func() { _ = content.Close() }()
@@ -237,7 +237,7 @@ func TestSlowSenderHoldsNoTurn(t *testing.T) {
 func TestBrokenSenderHoldsNoTurn(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		decoder := &slowDecoder{takes: time.Second}
-		uploader := images.NewWithDecoder(decoder.decode)
+		uploader := images.NewWithDecoder(&fakeStorage{}, decoder.decode)
 
 		for range 3 {
 			requirePanic(t, func() { _, _ = uploader.Upload(t.Context(), panickingReader{}) })
@@ -262,7 +262,7 @@ func TestUnusualReaders(t *testing.T) {
 
 	for name, reader := range readers {
 		t.Run(name, func(t *testing.T) {
-			if _, err := images.New().Upload(t.Context(), reader); err != nil {
+			if _, err := images.New(&fakeStorage{}).Upload(t.Context(), reader); err != nil {
 				t.Error(err)
 			}
 		})
@@ -288,8 +288,8 @@ func TestUploadersShareNoTurns(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		decoder := &slowDecoder{takes: time.Second}
 
-		first := uploadMany(t, images.NewWithDecoder(decoder.decode), 3)
-		second := uploadMany(t, images.NewWithDecoder(decoder.decode), 3)
+		first := uploadMany(t, images.NewWithDecoder(&fakeStorage{}, decoder.decode), 3)
+		second := uploadMany(t, images.NewWithDecoder(&fakeStorage{}, decoder.decode), 3)
 		synctest.Wait()
 
 		if running := decoder.running.Load(); running != 4 {
@@ -310,7 +310,7 @@ func TestTurnIsNotLostWhenTheWaitEnds(t *testing.T) {
 	)
 
 	gate := &gatedDecoder{entered: make(chan struct{}, 3)}
-	uploader := images.NewWithDecoder(gate.decode)
+	uploader := images.NewWithDecoder(&fakeStorage{}, gate.decode)
 	file := blackPNG(20, 10)
 	gotTurn := 0
 
@@ -327,7 +327,7 @@ func TestTurnIsNotLostWhenTheWaitEnds(t *testing.T) {
 		}
 
 		waiting, cancel := context.WithCancel(t.Context())
-		time.AfterFunc(rand.N(5 * time.Millisecond), cancel)
+		time.AfterFunc(rand.N(5*time.Millisecond), cancel)
 		close(gate.open)
 
 		if _, err := uploader.Upload(waiting, bytes.NewReader(file)); err == nil {
