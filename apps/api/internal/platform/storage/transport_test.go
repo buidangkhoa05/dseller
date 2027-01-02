@@ -138,3 +138,29 @@ func TestReadOfAWholeRawAnswer(t *testing.T) {
 		t.Fatalf("got %q, %v", got.Content, err)
 	}
 }
+
+// With kept connections Go can repeat a read on a new one, and the limits add up. With
+// compression it unpacks some files.
+func TestRequestsAskForNoReuseAndNoCompression(t *testing.T) {
+	var requests []*http.Request
+	receiving := newServer(t, asS3(func(_ http.ResponseWriter, r *http.Request) {
+		requests = append(requests, r)
+	}))
+
+	store := openStore(t, settingsFor(receiving.url))
+	for _, operation := range operations(t, store, randomFile(10)) {
+		_ = operation(context.Background(), key)
+	}
+
+	requireRequests(t, receiving, 3)
+
+	for _, request := range requests {
+		if !request.Close {
+			t.Errorf("%s keeps its connection", request.Method)
+		}
+
+		if accepted := request.Header.Get("Accept-Encoding"); strings.Contains(accepted, "gzip") {
+			t.Errorf("%s accepts %q", request.Method, accepted)
+		}
+	}
+}

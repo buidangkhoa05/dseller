@@ -6,6 +6,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"strconv"
 	"testing"
 	"time"
 
@@ -255,6 +256,34 @@ func TestSlowButSteadySaveSucceeds(t *testing.T) {
 
 	if took := time.Since(started); took <= noProgress {
 		t.Fatalf("it took only %v, so it does not show that progress counts", took)
+	}
+}
+
+func TestSlowButSteadyReadSucceeds(t *testing.T) {
+	t.Parallel()
+
+	const (
+		noProgress = 2 * time.Second
+		pause      = 150 * time.Millisecond
+		steps      = 20 // together 3 seconds
+	)
+
+	steady := newServer(t, asS3(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Length", strconv.Itoa(steps))
+
+		for range steps {
+			_, _ = io.WriteString(w, "a")
+			_ = http.NewResponseController(w).Flush()
+
+			time.Sleep(pause)
+		}
+	}))
+
+	limits := storage.Limits{Connect: never, NoProgress: noProgress, Operation: never}
+
+	got, err := openLimitedStore(t, steady.url, limits).Read(context.Background(), key)
+	if err != nil || len(got.Content) != steps {
+		t.Fatalf("got %d bytes, %v", len(got.Content), err)
 	}
 }
 

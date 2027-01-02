@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"io"
@@ -13,6 +14,7 @@ import (
 	"net/http"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 
 	"github.com/minio/minio-go/v7"
@@ -72,6 +74,24 @@ func TestSavedFileIsReadBack(t *testing.T) {
 			save(t, store, key, file)
 			requireFile(t, store, key, file)
 		})
+	}
+}
+
+// The server then refuses a file that changed on the way. The library can also leave the hash
+// out, without an error.
+func TestSaveSendsTheHashOfTheContent(t *testing.T) {
+	t.Parallel()
+
+	var sent atomic.Value
+	receiving := newServer(t, asS3(func(_ http.ResponseWriter, r *http.Request) {
+		sent.Store(r.Header.Get("X-Amz-Content-Sha256"))
+	}))
+
+	file := randomFile(1000)
+	save(t, openStore(t, settingsFor(receiving.url)), key, file)
+
+	if want := fmt.Sprintf("%x", sha256.Sum256(file.Content)); sent.Load() != want {
+		t.Fatalf("got %v, want %s", sent.Load(), want)
 	}
 }
 
