@@ -4,7 +4,7 @@ title: Local development environment
 description: Commands, addresses and local-only logins for running DSeller on a developer machine.
 tags: [development, docker, storage]
 status: draft
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T23:06:51Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T06:47:10Z" }
 ---
 
 # Local development environment
@@ -14,9 +14,9 @@ Next.js downloads the interface font and then serves it itself. The services are
 
 | Command (repository root) | What it does |
 |---|---|
-| `pnpm dev` | Runs the applications |
-| `pnpm test` | Starts PostgreSQL and runs the web unit tests and the backend tests, including integration tests and the check of the [module rules](../product/architecture.md) |
-| `pnpm test:e2e` | Builds the web app and runs the browser tests against it with the real backend. Needs Docker |
+| `pnpm dev` | Runs the applications. Also starts PostgreSQL and object storage |
+| `pnpm test` | Starts PostgreSQL and object storage, and runs the web unit tests and the backend tests, including integration tests and the check of the [module rules](../product/architecture.md) |
+| `pnpm test:e2e` | Builds the web app and runs the browser tests against it with the real backend, PostgreSQL and object storage. Needs Docker |
 | `pnpm contract:generate` | Writes the Go and TypeScript types from the API contract. Needs Docker |
 | `pnpm db:up` | Starts PostgreSQL |
 | `pnpm storage:up` | Starts object storage and creates the image bucket |
@@ -33,13 +33,25 @@ Next.js downloads the interface font and then serves it itself. The services are
 The API reads `DATABASE_URL`, and integration tests create throwaway databases on the server in
 `TEST_DATABASE_URL`. `compose.yaml` sets both.
 
+The API also needs `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY` and `S3_SECRET_KEY`, and does not start without them.
+`compose.yaml` sets them. `S3_ENDPOINT` is only `http://` or `https://`, the host and a port, without a `/` at the end. The server starts while
+storage is away.
+
+`pnpm dev`, `pnpm test` and `pnpm test:e2e` need ports 5433, 9000 and 9001, so no other program may use them.
+
 `API_URL` tells the web app where the backend is. The default is `http://127.0.0.1:8080`, so `pnpm dev` needs no
 setting. It must start with `http://` or `https://`; a path in it is ignored. It is read while the server runs, so one
 build works with every backend. The browser calls `/api/...` on the web app's own address, and the web app removes
 `/api` and forwards the rest: `/api/readyz` goes to `/readyz`.
 
 The storage login is also the local `S3_ACCESS_KEY` and `S3_SECRET_KEY`. The bucket is
-`dseller-images`. See [object storage](../decisions/0007-object-storage.md).
+`dseller-images`; only `pnpm storage:up` creates it. See [object storage](../decisions/0007-object-storage.md).
+
+Each storage test makes a bucket of its own, `test-...`, and removes it. A test run that is killed can leave one; delete it in the web
+console. No test uses `dseller-images`.
+
+**Two first test runs at the same time:** while the containers do not exist yet, one or both can end with "Conflict" or "already exists",
+because both try to create them. Run the failed one again, or run the tests once alone first. After that, runs at the same time work.
 
 **Local only.** This repository is public, so never use these values anywhere else. Production
 needs its own secrets, kept out of the repository, and a limited access key for the backend.
@@ -61,6 +73,8 @@ services:
     ports: !override ["127.0.0.1:18080:8080"]
   postgres:
     ports: !override ["127.0.0.1:15433:5432"]
+  storage:
+    ports: !override ["127.0.0.1:19000:9000", "127.0.0.1:19001:9001"]
 ```
 
 In Git Bash, in every new shell, with absolute paths and `;` between them:
@@ -71,11 +85,11 @@ export COMPOSE_FILE="<repository>/compose.yaml;<folder of the file>/override.yam
 docker compose config | grep '^name'   # must print dseller-story
 
 API_URL=http://127.0.0.1:18080 PORT=3200 pnpm dev   # http://localhost:3200
-docker compose down                                 # at the end; add -v to delete its database, too
+docker compose down                                 # at the end; add -v to delete its data, too
 ```
 
-`pnpm test` and `pnpm test:e2e` then use this project, too. The ports of the browser tests and of object storage are
-not moved, so run the browser tests only once at a time, and no second object storage.
+`pnpm test` and `pnpm test:e2e` then use this project, too. The ports of the browser tests are
+not moved, so run them only once at a time.
 
 ## API contract
 
@@ -92,7 +106,7 @@ Install Playwright's Chromium once, and again when Playwright is updated:
 pnpm --filter web exec playwright install chromium
 ```
 
-The tests need Docker, for the real backend with PostgreSQL. `pnpm dev` may keep running, but these ports must
+The tests need Docker, for the real backend with PostgreSQL and object storage. `pnpm dev` may keep running, but these ports must
 be free:
 
 | Port | What runs there during the tests |
@@ -103,7 +117,7 @@ be free:
 | 3103 | An API that gives the wrong answers of `service-status.spec.ts` |
 
 - The tests remove their container at the end. After an interrupted run it may stay; the next run removes it, or
-  `docker rm --force dseller-e2e-api`. The PostgreSQL container keeps running, as after `pnpm test`.
+  `docker rm --force dseller-e2e-api`. The containers of PostgreSQL and object storage keep running, as after `pnpm test`.
 - They use the local database `dseller` and must only read from it; only the backend's start
   [migrates it](#migrations). The first test that writes needs its own database.
 - To repeat `service-status.spec.ts` with `--repeat-each`, add `--workers=1`: its tests share port 3103.

@@ -4,7 +4,7 @@ title: Web test and API contract tools
 description: Vitest and Playwright for the web app, and one OpenAPI file that generates Go and TypeScript types.
 tags: [decision, tech-stack, frontend, testing, api]
 status: draft
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T20:40:34Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T06:47:10Z" }
 sources:
   - id: openapi-typescript
     resource: https://github.com/openapi-ts/openapi-typescript
@@ -46,9 +46,7 @@ The story that adds a tool moves it to "In use".
   Next.js stores them in the build, which would tie one build to one address.
 - **Real backend in the browser tests (S-005):** the container from `compose.yaml`, started by Playwright's `globalSetup`, in the
   same way locally and in CI.
-
-## Proposed, confirmed in the story's design
-
-- `minio-go` as S3 client, using only standard S3 calls (S-009)
+- **S3 client (S-009):** `minio-go`, using only standard S3 calls, inside `platform/storage`. It is smaller than the AWS SDK.
+  `golang.org/x/net` stays at 0.64.0 or newer in `go.mod`, because the version that `minio-go` 7.4.1 asks for has known vulnerabilities.
 
 [^openapi-typescript]: openapi-typescript, maintenance mode notice

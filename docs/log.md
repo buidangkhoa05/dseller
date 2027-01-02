@@ -1,6 +1,8 @@
 # Update Log
 
 ## 2027-01-02
+- **Update**: The backend can keep files in object storage; tests, `pnpm dev` and the browser tests start it, too (S-009).
+- **Decision**: `minio-go` is the S3 client in use (decision 0011, draft).
 - **Update**: Background jobs are tried again after an error and taken over when a server stops; handlers must be safe to repeat (S-008).
 - **Decision**: Proposed leases, three attempts and their waits for background jobs (decision 0012, draft).
 - **Update**: The server applies migrations when it starts and runs background jobs from a table in PostgreSQL (S-007).
