@@ -4,7 +4,7 @@ title: DSeller technical approach
 description: Modular monolith structure, module boundaries and phase 1 build order.
 tags: [architecture, tech]
 status: draft
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T23:06:51Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T00:37:24Z" }
 ---
 
 # DSeller technical approach
@@ -64,7 +64,8 @@ and in CI.
 - Background jobs run in the same program, from a job table in PostgreSQL. `platform/jobs` owns the table and runs the
   jobs. A module adds a job in its own transaction and provides the function that handles it; `cmd/server` passes these
   functions to the runner. Two workers look for work every second. See [background jobs](../decisions/0012-background-jobs.md).
-- After a stop request, open requests and running jobs share 6 seconds to finish.
+- After a stop request, open requests and running jobs share 6 seconds to finish. The whole stop takes up to 9 seconds,
+  so whatever runs the server must allow at least 15, set explicitly: the default can be much shorter.
 
 ## Phase 1 build order
 

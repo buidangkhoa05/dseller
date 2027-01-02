@@ -8,6 +8,8 @@ services:
     # Not "go run", which does not pass the stop signal on to the server.
     command: sh -c "go build -o /tmp/server ./cmd/server && exec /tmp/server"
     init: true
+    # The server needs up to 9 seconds to stop, and Docker Desktop can allow only 1 by default.
+    stop_grace_period: 15s
     environment:
       API_ADDR: 0.0.0.0:8080
       DATABASE_URL: postgres://postgres@postgres:5432/dseller?sslmode=disable

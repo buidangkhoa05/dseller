@@ -12,8 +12,9 @@ import (
 )
 
 // shutdownTimeout is shared by open requests and running jobs. With the time to record
-// a result and to close the pool, it stays below the 10 seconds after which Docker kills
-// a container.
+// a result and to close the pool, a stop takes up to 9 seconds. Docker's documented default
+// is to kill a container after 10, but it can be shorter, so compose.yaml and every
+// deployment must set the time.
 const shutdownTimeout = 6 * time.Second
 
 // serve runs jobs and answers requests until ctx is cancelled or serving fails, and

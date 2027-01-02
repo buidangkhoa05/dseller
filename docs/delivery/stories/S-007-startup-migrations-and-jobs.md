@@ -8,7 +8,7 @@ x-dseller-state: building
 x-dseller-epic: E01
 x-dseller-depends-on: []
 x-dseller-branch: "story/s-007-startup-migrations-and-jobs"
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T00:35:45Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T00:37:24Z" }
 ---
 
 # S-007: migrations at startup and background jobs
@@ -288,6 +288,7 @@ requests and jobs, `server.Close`, and taking jobs after serving failed.
   worker normally sees the limit first. Checked by reading.
 - A worker that only waits for a connection when the stop comes takes no job. An `UPDATE` that was already sent still counts as running.
 - Checked by hand in the separate project: the schema, a second start, a job of an unknown type, and `docker compose stop api` with exit code 0.
+- B1: Docker Desktop allowed the server only 1 second to stop; `compose.yaml` now sets 15. The check by hand above did not show it, because no work was running.
 - Not tried: GitHub Actions, and EC17, EC18 and EC24 in the real program, which has no job type and no slow endpoint. Tests cover them through `serve`.
 
 ## SA review
