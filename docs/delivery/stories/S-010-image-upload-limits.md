@@ -8,7 +8,7 @@ x-dseller-state: building
 x-dseller-epic: E01
 x-dseller-depends-on: [S-009]
 x-dseller-branch: "story/s-010-image-upload-limits"
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T10:23:44Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T10:27:03Z" }
 ---
 
 # S-010: unsafe or oversized images are refused
@@ -249,7 +249,7 @@ counting JPEG scans (covers only one attack; the time limit covers all); `debug.
 - [x] T3: turns and `runtime.GC()` (AC10)
 - [x] T4: key, saving and `ErrStorage`, with the integration test (AC1, AC7, AC8, AC11)
 - [x] T5: docs: "Files" in the architecture (what is checked, memory, one `Uploader` per server) and `log.md`
-- [ ] T6: memory limit of the server process, with the architecture page and the comments in `decode.go` and `turns.go` (B1, EC19, EC38, EC41)
+- [x] T6: memory limit of the server process, with the architecture page and the comments in `decode.go` and `turns.go` (B1, AC13, EC19, EC38, EC41)
 
 ## Edge cases
 Size and reading:
@@ -335,6 +335,8 @@ Not applicable: Vietnamese file names, because the function takes no name; acces
 - T1 to T5 are built as designed, in `apps/api/internal/modules/catalog/internal/images`. Nothing calls the package yet.
 - One more file than in the design: decoding is in `decode.go`, and `check.go` has only the type and the header.
 - The architecture page has a new part "Images" under "Files".
+- T6, after B1: `memory.go` in `cmd/server` sets the memory limit as the first step of the start. The behaviour of the images package did not change, only two comments.
+- The two optional remarks of the SA's review are done.
 
 **How to run it:** `pnpm test`. Only the image tests, with the containers of `pnpm db:up` and `pnpm storage:up`:
 `docker compose run --rm api go test -race -tags integration ./internal/modules/catalog/...`
@@ -352,6 +354,9 @@ Not applicable: Vietnamese file names, because the function takes no name; acces
 **For QA**
 - Not tried on the built code: the heaviest images and their memory (EC19, EC38), the late stop (EC30), and the real 15 s with 40 million pixels (EC16). The tests check the 15 s with a fake clock, and stop the real decoder after 0.1 s.
 - Not tried: GitHub Actions, real photos, and turns together with slow real storage.
+- T6: no test in `pnpm test` measures the memory. I did not repeat EC16, EC19, EC30, EC38 and EC41 with the limit.
+- T6: I read the limit out of the memory of the real, running server. `GOMEMLIMIT` was not set: 2,200,000,000. `off`: 2,200,000,000. `3GiB`: 3,221,225,472. `1TiB`: 1,099,511,627,776.
+  So `off` does not switch the limit off; the comment and the architecture page say so.
 - EC34: the log of `TestTurnIsNotLostWhenTheWaitEnds` shows how often each side won, for example 226 and 74 times.
 
 ## SA review

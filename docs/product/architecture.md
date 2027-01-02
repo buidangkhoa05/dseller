@@ -4,7 +4,7 @@ title: DSeller technical approach
 description: Modular monolith structure, module boundaries and phase 1 build order.
 tags: [architecture, tech]
 status: draft
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T09:23:32Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T10:27:03Z" }
 ---
 
 # DSeller technical approach
@@ -94,7 +94,12 @@ The catalog module checks every image before it stores it, in `modules/catalog/i
   be given out before images are encoded again.
 - **One `Uploader` for each server:** it decodes two images at a time, and the others wait. Decoding ends after 15 seconds, because a small hostile JPEG can
   keep a processor busy for minutes.
-- **Memory:** two of the worst images need 1.9 GB together. Plan 2.5 GB for each server process with at most 20 more uploads waiting, or decode one image at a time.
+- **Memory:** two of the worst images need 1.9 GB together. Plan 2.5 GB (2,500,000,000 bytes) for each server process with at most 20 more uploads waiting, or
+  decode one image at a time.
+- **Memory limit:** `cmd/server` tells Go at its start to keep the whole process near 2.2 GB, in `memory.go`. Otherwise Go keeps free memory, and the process can
+  need more than 2.5 GB. It is a target, not a wall: what is really in use can go over it.
+- **To change the limit,** set the variable `GOMEMLIMIT`, for example to `3GiB`; the server then keeps that value. `GOMEMLIMIT=off` does not switch it off, because Go
+  reports that like no limit at all, and the server sets its own. A very high value does, such as `1TiB`.
 
 ## Phase 1 build order
 
