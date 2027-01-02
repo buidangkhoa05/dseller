@@ -4,7 +4,7 @@ title: "S-011: two worktrees run side by side"
 description: Agents in separate git worktrees can run and test DSeller at the same time without disturbing each other.
 tags: [delivery, e01]
 status: draft
-x-dseller-state: building
+x-dseller-state: review
 x-dseller-epic: E01
 x-dseller-depends-on: [S-005, S-009]
 x-dseller-branch: "story/s-011-parallel-worktrees"
@@ -300,3 +300,4 @@ the browser tests use the container `dseller-e2e-api`, as before, so do not run 
 - Build round 1, Dev to SA: the design can be built as written; three small questions (numbers set in the shell, one line in the go-testing skill, a possible SonarQube report).
 - Build round 1, SA to Dev: approach confirmed. A number in the shell must be 1 to 4. The go-testing skill gets its own commit. `scripts` belongs to `sonar.tests`, like `checks`, so no exception is needed.
   The EC21 limit is accepted. T6 (docs, until now T5) has the lines from the PO and QA.
+- Build round 2, Dev to SA: T1 to T6 built in six commits.
