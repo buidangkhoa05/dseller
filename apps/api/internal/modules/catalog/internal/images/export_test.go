@@ -11,8 +11,8 @@ func NewWithDecoder(files fileSaver, decoder Decoder) *Uploader {
 	uploader := New(files)
 
 	realDecode := uploader.decode
-	uploader.decode = func(format format, content io.Reader) error {
-		return decoder(content, func() error { return realDecode(format, content) })
+	uploader.decode = func(kind format, content io.Reader) error {
+		return decoder(content, func() error { return realDecode(kind, content) })
 	}
 
 	return uploader

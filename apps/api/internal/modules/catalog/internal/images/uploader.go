@@ -58,28 +58,28 @@ func (u *Uploader) Upload(ctx context.Context, content io.Reader) (Image, error)
 		return Image{}, err
 	}
 
-	format, err := findFormat(data)
+	kind, err := findFormat(data)
 	if err != nil {
 		return Image{}, err
 	}
 
-	header, err := checkHeader(format, data)
+	header, err := checkHeader(kind, data)
 	if err != nil {
 		return Image{}, err
 	}
 
-	if err := u.checkPixelsInTurn(ctx, format, data); err != nil {
+	if err := u.checkPixelsInTurn(ctx, kind, data); err != nil {
 		return Image{}, err
 	}
 
-	key, err := u.save(ctx, storage.File{ContentType: format.contentType, Content: data})
+	key, err := u.save(ctx, storage.File{ContentType: kind.contentType, Content: data})
 	if err != nil {
 		return Image{}, err
 	}
 
 	return Image{
 		Key:         key,
-		ContentType: format.contentType,
+		ContentType: kind.contentType,
 		Width:       header.Width,
 		Height:      header.Height,
 		Size:        len(data),

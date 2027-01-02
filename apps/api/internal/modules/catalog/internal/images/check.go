@@ -22,8 +22,8 @@ func findFormat(data []byte) (format, error) {
 }
 
 // checkHeader returns the size that the file states. It does not read any pixels.
-func checkHeader(format format, data []byte) (image.Config, error) {
-	header, err := format.decodeHeader(bytes.NewReader(data))
+func checkHeader(kind format, data []byte) (image.Config, error) {
+	header, err := kind.decodeHeader(bytes.NewReader(data))
 	if err != nil {
 		return image.Config{}, refusalFor(err)
 	}

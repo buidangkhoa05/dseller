@@ -20,14 +20,14 @@ const maxRead = 512
 
 // decodePixels decodes the whole image and throws the pixels away. The header alone does not show
 // that a file was cut off or is broken.
-func decodePixels(format format, content io.Reader) error {
-	_, err := format.decode(content)
+func decodePixels(kind format, content io.Reader) error {
+	_, err := kind.decode(content)
 
 	return err
 }
 
 // checkPixelsInTurn waits for a turn, which it holds only while it decodes.
-func (u *Uploader) checkPixelsInTurn(ctx context.Context, format format, data []byte) error {
+func (u *Uploader) checkPixelsInTurn(ctx context.Context, kind format, data []byte) error {
 	if err := u.turns.take(ctx); err != nil {
 		return fmt.Errorf("wait to decode the image: %w", err)
 	}
@@ -40,16 +40,16 @@ func (u *Uploader) checkPixelsInTurn(ctx context.Context, format format, data []
 		u.turns.giveBack()
 	}()
 
-	return u.checkPixels(ctx, format, data)
+	return u.checkPixels(ctx, kind, data)
 }
 
 // checkPixels refuses an image that cannot be decoded completely. It stops when the context ends,
 // or after decodeLimit, with an error that is no Refusal.
-func (u *Uploader) checkPixels(ctx context.Context, format format, data []byte) error {
+func (u *Uploader) checkPixels(ctx context.Context, kind format, data []byte) error {
 	limited, cancel := context.WithTimeout(ctx, decodeLimit)
 	defer cancel()
 
-	decodeErr := u.decode(format, &stoppableReader{ctx: limited, content: bytes.NewReader(data)})
+	decodeErr := u.decode(kind, &stoppableReader{ctx: limited, content: bytes.NewReader(data)})
 
 	// The contexts come first, whatever the decoder says: it can hide why a read failed, and a
 	// success that came too late does not count.

@@ -330,8 +330,11 @@ func TestTurnIsNotLostWhenTheWaitEnds(t *testing.T) {
 		time.AfterFunc(rand.N(5*time.Millisecond), cancel)
 		close(gate.open)
 
-		if _, err := uploader.Upload(waiting, bytes.NewReader(file)); err == nil {
+		_, err := uploader.Upload(waiting, bytes.NewReader(file))
+		if err == nil {
 			gotTurn++
+		} else if !errors.Is(err, context.Canceled) {
+			t.Errorf("got %v, want %v or no error", err, context.Canceled)
 		}
 
 		others.Wait()
