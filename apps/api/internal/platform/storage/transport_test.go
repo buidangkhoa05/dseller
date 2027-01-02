@@ -4,9 +4,12 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
+	"net/http/httptest"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/buidangkhoa05/dseller/apps/api/internal/platform/storage"
@@ -162,5 +165,28 @@ func TestRequestsAskForNoReuseAndNoCompression(t *testing.T) {
 		if accepted := request.Header.Get("Accept-Encoding"); strings.Contains(accepted, "gzip") {
 			t.Errorf("%s accepts %q", request.Method, accepted)
 		}
+	}
+}
+
+// Otherwise another server could take the place of the storage and receive the files.
+func TestServerWithAnUnknownCertificateIsRefused(t *testing.T) {
+	var requests atomic.Int64
+	pretending := httptest.NewUnstartedServer(asS3(func(http.ResponseWriter, *http.Request) { requests.Add(1) }))
+	pretending.Config.ErrorLog = log.New(io.Discard, "", 0) // it reports each refusal
+	pretending.StartTLS()
+	t.Cleanup(pretending.Close)
+
+	store := openStore(t, settingsFor(pretending.URL))
+
+	for name, operation := range operations(t, store, randomFile(10)) {
+		t.Run(name, func(t *testing.T) {
+			err := operation(context.Background(), key)
+
+			requireFailure(t, err)
+
+			if !strings.Contains(err.Error(), "certificate") || requests.Load() != 0 {
+				t.Fatalf("got %v after %d requests, want an error about the certificate", err, requests.Load())
+			}
+		})
 	}
 }
