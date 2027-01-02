@@ -4,7 +4,7 @@ title: "S-008: jobs survive errors and restarts"
 description: A background job is tried again after a temporary error and is not lost when the server stops.
 tags: [delivery, e01]
 status: draft
-x-dseller-state: building
+x-dseller-state: review
 x-dseller-epic: E01
 x-dseller-depends-on: [S-007]
 x-dseller-branch: "story/s-008-job-retry-and-recovery"
@@ -343,3 +343,4 @@ permanent errors, and the attempts in the migration.
 - QA to SA: the corrected design passes the paper check; two details for Dev on when a result counts as in time.
 - Dev to SA, before the build: the design fits the code; five small questions on test times, log lines of a lost claim, recording at the stop limit, the exit code and errors whose own methods crash.
 - SA to Dev: all five recommendations accepted, the approach confirmed. Changed: what the log shows for a lost claim, recording at the stop limit, errors whose own methods crash (EC5), and one more risk.
+- Build, Dev: T1 to T5 done in 13 commits. Load tests found unreliable tests, corrected. One failure in 48 has no proven cause and did not come back.
