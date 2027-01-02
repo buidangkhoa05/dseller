@@ -8,7 +8,7 @@ x-dseller-state: draft
 x-dseller-epic: E01
 x-dseller-depends-on: [S-007]
 x-dseller-branch: "story/s-008-job-retry-and-recovery"
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T01:12:02Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T01:41:13Z" }
 ---
 
 # S-008: jobs survive errors and restarts
@@ -85,8 +85,14 @@ for waiting and for running jobs from when they may be taken, so retry and recov
 - Renewing and taking over at the same moment, 1,000 times: always exactly one of them succeeded.
 - All 10 connections busy for 7 s: one renewal failed, and the job went on.
 - 200,000 finished and 4,000 waiting jobs: both queries use the new index, each under 1 ms.
+- All idle connections dead without being closed, three runs each: without a change both running jobs lost their claim every time. With `pool.Reset` they were renewed after 14 to 20 s, with
+  `PingTimeout` of 1 s after 24 to 30 s, with both after 24 to 30 s. A waiting job ran after 11 s with `pool.Reset`.
+- `pool.Reset` and other users of the pool: an open transaction went on and committed. With 20 callers and five resets a second no query failed; the median stayed 22 ms and the 99th percentile rose from 24 to 38 ms.
+- With the real times and the database away for 80 s: the handler was cancelled, and the job was taken again at most 1 s after the database was back, both after silence and after closed connections (one run each).
+- A result that arrived while a renewal hung was recorded after the limit of the stop, 20 of 20 times. A handler was cancelled at the end of the lease while a renewal hung. The tests for these two, for a stop between
+  the two steps of a claim, and for a stop while recording passed 36 of 36 runs under load (12 at a time, `-race`, `GOMAXPROCS=1`).
 
-Not tried: `pnpm dev`, the browser tests, GitHub Actions, a paused server, a real outage of more than 60 s.
+Not tried: `pnpm dev`, the browser tests, GitHub Actions, a paused server.
 
 | File, in `apps/api` | Change |
 |---|---|
@@ -115,7 +121,7 @@ Constants in the code, no settings. All times in the table come from PostgreSQL'
 | Constant | Value | |
 |---|---|---|
 | Lease | 60 s | From the claim, and again from each renewal |
-| Renewal | every 10 s, each at most 5 s | Five tries before the lease ends |
+| Renewal | every 10 s, counted from start to start, each at most 5 s | Five tries before the lease ends |
 | Attempts | 3 | The same for every job type |
 | Waits | 30 s, then 5 min | From recording the error. The first covers a short problem, the second a longer one or a deployment |
 | Recording | 2 s per try, 2 s between tries | Until the lease ends |
@@ -123,14 +129,21 @@ Constants in the code, no settings. All times in the table come from PostgreSQL'
 After a kill a free worker takes the job within 60 s and the next look at the table: about 61 s, or 75 s if that worker's first claim fails (5 s),
 pauses (5 s) and succeeds slowly (5 s). That leaves 15 s to the 90 of AC5.
 
+**Dead connections (AC5, AC6, AC10).** A short network failure can leave idle connections dead without closing them. pgx finds out one at a time, and each uses up a whole try. So when a claim, a renewal or a
+recording ends by its own time limit, the worker calls `pool.Reset()`. It closes the idle connections, and those in use when they are given back, so nobody's work is cut off. It also happens when the
+pool is only busy or the database slow; then it costs a few new connections. Not after other errors, and not when the stop ends a try.
+
 ### Taking a job (AC3, AC5, AC9)
-One worker does both in turn, on one connection and within the 5 seconds of a claim:
+One worker does both in turn, on one connection, as two separate statements, and within the 5 seconds of a claim:
 1. **Fail what was interrupted on its last attempt:** one row with `state = 'running' AND due_at <= now() AND attempt >= 3` becomes `failed`, "interrupted", with a finish time. It also covers
    three claims whose handler never started.
 2. **Take the next job:** the claim of S-007 with `state IN ('waiting', 'running') AND due_at <= now() AND attempt < 3`, ordered by `due_at, id`. It sets `running`, `attempt + 1`, `started_at` and
    `due_at = now() + lease`, and also returns `attempt`.
 
 - Both keep `id = (SELECT ... LIMIT 1 FOR UPDATE SKIP LOCKED)`. PostgreSQL checks the conditions again on the locked row, so a claim renewed at that moment is not taken.
+- If step 1 failed a job, the worker starts again with step 1 at once, without a pause.
+- Between the steps, check again that jobs may still be taken. The stop request can come during step 1 (AC9 of S-007).
+- No shared transaction: its `now()` would be the time of step 1, and the lease in the table could end before the one the worker remembers.
 - **Order:** what has been due longest comes first, whether new, tried again or taken over. So no kind can starve another.
 
 ### Keeping the claim (AC6)
@@ -138,7 +151,8 @@ One worker does both in turn, on one connection and within the 5 seconds of a cl
 - **The worker itself renews,** in the loop where it waits for the handler: one `select` over the result, the limit of the stop, the next renewal and the end of the lease. No second goroutine, so a renewal
   can never follow the recording. A result waits for a renewal that is under way, at most 5 s.
 - The worker remembers when its lease ends: the time just before it sent the query, plus 60 s. That is never later than the time in the table.
-- **The claim is lost** when a renewal changes no row, or when the lease ends because no renewal succeeded. In both cases: log it, cancel the handler, and record nothing, whatever the handler returns.
+- **A renewal ends after 5 s or when the lease ends,** whichever comes first. Check before each renewal that the lease has not ended: when both are due, Go picks one at random.
+- **The claim is lost** when a renewal changes no row, or when the lease ends because no renewal succeeded. In both cases: log it and cancel the handler. What the handler returns after that is not recorded.
 - After that the worker waits for the handler, or for the limit of the stop. Otherwise handlers that ignore their context could pile up without a bound. Such a handler
   blocks one worker, as in S-007, and can overlap with the new run.
 - Renewing uses the shared pool. If no connection becomes free for almost 60 s, the claim is lost. A server in that state cannot answer requests either, so there is no extra pool.
@@ -155,9 +169,12 @@ One worker does both in turn, on one connection and within the 5 seconds of a cl
 - **`func Permanent(err error) error`** marks an error. It is found with `errors.As`, also when it is wrapped. `Permanent(nil)` is nil. The text does not change. Look for the mark in the handler's goroutine,
   below its `recover`, because an error's own methods can panic.
 - A panic is tried again, also with a permanent error as its value: nobody has marked the job on purpose. Unreadable data is tried again like an unknown type, because a newer server may read it.
+- **A result counts if the handler returned before its context ended.** The handler's goroutine notes this, and the duration, when the handler returns. The moment when the worker looks does not decide, because a
+  renewal can keep it waiting until the limit of the stop or the end of the lease. So before the worker logs `interrupted` or `lost`, it looks once more for such a result.
+- **A result that counts always gets its first try,** also just after the limit or the end of the lease. This is safe, because a newer claim has another `attempt`.
 - **Recording is tried again** until it succeeds, changes no row, the lease ends or the limit of the stop comes. The claim is not renewed any more, so this takes at most 60 s. Without it, a job that succeeded on its last
   attempt would become `failed` after a short database problem.
-- If the limit of the stop ends these tries, that counts as cut off: exit code 1. No try starts after the limit, so the stop still takes at most 9 seconds.
+- If the limit of the stop ends these tries, that counts as cut off: exit code 1. After the limit only a first try may start, at most 2 s long, so the stop still takes at most 9 seconds.
 - An unknown type has no handler to wait for; its result is recorded directly.
 
 ### Stopping (AC7)
@@ -173,34 +190,39 @@ job would run twice. The price is up to a minute of waiting after a deployment, 
 
 ### Handlers must be safe to repeat (AC8)
 At `Handle` and in the architecture: a job can run more than once, also after it did all its work, and two runs can overlap for a short time. So a handler must reach the same end when it
-runs again, for example by writing its result under the job's own key in one transaction.
+runs again, for example by writing its result in one transaction under a key from the job's data, such as the ID of the import.
 
 ### Deployment (AC11)
 An old server that does not know a type uses up its attempts: at once, after 30 s and after 5 min more. The new server must take one of the three, so old and new may run side by side for up to 5 minutes. A longer overlap
 can fail a new type for good. This protects only servers from this story on: S-007 servers ignore `due_at` and `attempt`, which is harmless, because they have no job type.
 
 ### Tests
-- **Two ways to avoid waiting.** Most tests keep the real times and change `due_at` in the table, for example to end a lease or a wait. Tests of renewing, losing and recording again use short times through `export_test.go`.
+- **Two ways to avoid waiting.** The times are fields of the runner, not package variables, because tests run in parallel. Most tests keep the real times and change `due_at` in the table, for example to end a lease or a wait. Tests of renewing, losing and recording again use short times through `export_test.go`.
   A check of `due_at - started_at` and of the two waits in the table proves the real values.
 - No Go test waits 60 s or kills a process. New tests run in parallel; the backend tests may take at most 10 s longer than now.
-- **Tests of S-007 that change,** because a first failure is no longer final: those that wait for `failed` now wait for `waiting` with `attempt = 1` and the error. This concerns
+- **Tests of S-007 that change,** because a first failure is no longer final: those that wait for `failed` now wait for `waiting` with `attempt = 1` and the error; `waiting` alone is also true before the job has run. This concerns
   `result_test.go`, `TestHandlersAddedAfterwardsAreIgnored`, `TestStopRecordsTheRealResult` and `TestServerRunsJobs`. `TestLostResultIsLoggedAndTheServerLives` now expects the result to be recorded later.
 - `TestCloseClosesTheConnections` counts only `backend_type = 'client backend'` (open remark from S-007).
+- `dbtest.Proxy` gets two more faults: silencing the connections of this moment for good while new ones work (EC25), and dropping only the answers (EC12, EC16). For the second, open the pool with
+  `default_query_exec_mode=exec`. Otherwise pgx first prepares the statement, the lost answer is that one, and nothing was saved.
 - **Needs a real kill, by QA:** AC5 and AC7 with the built server and the real times, a job longer than 90 s with two servers, a handler that ends the server by a panic in its own goroutine, and a row left by the S-007 version.
 
-**Refused:** a column for the claim's owner (`attempt` does it); separate queries for retries and recoveries (two orders, one can starve); releasing jobs at the stop; renewing for ever while a result
+**Refused:** a column for the claim's owner (`attempt` does it); separate queries for retries and recoveries (two orders, one can starve); `PingTimeout`, alone or with `pool.Reset` (slower, because connections being closed still count towards the 10); releasing jobs at the stop; renewing for ever while a result
 cannot be recorded; leaving jobs of unknown types to other servers (they would wait for ever, against AC11); a row lock while the job runs (S-007); attempts or waits per job type (no need yet).
 
 **Risks:**
 - A handler that ends the server does so up to three times, and the other job on that server loses an attempt each time.
-- If the database is away for more than 60 s, longer jobs are cancelled and lose one attempt, not more, because without the database nothing is claimed.
-- If the clock of the database jumps forward, claims end early and a job can run twice. Recording stays safe.
+- If the database is away for everyone for more than 60 s, jobs that run longer are cancelled and lose one attempt, not more, because without the database nothing is claimed. If only one server is cut off, or its
+  connections are all busy, the job can be claimed and lost again, and can use up its attempts.
+- A handler that never ends, on a server that lives, is renewed for ever. As in S-007 there is no limit on a job's time; handlers must limit their external calls.
+- If the clock of the database jumps forward, claims end early: a job can run twice, and on attempt 3 a running job can be recorded as `failed`, "interrupted". If it jumps back, waits and leases last longer.
+- A `waiting` job with 3 attempts would never be taken. This can only happen if someone lowers the limit, or resets a job by hand without `attempt = 0`. Say so at the constant.
 
 ### Tasks
 - [ ] T1: move the SQL of the runner to `queue.go`, without a change in behaviour; the remark on `TestCloseClosesTheConnections` in a commit of its own
 - [ ] T2: migration `00002`, attempts, waits and `Permanent` (AC1 to AC4, AC11)
-- [ ] T3: lease, renewal, lost claims, taking over, and the interrupted last attempt (AC5 to AC7, AC9)
-- [ ] T4: recording again (AC10)
+- [ ] T3: lease, renewal, lost claims, results that arrive in time, taking over, the interrupted last attempt, and `pool.Reset` for claims and renewals (AC5 to AC7, AC9)
+- [ ] T4: recording again, with `pool.Reset` (AC10)
 - [ ] T5: the rule for handlers, architecture, decision 0012, log (AC8)
 
 In T2 the claim takes only waiting jobs. T3 adds the running ones together with the renewal, so no commit takes over a job that is still alive.
@@ -215,21 +237,28 @@ In T2 the claim takes only waiting jobs. T3 adds the running ones together with 
 - EC7: a renewal fails briefly (database away, all connections busy, slow answer) and the next succeeds: the handler is not cancelled.
 - EC8: another server has taken the job: the next renewal cancels the handler; its result, success or error, changes nothing in the row.
 - EC9: a server cut off from the database: its handler is cancelled before the lease in the table ends, and another server takes the job. When the database is back, the first server continues without a restart.
-- EC10: as EC8, but the handler ignores its context: one worker stays busy, the other goes on; a stop still ends in under 10 seconds with exit code 1.
+- EC10: as EC8, or the lease has ended because no renewal succeeded, and the handler ignores its context: one worker stays busy, the other goes on and can take the same job, so both runs overlap; a stop still ends in under 10 seconds with exit code 1.
 - EC11: the server is killed on attempt 1 or 2: another server, or the same after a restart, takes the job within 90 s, attempt + 1. On attempt 3: `failed`, "interrupted", and no handler runs.
 - EC12: a claim is saved but its answer lost, up to three times in a row: taken again when the lease ends, then `failed`, "interrupted", though no handler ever started.
 - EC13: two servers find the same ended lease, or one renews at that moment: exactly one gets the job.
-- EC14: the result cannot be recorded at first and the database is back within the lease: the real result is recorded, also on attempt 3, and the job does not run again.
-- EC15: the database stays away longer than the lease: the worker gives up and is free. When the database is back, the job is taken again, or after attempt 3 it is `failed`, "interrupted".
+- EC14: the result cannot be recorded at first and the database is back at least 10 s before the lease ends: the real result is recorded, also on attempt 3, and the job does not run again.
+- EC15: the database stays away longer than the lease: the worker gives up and is free. When the database is back, the job is taken again, or after attempt 3 it is `failed`, "interrupted". Both with closed connections and with a
+  database that falls silent; at most 90 s after the database is back, with a free worker and no job that has been due longer.
 - EC16: a result was saved but the answer lost: the next try changes nothing, also when the job already runs again.
 - EC17: a stop while a job runs longer than 6 s: `interrupted`, the row unchanged, exit code 1, and taken over as in EC11.
 - EC18: a stop while a renewal hangs, or while a result is tried again: the program ends in under 10 seconds; a result that was not recorded gives exit code 1.
 - EC19: a job fails just before the stop: `waiting` with its wait, exit code 0.
 - EC20: the row is deleted while its job runs: the handler is cancelled, and the server lives.
 - EC21: migration `00002` on a table with rows of S-007 in every state: waiting rows run, running rows are taken as attempt 2, finished rows never run.
-- EC22: the server process is paused for longer than the lease (`docker pause`), and another server finishes the job: after resuming, the first one changes nothing in the row.
+- EC22: the server process is paused for longer than the lease (`docker pause`), and another server finishes the job: after resuming, the first one changes nothing in the row. If no other server took the job, the first one records its real result, or the job is taken again.
 - EC23: texts of errors, also permanent ones, contain data: in the table, not in the log, also not in the new lines.
 - EC24: a handler ends the server by a panic in its own goroutine, and the server is started again each time: after the third crash the next server records the job as `failed`, "interrupted", and stays up.
+- EC25: all idle connections are dead without being closed, and the database can be reached: a running job keeps its claim and attempt, and a free worker takes a due job within 30 s. A transaction of another user of the pool is not cut off.
+- EC26: the claim of a killed server ends while all workers are busy and older jobs are due: the row stays unchanged. A free worker takes the jobs that have been due longer first, then this one with attempt + 1. On attempt 3 it is
+  recorded as `failed`, "interrupted", as soon as a worker is free, also before the older jobs.
+- EC27: the stop request comes between failing an interrupted job and taking the next one: no job is taken.
+- EC28: the handler ends while a renewal hangs: its real result is recorded. Also when the limit of the stop comes before the renewal ends, if the database can be reached.
+- EC29: a renewal hangs when the lease ends: the handler is cancelled at the end of the lease, not when the renewal gives up.
 
 ## Implementation notes
 (Dev)
@@ -263,3 +292,5 @@ In T2 the claim takes only waiting jobs. T3 adds the running ones together with 
 - From QA's check of the S-007 design, PO to SA: accepted; AC10 and the scope now also cover a lost claim and a result lost for another reason, such as busy connections.
 - Design, SA to PO: proposed that AC5 depends on a free worker; lease of 60 s, waits of 30 s and 5 min. Waits for the PO.
 - Design, PO to SA: all four points confirmed. AC5 needs a free worker and keeps the order, and so do AC7 and AC10; AC2, AC4 and AC6 are worded more exactly. The design does not change, except one sentence under Risks: busy connections can cost more than one attempt.
+- QA to SA, paper check: four gaps (G1 to G4): dead connections after a short outage can cost a claim, a renewal can run past the end of the claim, a result in time can be lost at the stop, and a job can be taken after the stop.
+- SA to QA: all four gaps closed in the design, with `pool.Reset` tried. G3 goes one step further: a result in time also counts when the claim has just ended. Added EC25 to EC29; changed EC10, EC14, EC15 and EC22. SA to PO: the new wording of the criteria describes the design; the sentence under Risks is corrected.
