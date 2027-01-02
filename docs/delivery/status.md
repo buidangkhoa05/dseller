@@ -4,7 +4,7 @@ title: Delivery status
 description: What the agent team is doing now, the story board, and what waits for the owner.
 tags: [delivery, status]
 status: stable
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T11:32:27Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T11:39:11Z" }
 ---
 
 # Delivery status
@@ -15,8 +15,8 @@ results and discussion. See [how the team works](../decisions/0010-agent-deliver
 ## Now
 
 - **Active story:** [S-011](./stories/S-011-parallel-worktrees.md) on branch `story/s-011-parallel-worktrees`
-- **Step:** The SA settles four gaps that QA found in the design of S-011.
-- **Next:** The PO answers two questions, then Dev analyses the story.
+- **Step:** The PO answers two questions about S-011.
+- **Next:** QA confirms the changed design, then Dev analyses the story.
 
 ## Board
 
@@ -57,6 +57,7 @@ The plan lists the known
 
 Newest first, one line per step.
 
+- 2027-01-02T11:39:11Z: S-011: the SA closed QA's four gaps with one rule: a worktree never takes its name from the shell
 - 2027-01-02T11:32:27Z: S-011: QA found four gaps in the design and added EC13 to EC25
 - 2027-01-02T11:27:33Z: S-011: the SA designed the protection; PO and SA agree
 - 2027-01-02T11:21:43Z: S-011: the PO added AC9: commands stop when the set-up was forgotten
