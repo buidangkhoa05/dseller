@@ -4,11 +4,11 @@ title: "S-011: two worktrees run side by side"
 description: Agents in separate git worktrees can run and test DSeller at the same time without disturbing each other.
 tags: [delivery, e01]
 status: draft
-x-dseller-state: testing
+x-dseller-state: building
 x-dseller-epic: E01
 x-dseller-depends-on: [S-005, S-009]
 x-dseller-branch: "story/s-011-parallel-worktrees"
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T12:20:26Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T12:52:54Z" }
 ---
 
 # S-011: two worktrees run side by side
@@ -281,14 +281,54 @@ the browser tests use the container `dseller-e2e-api`, as before, so do not run 
 ## Test results
 (QA)
 
+Tested on 2027-01-02 at `f554dc2`, on Windows with 16 GB, in git worktrees of a clone outside the repository. **Verdict: fail.** B1 is open, and AC2 and AC4 could not be measured completely, because memory was short.
+In the worktree: `pnpm lint` and `pnpm build` passed, `pnpm test` passed (1,033 web tests and all backend packages), `pnpm test:e2e --workers=1` passed (156) in two worktrees, one after the other.
+
 | ID | Result | Evidence |
 |---|---|---|
+| AC1 | pass | In a clone without set-up, `docker compose config` and `config --hash` are identical with the old and the new `compose.yaml`; same volume names. The web app of a plain clone answered on 3000. `pnpm dev` in the main checkout itself was not run |
+| AC2 | not tested completely | Two worktrees ran `pnpm dev` and `storage:up` together beside the main checkout's database and storage. With a third, all its containers and its web app started on ports of its own, without conflict, but the web app of the first was stopped. Free memory was then 1.46 GB, so three times `pnpm dev` was not tried. No worktree listened on 3000, 8080 or 3100 to 3103 |
+| AC3 | pass | In Chromium, stopping one API changed the status only in its own worktree, in both directions |
+| AC4 | not tested | Nothing passed at the same time. `pnpm test` passed in worktree 1 alone, twice. In worktree 2 alone, the web tests passed, then the run was stopped at 1.35 GB free; both together were stopped at 0.73 GB. The browser tests passed in each worktree alone, and were not started together |
+| AC5 | pass | A row and a stored file of worktree 1 were missing in worktree 2. The main checkout uses other volumes; its data was not opened. `pnpm db:down` in 1 left 2 and the main checkout running, and the row was there after a restart |
+| AC6 | pass | `netstat` with `pnpm dev` and storage in two worktrees: only `127.0.0.1` and `::1`. The addresses of the browser tests were only read in the code |
+| AC7 | pass | `pnpm install`, then `pnpm worktree:setup`; `git status` stayed empty |
+| AC8 | pass | Worktree 3 deleted after `db:down` and after its removal, from the folder of another worktree: its four volumes went, all others stayed. An unknown name deleted nothing. Two worktrees with the folder name `w` were told apart as the page says |
+| AC9 | pass | Docker unreachable: all six commands stopped with the message and did not call Docker, in a folder `dseller`, in `w` with the main checkout's project in the shell, and with a copied `.env`. A clone without set-up passed the check |
+| EC1, EC2, EC11, EC24 | pass | The set-up again: same output, file unchanged. A copied `.env` and the main checkout's own `.env` were refused and unchanged |
+| EC3 | pass | The fifth worktree was refused. Gaps and deleted folders: `worktree.test.ts` |
+| EC4, EC5, EC17, EC20 | pass | `worktree.test.ts`; two folders `w` and two folders `a` got different projects |
+| EC6 | pass | Same number: `Bind for 127.0.0.1:15433 failed: port is already allocated`, exit code 1; the other worktree ran on |
+| EC7, EC22 | pass | As AC9, also with `--filter`, from `apps/api` and `apps/web`, and with `playwright test`. Web unit tests alone ran without set-up |
+| EC8 | pass | After an interrupted run in 1, browser tests in 2 passed and left its container alone; the next run in 1 removed it |
+| EC9, EC12 | pass | As AC8 |
+| EC10 | pass | In the main checkout, a number without a project name, or with an empty one, stopped. `PORT` and `API_URL`: `worktree.test.ts` |
+| EC13, EC14 | pass | `compose.cjs config` from `apps/api` gave the same project, ports and source folder with nine hostile or empty settings. A missing `COMPOSE_ENV_FILES` file and another `COMPOSE_PATH_SEPARATOR` stopped it |
+| EC15 | pass | Two set-ups at once got different numbers and projects. The case of equal numbers was tried as EC6 |
+| EC16 | pass | Number 1 in a second clone with the folder name `w`: another project |
+| EC18 | pass | Path in capitals: same worktree, file unchanged. Link: `worktree.test.ts` |
+| EC19 | pass | Moved worktree: the commands and the set-up stopped; after deleting `.env` it got a new project. Moved main checkout: git's own error, see B1 |
+| EC21 | pass | `--separate-git-dir` clone passed the check without set-up |
+| EC23 | not tested by QA | The permission system of the test session blocked the run with `GIT_DIR`. Dev and the SA report it as passed. Without a git identity, CI ran these tests; only B1 failed |
+| EC25 | pass | Ctrl+C: API ended with exit code 0, web app stopped; worktree 2 ran on |
+
+**Memory, for the page.** About 4.3 GB were free at the start, later 3.3 GB:
+
+| What runs in one worktree | Needs about |
+|---|---|
+| `pnpm dev` with storage | 1.1 GB, 1.4 GB during the start |
+| `pnpm test` | 1.25 GB, 2 GB the first time |
+| `pnpm test:e2e --workers=1` | 1 GB |
+
+On this computer: two worktrees with `pnpm dev`, and one test run at a time. Keep 1.5 GB free. Two browser test runs at once then need about 3.5 GB free and `--workers=1`; this is calculated, not tried. More workers were not measured.
 
 ## Bugs
 (QA)
 
 | ID | Severity | Steps, expected, actual | State |
 |---|---|---|---|
+| B1 | major | CI run 53296683949: `worktree.test.ts`, "shows git's error when the main checkout was moved", expects "not a git repository". Git on the runner says "gitfile does not point to a valid repository". The behaviour is right, but CI fails, and the browser tests and SonarQube did not run. No other test expects words of git, Node or Docker. Related: `loadSettings` in `temporary-worktrees.ts` reads stdout and stderr together as JSON, so any warning of Node would break it | open |
+| B2 | minor | In a folder with a long path, run `git worktree remove` as the page says. Expected: folder removed. Actual: "Directory not empty", exit code 255; git forgets the worktree and `node_modules` stays. The longest path inside a worktree has about 210 characters and Windows allows 259, so the path of the worktree itself should stay under about 45. The page does not say so | open |
 
 ## Discussion
 
@@ -317,3 +357,4 @@ the browser tests use the container `dseller-e2e-api`, as before, so do not run 
   The EC21 limit is accepted. T6 (docs, until now T5) has the lines from the PO and QA.
 - Build round 2, Dev to SA: T1 to T6 built in six commits.
 - Review, SA to Dev and QA: approved without required changes. Two lines for the page wait for QA's measurements; a line about long paths can go with them.
+- QA to SA, Dev and PO: tested, verdict fail. B1 (CI) and B2 (page) are open. For the PO: AC2 with three times `pnpm dev` and AC4 with two runs at once do not fit in the memory of this computer today.
