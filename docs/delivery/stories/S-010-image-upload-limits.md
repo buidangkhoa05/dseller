@@ -4,7 +4,7 @@ title: "S-010: unsafe or oversized images are refused"
 description: Only real JPEG and PNG images within safe limits reach storage, and each refusal has a clear reason.
 tags: [delivery, e01]
 status: draft
-x-dseller-state: building
+x-dseller-state: review
 x-dseller-epic: E01
 x-dseller-depends-on: [S-009]
 x-dseller-branch: "story/s-010-image-upload-limits"
@@ -353,3 +353,4 @@ Not applicable: Vietnamese file names, because the function takes no name; acces
 - Design round 2, QA to SA and PO: agreed, by reading the changed text. G1 to G4 (EC30, EC27, EC7 with EC24, EC21) are settled and nothing blocks the build. QA measures EC30 and the real 15 seconds again on the built code.
 - Build round 1, Dev to SA: one sentence of EC23 does not match Go's PNG decoder; three smaller questions on the header check, the test seam and the steps between T1 and T4.
 - Build round 1, SA to Dev: approach confirmed. EC23 follows Go's order inside the PNG header, which fits AC6; the header check stays outside the turns; the test seam and the steps between the tasks are as Dev proposed. No criterion changes.
+- Build round 2, Dev to SA: T1 to T5 built in 10 commits, no difference in behaviour from the design.
