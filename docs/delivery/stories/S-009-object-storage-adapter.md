@@ -8,14 +8,14 @@ x-dseller-state: draft
 x-dseller-epic: E01
 x-dseller-depends-on: []
 x-dseller-branch: "story/s-009-object-storage-adapter"
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T12:28:00Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T06:09:33Z" }
 ---
 
 # S-009: the backend stores files in object storage
 
 ## Progress
 - [x] PO: goal, scope and criteria written
-- [ ] SA: design and edge cases written
+- [x] SA: design and edge cases written
 - [ ] PO and SA agreed
 - [ ] Dev: analysed, questions answered, approach confirmed by SA
 - [ ] Dev: implemented, checks pass
@@ -54,14 +54,148 @@ open (E11), resizing, storage backups and production hosting (E17).
   server. Tests leave no files behind and can run at the same time as each other.
 
 ## Technical design
-(SA)
+One small package, `internal/platform/storage`, wraps the S3 client. Files go in and out as whole byte slices, not as streams.
+
+**What the SA tried** on 2027-01-02 with a prototype outside the repository, against the pinned storage image in a container of its own:
+- Files of 0 bytes, 1 byte, 10 MB and 16 MiB came back the same, with their type. 10 MB took 0.15 s to save. Without credentials, reading the file and listing the bucket gave 403.
+- A connection cut after 3 of 10 MB: an error, the old file under the same key was unchanged, and nothing else was listed. A body changed on the way was refused.
+- Storage paused with `docker pause`, and a server that accepts connections but never answers (also with `https`): error after 5.0 to 5.3 s, also for a large save. An address that does not answer: 4.0 to 4.2 s.
+  Without the progress limit below, the large save took the full 30 s.
+- An answer of one byte per second was stopped at 30.0 s. An answer that ends too early gave an error.
+- `compose.yaml` with `depends_on` in a Compose project of its own: storage was ready after 6.5 s.
+
+Not tried: GitHub Actions, `pnpm test` with the new `depends_on`, a storage server other than Silo, a complete exchange over `https`.
+
+| File | Change |
+|---|---|
+| `apps/api/internal/platform/storage/storage.go` | New: `Store`, `File`, `ErrNotFound`, `Save`, `Read`, `Delete`, and the check of keys |
+| `.../storage/settings.go` | New: `Settings`, `Secret`, and the check of the endpoint |
+| `.../storage/transport.go` | New: the HTTP transport with its limits |
+| `.../storage/storagetest/storagetest.go` | New, build tag `integration`: a bucket per test, like `dbtest` |
+| `.../config/config.go` | Reads the five settings into `Config.Storage` |
+| `compose.yaml`, `.github/workflows/quality.yml` | Storage for the tests |
+
+**Pattern:** Adapter. `storage` returns a struct and defines no interface. A module that stores files defines the small interface it needs (S-010 first), and
+no type of the S3 library leaves the package. `cmd/server` does not create a `Store` yet, because nothing uses it. The first module that needs one in the server does that (E11).
+
+### Types
+```go
+type File struct {
+	ContentType string
+	Content     []byte
+}
+
+func New(settings Settings) (*Store, error) // no network
+
+func (s *Store) Save(ctx context.Context, key string, file File) error
+func (s *Store) Read(ctx context.Context, key string) (File, error)
+func (s *Store) Delete(ctx context.Context, key string) error
+```
+
+**Why bytes and not a reader.** S-010 must hold the whole image to check it. With bytes, a stated size cannot be wrong, no reader can stop early or block, and nobody can forget to close one. The
+price is memory, so `MaxFileSize` is 16 MiB (16,777,216 bytes). `Save` refuses more without a request. `Read` refuses more by the size in the answer and never reads more than one byte over the limit.
+It is a technical bound, not the image limit of S-010.
+
+### Saving, reading, deleting
+- **Save** is one PUT request, never a multipart upload, so the server stores all or nothing. An existing file under the key is replaced. Use `minio.Core.PutObject` with the SHA-256 of the content and
+  `DisableContentSha256: true`. Despite its name, this option only turns off the chunked upload format; the hash is still sent and checked by the server. Say so in a comment.
+- **After an error the file may still have been stored,** if only the answer was lost. The caller must treat it as not saved and use a new key next time. The store does not try to clean up: that could fail for the same reason.
+- An empty file is allowed. An empty content type is refused, because the library would replace it.
+- **Read** uses `minio.Core.GetObject`, which is one request, and closes the body itself. An answer that is too short is an error, never a shortened file.
+- **Delete** of a missing file succeeds, as S3 defines it.
+
+### Errors
+- `ErrNotFound`, found with `errors.Is`, comes only from `Read`, and only if the code is `NoSuchKey` **and** the answer has a request ID. The library also reports `NoSuchKey` for a 404 from any other web server, so a wrong
+  address would otherwise look like a missing file.
+- Everything else is "storage failed": not reachable, missing bucket, wrong key pair, cancelled. Errors are wrapped with the operation and the key. `context.Canceled` can still be found with `errors.Is`.
+
+### Keys
+- The calling module chooses the key and keeps it in its own table with the shop. A key is random, and never contains text from a seller or a request. The store knows no shops: the module checks that the shop owns the file before it asks.
+- The store accepts only lower-case letters, digits, `-` and `_` in parts separated by single `/`, at most 200 characters, for example `catalog/images/<random>`. Other keys are refused before any
+  request, in all three operations, and not as `ErrNotFound`. The first part is the module's name; this is a rule for people, not checked.
+
+### Limits (AC5)
+| Constant | Value | |
+|---|---|---|
+| Connecting | 4 s | Includes finding the address |
+| No progress | 5 s | Renewed by every read and write on the connection |
+| Whole operation | 30 s | Around everything, also `Delete` |
+
+- **No progress** is a small type around `net.Conn` that calls `SetDeadline` before each `Read` and `Write`. It covers a server that accepts and then says nothing, and one that stops during a large upload.
+  `ResponseHeaderTimeout` does not cover the second.
+- **No retries:** `MaxRetries: 1`. The default is 10 tries, which would add up to more than 10 s. The caller decides about trying again; jobs already do.
+- **No kept connections:** `DisableKeepAlives`. Otherwise Go can repeat a read on a new connection after a dead one, and the limits add up. A small save still took 12 ms.
+- The transport is our own, with `DisableCompression`, or Go would unpack some files, and without a proxy from the environment.
+
+### Settings (AC6)
+- `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`. All are required, and `config.Load` names the first one missing. `S3_PUBLIC_ENDPOINT` is not read until E11.
+- `New` checks that the endpoint is `http://` or `https://` with a host, and has no login, path, query or fragment. Its error names `S3_ENDPOINT` but shows **neither the value nor the error of `url.Parse`**, which repeats the value.
+- The region must be set, otherwise the library sends an extra request to find it. Buckets are addressed by path.
+- `Secret` is a string type that prints `[hidden]`. It has `String`, `GoString`, `LogValue` and `MarshalText`. Only `New` converts it. Never turn on the library's trace.
+
+### Server start and `/readyz`
+- A missing setting stops the start with an error, as for `DATABASE_URL`. So `cmd/server/main_test.go` must set them.
+- The start does not contact storage, and `/readyz` does not change. If storage is away, sellers can still work with prices and texts, and the web app must not show all of DSeller as unavailable.
+
+### Tests (AC7)
+- **Locally:** `api` in `compose.yaml` gets `depends_on: storage` with `service_healthy`. `pnpm test` then starts storage by itself, and so do `pnpm dev` and `pnpm test:e2e`. Do not change the service `storage`, or Compose
+  replaces the owner's container.
+- **CI:** a step `docker compose up -d --wait storage` before the Go tests, which get the settings as `env` of their step. No service container: the image is then written only once, in `compose.yaml`, with its command.
+- **`storagetest.New(t)`** reads `S3_ENDPOINT`, `S3_REGION`, `S3_ACCESS_KEY` and `S3_SECRET_KEY`, and fails the test if one is missing. It creates the bucket `test-<random>` and returns the settings for it. At the end it deletes the files and the
+  bucket, and fails the test if that fails. It never reads `S3_BUCKET`, so no test touches `dseller-images`, and `storage-init` is not needed.
+- A killed test run can leave a `test-...` bucket, as with test databases.
+- **Faults** need no real storage: a listener that never answers (keep it referenced, or Go closes it), `httptest` servers for 404, 503, short and slow answers, and a small proxy that cuts an upload.
+- **Times** are fields of `Store`, shortened through `export_test.go` as in `jobs`. One parallel test keeps the real times: a 10 MB save to a silent listener ends in under 10 s. The real 30 s is for QA.
+
+### Library
+`github.com/minio/minio-go/v7` **v7.4.1**, of 2026-10-12, Apache-2.0. It was the latest release on 2027-01-02, and the project was active in December 2026. Its dependencies have Apache, MIT or BSD licences; `zeebo/assert`, used only by their tests, was not determined.
+It needs `golang.org/x/net` 0.60.0, which has known vulnerabilities: also run `go get golang.org/x/net@v0.64.0`. With that, `govulncheck -test` on a copy of the backend found nothing.
+
+**Refused:** the AWS SDK (larger, and decision 0011 proposes `minio-go`); a streaming API (see above); `minio.Client.GetObject` (can send several requests); an `ErrUnavailable` (no caller needs it); a check of storage in `/readyz` or at the start.
+
+**Risks:**
+- Files over 16 MiB need another design, such as multipart. Import files (E12) may reach that.
+- S3 answers 403 instead of 404 for a missing file if the access key may not list the bucket (from Amazon's documentation, not tried). Production keys need that right (E17).
+- Each read holds up to 16 MiB. A caller that serves many at once must limit itself.
 
 ### Tasks
-- [ ] T1: ...
+- [ ] T1: settings in `config` and `storage/settings.go`, with `Secret` (AC6)
+- [ ] T2: storage in `compose.yaml` and CI, and `storagetest` (AC7)
+- [ ] T3: `Store` with its errors and key check, tested against real storage (AC1 to AC4)
+- [ ] T4: limits, with the fault tests (AC5)
+- [ ] T5: docs: `minio-go` to "In use" in decision 0011; the architecture (platform package, who chooses keys); the local environment page (what `pnpm test` starts, settings, `test-...` buckets, and
+  moved storage ports in the example override, because a second Compose project now needs them); `log.md`
 
 ## Edge cases
-(SA and QA)
-- EC1: ...
+Limits and input:
+- EC1: an empty file is saved and read back. 16 MiB works; one byte more is refused by `Save` without a request.
+- EC2: a stored file over 16 MiB, put there by another program: `Read` gives an error, not `ErrNotFound`, and does not load it.
+- EC3: an empty content type is refused.
+- EC4: keys that are empty, too long, or contain `..`, `//`, a leading or trailing `/`, a space, capitals or Vietnamese letters are refused by all three operations, without a request.
+
+Same key and same time:
+- EC5: saving again under the same key replaces content and type.
+- EC6: several goroutines use one `Store` at once, with `-race`: each reads back its own file.
+
+Failures:
+- EC7: the connection breaks during a save: an error, the earlier file under the key is unchanged, and no part is stored.
+- EC8: the connection breaks during a read: an error and no content.
+- EC9: storage refuses connections, its name is unknown, its address does not answer, or it accepts and stays silent: each operation fails within 10 s, also a 10 MB save. It is not `ErrNotFound`.
+- EC10: storage answers 503: an error after one request, no retry.
+- EC11: another web server answers 404: not `ErrNotFound`.
+- EC12: the bucket is missing: an error from all three operations, not `ErrNotFound`.
+- EC13: an answer that keeps coming, but slowly, is stopped at 30 s.
+- EC14: cancelling before or during an operation ends it at once, and `errors.Is(err, context.Canceled)` is true.
+
+Settings and secrets:
+- EC15: each of the five settings missing or empty: the server does not start and names it.
+- EC16: an endpoint without `http://`, with a login or a path, or unreadable: the error names `S3_ENDPOINT` and does not show the value.
+- EC17: a wrong secret key, and the settings printed with `%v`, `%+v`, `%#v`, `slog` or JSON: the secret never appears.
+- EC18: storage is stopped: the server starts, and `/readyz` answers 200.
+
+Access and tests:
+- EC19: without credentials, reading a file, listing the bucket and writing are refused.
+- EC20: two runs of `pnpm test` at the same time pass. Afterwards no `test-...` bucket is left, and `dseller-images` is unchanged.
 
 ## Implementation notes
 (Dev)
@@ -90,3 +224,5 @@ open (E11), resizing, storage backups and production hosting (E17).
 - Round 1, SA to PO: agreed; time limits are 10 s to connect and 30 s for a whole save or read.
 - Round 2, PO to SA: agreed; the time limits are in AC5.
 - Round 2, SA to PO: scope and criteria confirmed; a design is needed before building.
+- Design, SA to PO: the scope holds. Three proposals for the criteria: AC5 also covers storage that accepts a connection but does not answer; AC6 says that the
+  server does not start without the settings, but does start, and stays ready, when storage is away; a new AC8 says that a file over 16 MiB (16,777,216 bytes) is refused.
