@@ -9,7 +9,9 @@ import (
 
 // Image describes an accepted image.
 type Image struct {
-	Size int // bytes
+	ContentType   string // "image/jpeg" or "image/png"
+	Width, Height int    // as stored in the file; an EXIF rotation is not applied
+	Size          int    // bytes
 }
 
 // Uploader checks images. It is safe to use from several goroutines.
@@ -30,7 +32,22 @@ func (u *Uploader) Upload(_ context.Context, content io.Reader) (Image, error) {
 		return Image{}, err
 	}
 
-	return Image{Size: len(data)}, nil
+	format, err := findFormat(data)
+	if err != nil {
+		return Image{}, err
+	}
+
+	header, err := checkHeader(format, data)
+	if err != nil {
+		return Image{}, err
+	}
+
+	return Image{
+		ContentType: format.contentType,
+		Width:       header.Width,
+		Height:      header.Height,
+		Size:        len(data),
+	}, nil
 }
 
 // read stops one byte after the limit, which is enough to know that the file is too large.
