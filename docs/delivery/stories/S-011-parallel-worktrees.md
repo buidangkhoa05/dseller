@@ -4,7 +4,7 @@ title: "S-011: two worktrees run side by side"
 description: Agents in separate git worktrees can run and test DSeller at the same time without disturbing each other.
 tags: [delivery, e01]
 status: draft
-x-dseller-state: building
+x-dseller-state: review
 x-dseller-epic: E01
 x-dseller-depends-on: [S-005, S-009]
 x-dseller-branch: "story/s-011-parallel-worktrees"
