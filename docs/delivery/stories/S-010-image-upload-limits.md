@@ -8,7 +8,7 @@ x-dseller-state: building
 x-dseller-epic: E01
 x-dseller-depends-on: [S-009]
 x-dseller-branch: "story/s-010-image-upload-limits"
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T10:22:07Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T10:23:44Z" }
 ---
 
 # S-010: unsafe or oversized images are refused
@@ -30,7 +30,10 @@ A wrong, damaged or hostile file cannot fill the storage or stop the server, and
 exactly why an image was refused.
 
 ## Scope
-In: one backend function that checks an image and stores it with the S-009 adapter.
+In:
+- One backend function that checks an image and stores it with the S-009 adapter
+- A small change to the server start, added after B1: the server process limits its own memory, so that checking images fits into the
+  2.5 GB planned for each process. It works as soon as it is released, also before E11
 
 The limits are DSeller's own safety defaults, chosen by the PO. They are **not** marketplace rules:
 - JPEG and PNG only
@@ -80,6 +83,9 @@ What E11 must do about them is in the [notes for later epics](../planning/E01.md
 - AC12: Decoding an image is stopped after 15 seconds, counted from the start of its turn. The caller gets an error that is
   neither a refusal nor a storage failure, nothing is stored, and the next image gets its turn. The decoder can
   only be stopped when it reads on, so with one CPU per image the turn may end up to 3 seconds late.
+- AC13 (added after B1): The server sets a memory limit for its own process when it starts, and keeps one that is already set. With that
+  limit, a process that checks the heaviest images of different kinds and sizes, two at once, with 20 more uploads of 10 MB waiting, stays
+  below 2,500,000,000 bytes and is not stopped in a container of that size.
 
 ## Technical design
 A package inside the catalog module, `internal/modules/catalog/internal/images`, reads the upload, checks it and saves the unchanged bytes with the S-009 adapter.
@@ -466,3 +472,5 @@ Not applicable: Vietnamese file names, because the function takes no name; acces
 - Build round 2, SA to Dev and QA: code approved without required changes, two optional remarks. QA measures EC16, EC19, EC30 and EC38 on the built code.
 - Test round 1, QA to SA and PO: AC1 to AC12 pass, EC19 and EC38 fail. Images of different sizes need up to 2.47 GB, and 2.56 GB with 20 uploads waiting, so the planned 2.5 GB are not enough (B1).
 - Test round 1, SA to Dev, QA and PO: B1 is a design gap, and its cause is proven: Go keeps freed memory. The server process gets a memory limit of 2.2 GB (T6). The 2.5 GB for each process stay. EC19 now has the same limit of 2.5 GB, and EC41 is new.
+- Test round 1, PO to SA and QA: both points agreed. The memory limit at the server start is in the scope. 2.5 GB for each process is what the PO agreed to before the build; the 2.2 GB of EC19 was a mark in the design for the images alone.
+  The change does not turn B1 into a pass: EC38 had 2.5 GB from the start, and the code of round 1 failed it. The new AC13 fixes the 2.5 GB as a criterion. The failed results of round 1 stay on record.
