@@ -4,7 +4,7 @@ title: Delivery status
 description: What the agent team is doing now, the story board, and what waits for the owner.
 tags: [delivery, status]
 status: stable
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T00:52:00Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T01:12:02Z" }
 ---
 
 # Delivery status
@@ -14,9 +14,9 @@ results and discussion. See [how the team works](../decisions/0010-agent-deliver
 
 ## Now
 
-- **Active story:** [S-007](./stories/S-007-startup-migrations-and-jobs.md) on branch `story/s-007-startup-migrations-and-jobs`
-- **Step:** S-007 is done; the next story starts
-- **Next:** the SA designs the next story
+- **Active story:** [S-008](./stories/S-008-job-retry-and-recovery.md) on branch `story/s-008-job-retry-and-recovery`
+- **Step:** QA is checking the S-008 design on paper
+- **Next:** the SA answers and briefs Dev
 
 ## Board
 
@@ -55,6 +55,9 @@ The plan lists the known
 
 Newest first, one line per step.
 
+- 2027-01-02T01:12:02Z: the PO confirmed the S-008 design and made six criteria more exact; QA checking the design on paper
+- 2027-01-02T01:10:35Z: the SA designed S-008 and tried it with real crashes in a prototype; PO confirming
+- 2027-01-02T00:52:47Z: S-008 started, stacked on pull request 9; SA designing
 - 2027-01-02T00:52:00Z: S-007 done: QA passed it, the PO accepted it and [pull request 9](https://github.com/buidangkhoa05/dseller/pull/9) is ready for review
 - 2027-01-02T00:50:29Z: QA passed S-007 after one fix round; CI passed on the fix
 - 2027-01-02T00:40:06Z: the SA approved the fix for B1; QA retesting
