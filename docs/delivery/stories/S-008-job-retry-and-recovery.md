@@ -4,11 +4,11 @@ title: "S-008: jobs survive errors and restarts"
 description: A background job is tried again after a temporary error and is not lost when the server stops.
 tags: [delivery, e01]
 status: draft
-x-dseller-state: review
+x-dseller-state: testing
 x-dseller-epic: E01
 x-dseller-depends-on: [S-007]
 x-dseller-branch: "story/s-008-job-retry-and-recovery"
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T04:21:37Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T04:46:15Z" }
 ---
 
 # S-008: jobs survive errors and restarts
@@ -19,7 +19,7 @@ generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T04:21:37Z" }
 - [x] PO and SA agreed
 - [x] Dev: analysed, questions answered, approach confirmed by SA
 - [x] Dev: implemented, checks pass
-- [ ] SA: one full code review done, required changes fixed, approved
+- [x] SA: one full code review done, required changes fixed, approved
 - [ ] QA: all criteria and edge cases pass
 - [ ] PO: accepted
 - [ ] Lead: checks rerun, branch pushed, pull request opened
@@ -311,10 +311,26 @@ permanent errors, and the attempts in the migration.
 
 ## SA review
 (SA)
-- Commit reviewed:
-- Required changes and result:
-- Optional remarks left open:
-- For the owner to look at:
+- **Commit reviewed:** the code up to `7ac8780e9ad864117797b3a920c4678b13aa4b62`, and the story and status commits after it up to `0407e4d`. **Approved.**
+- **Checked by the SA,** on a copy with its own PostgreSQL 18: all backend tests pass with `-race`; `go vet`, `gofmt`, the blank-line check and the docs validator are clean. Read line by line: the migration, all
+  files of `platform/jobs`, the proxy and the changed tests. Two trials with the real code:
+  - Two servers with renewals due just as the lease ends (EC13, EC29): 395 runs in 20 s, and none started while the handler before it was still valid.
+  - Database silent for 45 s with the real times: the runner had at most 8 of the 10 connections, 6 of them still connecting. Afterwards the next job was taken after 2 s with busy workers and after 5 s with idle ones, and both
+    results from the outage were recorded.
+- **Required changes and result:** none.
+- **Migration `00002`:** correct, and may be released as it is. Both new columns have defaults, so a server of S-007 can go on adding and running jobs beside it. Waiting jobs are due at once, a running one is taken over as attempt 2,
+  finished ones stay as they are. goose runs the file in one transaction. It waits for open transactions that have added a job, and holds up new ones for that time.
+- **Dev's differences from the design:** all accepted. The waits as plain constants, the proxy that loses chosen answers and the extra files are simpler or clearer than the design. Exit code 1 when the lease and the limit have both ended is on the safe side.
+- **The four rules that no test finds:** accepted without a test. Read in the code:
+  - The check of the lease before a renewal and `pool.Reset` only after a time limit change nothing that is stored.
+  - The lease end is taken before the query in both places (`queue.go`, `claim` and `renew`). A test would need to measure the time of one query.
+  - The handler's context is cancelled only after the recording, which only keeps an S-007 test meaningful.
+- **The load test failure without a proven cause** (`TestResultIsSavedWhenTheLimitComesMeanwhile`, 1 of 48): accepted. I found no order of events in the code that loses this result, except a recording that takes longer than its 2 s.
+  After that the design applies as planned: exit code 1, and the job is taken over. The longer limit in this test is right, because it tests the order of events, not the 2 s.
+- **Optional remarks left open:**
+  - The backend tests use up to 77 of PostgreSQL's 100 connections with 16 cores. On a computer with many more cores, limit them with `go test -parallel`.
+  - `claim_test.go` has 651 lines. Move its helpers to `fixture_test.go` the next time it changes.
+- **For the owner to look at:** the migration `00002_retry_and_recovery.sql`, which cannot be edited after the merge; the 3 attempts and the waits of 30 seconds and 5 minutes; and the rule at `Handle` that every handler must be safe to repeat.
 
 ## Test results
 (QA)
@@ -344,3 +360,4 @@ permanent errors, and the attempts in the migration.
 - Dev to SA, before the build: the design fits the code; five small questions on test times, log lines of a lost claim, recording at the stop limit, the exit code and errors whose own methods crash.
 - SA to Dev: all five recommendations accepted, the approach confirmed. Changed: what the log shows for a lost claim, recording at the stop limit, errors whose own methods crash (EC5), and one more risk.
 - Build, Dev: T1 to T5 done in 13 commits. Load tests found unreliable tests, corrected. One failure in 48 has no proven cause and did not come back.
+- SA review: approved without required changes. All differences from the design and the four untested rules are accepted; EC15, EC22, EC24 and EC25 stay for QA on the built server.
