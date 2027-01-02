@@ -8,7 +8,7 @@ x-dseller-state: building
 x-dseller-epic: E01
 x-dseller-depends-on: [S-007]
 x-dseller-branch: "story/s-008-job-retry-and-recovery"
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T01:45:14Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T04:21:37Z" }
 ---
 
 # S-008: jobs survive errors and restarts
@@ -18,7 +18,7 @@ generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T01:45:14Z" }
 - [x] SA: design and edge cases written
 - [x] PO and SA agreed
 - [x] Dev: analysed, questions answered, approach confirmed by SA
-- [ ] Dev: implemented, checks pass
+- [x] Dev: implemented, checks pass
 - [ ] SA: one full code review done, required changes fixed, approved
 - [ ] QA: all criteria and edge cases pass
 - [ ] PO: accepted
@@ -225,11 +225,11 @@ cannot be recorded; leaving jobs of unknown types to other servers (they would w
 - A `waiting` job with 3 attempts would never be taken. This can only happen if someone lowers the limit, or resets a job by hand without `attempt = 0`. Say so at the constant.
 
 ### Tasks
-- [ ] T1: move the SQL of the runner to `queue.go`, without a change in behaviour; the remark on `TestCloseClosesTheConnections` in a commit of its own
-- [ ] T2: migration `00002`, attempts, waits and `Permanent` (AC1 to AC4, AC11)
-- [ ] T3: lease, renewal, lost claims, results that arrive in time, taking over, the interrupted last attempt, and `pool.Reset` for claims and renewals (AC5 to AC7, AC9)
-- [ ] T4: recording again, with `pool.Reset` (AC10)
-- [ ] T5: the rule for handlers, architecture, decision 0012, log (AC8)
+- [x] T1: move the SQL of the runner to `queue.go`, without a change in behaviour; the remark on `TestCloseClosesTheConnections` in a commit of its own
+- [x] T2: migration `00002`, attempts, waits and `Permanent` (AC1 to AC4, AC11)
+- [x] T3: lease, renewal, lost claims, results that arrive in time, taking over, the interrupted last attempt, and `pool.Reset` for claims and renewals (AC5 to AC7, AC9)
+- [x] T4: recording again, with `pool.Reset` (AC10)
+- [x] T5: the rule for handlers, architecture, decision 0012, log (AC8)
 
 In T2 the claim takes only waiting jobs. T3 adds the running ones together with the renewal, so no commit takes over a job that is still alive.
 
@@ -268,7 +268,46 @@ In T2 the claim takes only waiting jobs. T3 adds the running ones together with 
 - EC29: a renewal hangs when the lease ends: the handler is cancelled at the end of the lease, not when the renewal gives up.
 
 ## Implementation notes
-(Dev)
+
+**What changed**
+- T1 to T5 are built as designed, in `platform/jobs`: `queue.go` (all queries), `claim.go` (waiting for the handler and renewing), `record.go` (recording again),
+  `times.go` (all times) and migration `00002`. `cmd/server` did not change, except one test.
+- Test helpers: `dbtest.Proxy` has `SilenceOpenConnections` (EC25) and `LoseAnswersTo`. The second loses the answers only to queries with a given text, so a test can save a claim
+  and lose exactly its answer.
+- There are more commits than the eight agreed. The load test found weak places in the tests, and existing commits are not rewritten.
+
+**Details the design left open**
+- The waits of 30 s and 5 min and the 3 attempts stay plain constants. No test needs to change them, because tests change `due_at`.
+- A renewal that the stop cuts off is not logged as a failed renewal.
+- If the lease and the limit of the stop have both ended when the tries to record end, the exit code is 1.
+- The context of a handler stays open until its result is recorded, so a goroutine that it leaves behind can go on for up to a minute.
+
+**How to run it:** `pnpm dev`, in a [Compose project of its own](../../development/local-environment.md#migrations) until the story is accepted.
+
+**Broken on purpose, one at a time in a copy, and seen to fail:** `attempt` and `state` in renewing and in recording, the renewal, cancelling and waiting after a lost claim,
+`attempt < 3`, step 1, the check between the steps, the lease end as limit of a renewal, the note when the handler ended (always true, only after a normal return, or taken by the worker),
+the last look for a result, `pool.Reset`, recording again, its end with the lease, its exit code, taking running jobs, the order, the waits, the `recover` around the mark,
+permanent errors, and the attempts in the migration.
+
+**Broken on purpose, and no test fails**
+- The check of the lease before a renewal: without it the renewal has no time left and fails anyway.
+- Taking the lease end after the answer instead of before the query: the difference is only the time of one query.
+- `pool.Reset` after every error, not only after a time limit: it costs only new connections.
+- Cancelling the handler's context before the recording.
+
+**Checks**
+- Load test as in the brief (48 runs, 12 at a time, `-race`, `GOMAXPROCS=1`): `jobs`, `database` and `cmd/server` 48 of 48 each at the end. Before that, `jobs` had 4, 11 and 1 failures and `database` 45:
+  - `database`: one test kept the connections of five rounds open, and twelve runs needed more than PostgreSQL's 100. This was already so in S-007.
+  - `jobs`: tests read from a dead connection or a channel without a limit, or gave a claim only 1 second. All were mistakes in the tests.
+  - `TestResultIsSavedWhenTheLimitComesMeanwhile` failed once. The likely cause is a disk that answered later than the 2 seconds of a recording. 1,440 further runs did not repeat it. It now has 20 seconds.
+- `-count=10` without load passed for the three packages.
+- Backend tests, whole run: 30 s before, 34 to 35 s now. They use up to 77 of PostgreSQL's 100 connections on a computer with 16 cores.
+- With the real program: a database of S-007 with a row in every state, a second start, a job of an unknown type through all three attempts, and a stop with exit code 0.
+
+**For QA**
+- Not tried: a real kill, `docker pause` (EC22), a handler that ends the server (EC24), GitHub Actions, `pnpm dev` with the web app, and outages with the real times (EC15, EC25).
+- EC13, a renewal at the same moment as a claim by another server, has no test of its own. The SA tried it 1,000 times with the prototype.
+- While the database is silent, new connections hang for up to 10 s and count towards the 10 of the pool. With the real times I expect at most about six at once; please look at it in EC15.
 
 ## SA review
 (SA)
