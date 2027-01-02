@@ -4,11 +4,11 @@ title: "S-008: jobs survive errors and restarts"
 description: A background job is tried again after a temporary error and is not lost when the server stops.
 tags: [delivery, e01]
 status: draft
-x-dseller-state: testing
+x-dseller-state: done
 x-dseller-epic: E01
 x-dseller-depends-on: [S-007]
 x-dseller-branch: "story/s-008-job-retry-and-recovery"
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T05:51:40Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T05:59:03Z" }
 ---
 
 # S-008: jobs survive errors and restarts
@@ -21,9 +21,9 @@ generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T05:51:40Z" }
 - [x] Dev: implemented, checks pass
 - [x] SA: one full code review done, required changes fixed, approved
 - [x] QA: all criteria and edge cases pass
-- [ ] PO: accepted
-- [ ] Lead: checks rerun, branch pushed, pull request opened
-- [ ] CI passed
+- [x] PO: accepted
+- [x] Lead: checks rerun, branch pushed, pull request opened
+- [x] CI passed
 
 ## Goal
 A short database or storage problem, a deployment or a crash does not lose a seller's import, and a
@@ -327,6 +327,8 @@ permanent errors, and the attempts in the migration.
   - The handler's context is cancelled only after the recording, which only keeps an S-007 test meaningful.
 - **The load test failure without a proven cause** (`TestResultIsSavedWhenTheLimitComesMeanwhile`, 1 of 48): accepted. I found no order of events in the code that loses this result, except a recording that takes longer than its 2 s.
   After that the design applies as planned: exit code 1, and the job is taken over. The longer limit in this test is right, because it tests the order of events, not the 2 s.
+- **QA's test commit `b5ee52f`:** read and approved. The rounds cannot disturb each other, because each runner has stopped taking jobs before the next round. The case "end of the lease" stays at one round: if its last look
+  for a result were missing, the result would still be recorded, with only a wrong line `claim lost`.
 - **Optional remarks left open:**
   - The backend tests use up to 77 of PostgreSQL's 100 connections with 16 cores. On a computer with many more cores, limit them with `go test -parallel`.
   - `claim_test.go` has 651 lines. Move its helpers to `fixture_test.go` the next time it changes.
@@ -411,6 +413,16 @@ A proxy made the database silent, closed or unable to answer. A trigger recorded
 
 None.
 
+## PO acceptance
+**Accepted.** QA's results give evidence for each of AC1 to AC11: AC8 by reading the two texts, the others measured on the built server with the real times. The PO read the results and the texts of AC8, and ran no tests.
+
+- **Limit of 90 seconds:** the longest times were 55 s after a kill (AC5), 61 s after the end of the shutdown time (AC7) and 9.5 s after the database was back (AC10).
+- **Remark 1, a healthy job fails beside a crashing one: accepted.** It needs three crashes of the server during the same job. Errors and ordinary panics of a handler do not end the server. What does is a mistake in
+  a handler, such as a panic in a goroutine of its own, or running out of memory. The job is not lost without a trace: it is recorded as `failed`, "interrupted". E12 and E17 must lower the risk; see the
+  [notes for later epics](../planning/E01.md#notes-for-later-epics).
+- **Remark 2, S-007 and S-008 side by side: accepted as a rule for releases.** No server of the S-007 version may still run when the first real job type is released. The order of the stories ensures this, because job types start with E12.
+- **Not tested, and accepted:** a deployment outside Docker Desktop, which belongs to E17, and a jump of the database's clock.
+
 ## Discussion
 
 - Round 1, SA to PO: set recovery to 90 seconds; asked for changes to AC6 and AC7 and a new AC9 for a job interrupted on its last attempt.
@@ -429,3 +441,4 @@ None.
 - Build, Dev: T1 to T5 done in 13 commits. Load tests found unreliable tests, corrected. One failure in 48 has no proven cause and did not come back.
 - SA review: approved without required changes. All differences from the design and the four untested rules are accepted; EC15, EC22, EC24 and EC25 stay for QA on the built server.
 - QA: pass, without bugs; one test corrected. Every criterion and edge case was tried on the built server with the real times, or is covered by a test.
+- Acceptance, PO: accepted, with both of QA's remarks. From now on migration `00002` may run in the owner's local database, so any later change to it needs a new migration file.

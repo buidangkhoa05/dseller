@@ -4,7 +4,7 @@ title: Delivery status
 description: What the agent team is doing now, the story board, and what waits for the owner.
 tags: [delivery, status]
 status: stable
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T05:53:01Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T05:59:03Z" }
 ---
 
 # Delivery status
@@ -15,8 +15,8 @@ results and discussion. See [how the team works](../decisions/0010-agent-deliver
 ## Now
 
 - **Active story:** [S-008](./stories/S-008-job-retry-and-recovery.md) on branch `story/s-008-job-retry-and-recovery`
-- **Step:** The SA looks at one corrected test, then the PO checks the evidence.
-- **Next:** The lead repeats the checks and finishes the pull request.
+- **Step:** S-008 is done; the next story starts
+- **Next:** the SA designs the next story
 
 ## Board
 
@@ -29,7 +29,7 @@ results and discussion. See [how the team works](../decisions/0010-agent-deliver
 | [S-005: the web app calls the API](./stories/S-005-web-calls-api.md) | E01 | done | S-003, S-004 | [pull request 7](https://github.com/buidangkhoa05/dseller/pull/7) |
 | [S-006: module rules are checked automatically](./stories/S-006-module-import-check.md) | E01 | done | - | [pull request 8](https://github.com/buidangkhoa05/dseller/pull/8) |
 | [S-007: migrations at startup and background jobs](./stories/S-007-startup-migrations-and-jobs.md) | E01 | done | - | [pull request 9](https://github.com/buidangkhoa05/dseller/pull/9) |
-| [S-008: jobs survive errors and restarts](./stories/S-008-job-retry-and-recovery.md) | E01 | testing | S-007 | |
+| [S-008: jobs survive errors and restarts](./stories/S-008-job-retry-and-recovery.md) | E01 | done | S-007 | [pull request 10](https://github.com/buidangkhoa05/dseller/pull/10) |
 | [S-009: the backend stores files in object storage](./stories/S-009-object-storage-adapter.md) | E01 | draft | - | |
 | [S-010: unsafe or oversized images are refused](./stories/S-010-image-upload-limits.md) | E01 | draft | S-009 | |
 | [S-011: two worktrees run side by side](./stories/S-011-parallel-worktrees.md) | E01 | draft | S-005, S-009 | |
@@ -44,6 +44,7 @@ results and discussion. See [how the team works](../decisions/0010-agent-deliver
 - Review and merge [pull request 7](https://github.com/buidangkhoa05/dseller/pull/7) (S-005) after pull request 6.
 - Review and merge [pull request 8](https://github.com/buidangkhoa05/dseller/pull/8) (S-006) after pull request 7.
 - Review and merge [pull request 9](https://github.com/buidangkhoa05/dseller/pull/9) (S-007) after pull request 8.
+- Review and merge [pull request 10](https://github.com/buidangkhoa05/dseller/pull/10) (S-008) after pull request 9.
 - Before the first pilot shop: listen to the home page with a real screen reader and try Firefox. The agents could test neither.
 - Recommended: enable the ruleset for `main` and require the `quality` check. Today GitHub still allows merging
   when it fails.
@@ -55,6 +56,7 @@ The plan lists the known
 
 Newest first, one line per step.
 
+- 2027-01-02T05:59:03Z: S-008 done: QA passed it, the PO accepted it and [pull request 10](https://github.com/buidangkhoa05/dseller/pull/10) is ready for review
 - 2027-01-02T05:53:01Z: S-008: QA passed all criteria and edge cases, no bugs
 - 2027-01-02T04:47:26Z: S-008: the SA approved the code without changes; QA tests
 - 2027-01-02T04:41:18Z: S-008: Dev built T1 to T5; the SA reviews
