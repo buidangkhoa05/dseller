@@ -85,6 +85,7 @@ func TestEachJobRunsOnceWithTwoRunners(t *testing.T) {
 }
 
 func TestJobInAnOpenTransactionWaitsForTheCommit(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	pool := newDatabase(t)
 	tx, err := pool.Begin(ctx)
@@ -299,6 +300,8 @@ func openSlowPool(
 }
 
 func TestStopRecordsTheRealResult(t *testing.T) {
+	t.Parallel()
+
 	tests := map[string]struct {
 		result error
 		state  string
@@ -309,6 +312,7 @@ func TestStopRecordsTheRealResult(t *testing.T) {
 
 	for name, test := range tests {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			pool := newDatabase(t)
 			held := newHeldJob()
 			requestStop := startStoppableRunner(t, pool, held.respectContext)

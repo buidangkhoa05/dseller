@@ -59,6 +59,8 @@ type explosiveData struct{}
 func (*explosiveData) UnmarshalJSON([]byte) error { panic("cannot read this") }
 
 func TestFailedJobsAreTriedAgainAndTheNextOneRuns(t *testing.T) {
+	t.Parallel()
+
 	tests := map[string]struct {
 		handle func(context.Context, string) error
 		want   string
@@ -127,6 +129,7 @@ func TestFailedJobsAreTriedAgainAndTheNextOneRuns(t *testing.T) {
 
 	for name, test := range tests {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			pool := newDatabase(t)
 			addJob := func() int64 { return mustAdd(t, pool, simpleJob, "data") }
 
