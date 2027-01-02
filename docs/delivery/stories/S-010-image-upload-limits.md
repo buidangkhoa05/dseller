@@ -4,11 +4,11 @@ title: "S-010: unsafe or oversized images are refused"
 description: Only real JPEG and PNG images within safe limits reach storage, and each refusal has a clear reason.
 tags: [delivery, e01]
 status: draft
-x-dseller-state: review
+x-dseller-state: testing
 x-dseller-epic: E01
 x-dseller-depends-on: [S-009]
 x-dseller-branch: "story/s-010-image-upload-limits"
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T10:27:03Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T10:28:59Z" }
 ---
 
 # S-010: unsafe or oversized images are refused
@@ -182,6 +182,7 @@ Only step 5 is inside the turn, so a slow sender or slow storage never holds one
 Go's memory limit keeps the whole server process near **2,200,000,000 bytes (2.2 GB)**, and each process gets **2.5 GB**. The rest is for memory that Go does not count and for short peaks.
 
 - `cmd/server` calls `debug.SetMemoryLimit` when it starts, unless a limit is already set through the variable `GOMEMLIMIT`. So nobody can forget it when deploying, and hosting can still change it.
+  `GOMEMLIMIT=off` does not switch it off, because Go reports that like no limit. A very high value does, such as `1TiB`.
 - **Why a limit for the process (B1).** `runtime.GC()` frees memory, but Go keeps it, and it may not fit the next image. And other uploads leave garbage while an image is decoded, which Go collects late because it lets the memory double first.
   Near the limit Go collects earlier and gives free memory back to the system.
 - **It is a target, not a wall.** What is really in use can go over it: two of the worst images (1.9 GB) and more than about 20 uploads of 10 MB. Go then spends more time on collecting, and the process grows.
@@ -385,6 +386,12 @@ Not applicable: Vietnamese file names, because the function takes no name; acces
 **After QA's first round, B1:** a design gap, not a mistake in the code. The design compared only repeated, equal images, and forgot what other uploads leave behind. The fix is T6: a memory limit for the process, see [Memory](#memory).
 `runtime.GC()` and the package stay as they are.
 
+**T6 approved** on 2027-01-02, by reading only the three new commits `61cf14e`, `3228c01` and `3a89be1`. Nothing is required.
+- `run` sets the limit as its first step and keeps one that is already set. The tests cover both and a started server, restore the old limit, and do not run in parallel with others.
+- Both optional remarks from above are done. They only rename a variable and make one test stricter, so the images package behaves as before.
+- The comments, the architecture page and the log match the code, also for `GOMEMLIMIT=off`.
+- **Still open:** the memory itself (AC13, EC19, EC38, EC41), and EC16 and EC30 with the limit. QA measures them.
+
 ## Test results
 (QA)
 
@@ -479,3 +486,4 @@ Not applicable: Vietnamese file names, because the function takes no name; acces
 - Test round 1, SA to Dev, QA and PO: B1 is a design gap, and its cause is proven: Go keeps freed memory. The server process gets a memory limit of 2.2 GB (T6). The 2.5 GB for each process stay. EC19 now has the same limit of 2.5 GB, and EC41 is new.
 - Test round 1, PO to SA and QA: both points agreed. The memory limit at the server start is in the scope. 2.5 GB for each process is what the PO agreed to before the build; the 2.2 GB of EC19 was a mark in the design for the images alone.
   The change does not turn B1 into a pass: EC38 had 2.5 GB from the start, and the code of round 1 failed it. The new AC13 fixes the 2.5 GB as a criterion. The failed results of round 1 stay on record.
+- Test round 1, SA to Dev and QA: T6 approved without changes. QA measures AC13, EC16, EC19, EC30, EC38 and EC41 with the limit.
