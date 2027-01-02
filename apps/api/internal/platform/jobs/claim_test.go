@@ -437,16 +437,21 @@ func TestResultThatArrivesDuringARenewalIsRecorded(t *testing.T) {
 	t.Parallel()
 
 	tests := map[string]struct {
-		times jobs.Times
-		wait  func(t *testing.T, runner *jobs.Runner) // until the renewal has given up
+		times  jobs.Times
+		wait   func(t *testing.T, runner *jobs.Runner) // until the renewal has given up
+		rounds int
 	}{
+		// The worker sees the result and the limit together, and Go picks one at random. So one
+		// round often misses a result that gets lost.
 		"limit of the stop": {
-			times: jobs.Times{RenewInterval: often, RenewLimit: never},
-			wait:  func(_ *testing.T, runner *jobs.Runner) { go func() { _ = runner.Stop(ended()) }() },
+			times:  jobs.Times{RenewInterval: often, RenewLimit: never},
+			wait:   func(_ *testing.T, runner *jobs.Runner) { go func() { _ = runner.Stop(ended()) }() },
+			rounds: 8,
 		},
 		"end of the lease": {
-			times: jobs.Times{Lease: longLease, RenewInterval: often, RenewLimit: never},
-			wait:  func(*testing.T, *jobs.Runner) {},
+			times:  jobs.Times{Lease: longLease, RenewInterval: often, RenewLimit: never},
+			wait:   func(*testing.T, *jobs.Runner) {},
+			rounds: 1,
 		},
 	}
 
@@ -454,34 +459,44 @@ func TestResultThatArrivesDuringARenewalIsRecorded(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			pool := newDatabase(t)
-			held := newHeldJob()
-			returned := make(chan struct{})
-			handlers := handlersFor(func(ctx context.Context, data string) error {
-				defer close(returned)
-				return held.ignoreContext(ctx, data)
-			})
 
-			occupy := keepOneWorkerBusy(t, handlers)
-			runner, logs := startRunnerWith(t, pool, handlers, test.times)
-			occupy(pool)
-			id := mustAdd(t, pool, simpleJob, "data")
-			receive(t, held.started)
-
-			unlock := lockJob(t, pool, id)
-			dbtest.WaitFor(t, "the renewal to wait", func() bool { return countWaitingForLock(t, pool) == 1 })
-			held.finish <- nil
-			receive(t, returned)
-
-			test.wait(t, runner)
-			waitForLineOf(t, logs, "job", id)
-			unlock()
-
-			waitForAttempt(t, pool, id, "succeeded", 1)
-
-			if lines := linesOf(t, logs, "claim lost", id); len(lines) != 0 {
-				t.Errorf("got %v, want no line about a lost claim", lines)
+			for range test.rounds {
+				requireResultDuringARenewal(t, pool, test.times, test.wait)
 			}
 		})
+	}
+}
+
+func requireResultDuringARenewal(
+	t *testing.T, pool *pgxpool.Pool, times jobs.Times, wait func(*testing.T, *jobs.Runner),
+) {
+	t.Helper()
+	held := newHeldJob()
+	returned := make(chan struct{})
+	handlers := handlersFor(func(ctx context.Context, data string) error {
+		defer close(returned)
+		return held.ignoreContext(ctx, data)
+	})
+
+	occupy := keepOneWorkerBusy(t, handlers)
+	runner, logs := startRunnerWith(t, pool, handlers, times)
+	occupy(pool)
+	id := mustAdd(t, pool, simpleJob, "data")
+	receive(t, held.started)
+
+	unlock := lockJob(t, pool, id)
+	dbtest.WaitFor(t, "the renewal to wait", func() bool { return countWaitingForLock(t, pool) == 1 })
+	held.finish <- nil
+	receive(t, returned)
+
+	wait(t, runner)
+	waitForLineOf(t, logs, "job", id)
+	unlock()
+
+	waitForAttempt(t, pool, id, "succeeded", 1)
+
+	if lines := linesOf(t, logs, "claim lost", id); len(lines) != 0 {
+		t.Errorf("got %v, want no line about a lost claim", lines)
 	}
 }
 
