@@ -4,7 +4,7 @@ title: Delivery status
 description: What the agent team is doing now, the story board, and what waits for the owner.
 tags: [delivery, status]
 status: stable
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T08:27:21Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T08:41:03Z" }
 ---
 
 # Delivery status
@@ -15,8 +15,8 @@ results and discussion. See [how the team works](../decisions/0010-agent-deliver
 ## Now
 
 - **Active story:** [S-010](./stories/S-010-image-upload-limits.md) on branch `story/s-010-image-upload-limits`
-- **Step:** QA checks the design of S-010 on paper.
-- **Next:** The SA settles the open points, then Dev analyses the story.
+- **Step:** The SA settles four gaps that QA found in the design of S-010.
+- **Next:** The PO confirms two details, then Dev analyses the story.
 
 ## Board
 
@@ -56,6 +56,7 @@ The plan lists the known
 
 Newest first, one line per step.
 
+- 2027-01-02T08:41:03Z: S-010: QA found four gaps in the design and added EC23 to EC40
 - 2027-01-02T08:27:21Z: S-010: the PO agreed to the design and added AC12, a time limit for decoding
 - 2027-01-02T08:25:41Z: S-010: the SA wrote the design, tasks and edge cases
 - 2027-01-02T08:12:37Z: S-010: branch created; the SA designs

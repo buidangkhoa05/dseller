@@ -8,7 +8,7 @@ x-dseller-state: draft
 x-dseller-epic: E01
 x-dseller-depends-on: [S-009]
 x-dseller-branch: "story/s-010-image-upload-limits"
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T08:27:21Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T08:41:03Z" }
 ---
 
 # S-010: unsafe or oversized images are refused
@@ -233,6 +233,40 @@ Saving:
 - EC21: storage fails: `ErrStorage`, the cause can still be found, no `Refusal`, and an empty `Image`. Cancelled during the save: also no key, and `context.Canceled` can be found.
 - EC22: the same image twice, also at the same time, gives two keys of the form `catalog/images/<26 of a-z, 2-7>`. The stored bytes are the same as those sent.
 
+Added by QA before the build. Numbers marked "measured" come from QA's trial of this design, outside the repository.
+
+Two answers that could both be right:
+- EC23: the first step that fails decides. Over 10 MB of text, GIF or anything else is `image_too_large`. A 12-bit or lossless JPEG and a PNG with an unknown colour depth are `image_type_not_supported`,
+  also with more than 40 million pixels. A PNG with a wrong header checksum is `image_damaged`, whatever size it claims.
+- EC24: a JPEG of 65535 x 65535 that ends directly after its size is `image_too_many_pixels` only if it has a JFIF header. Without one, Go reads on to the start of the pixel data and the result is `image_damaged`. So the
+  JPEG in EC7 has a start of scan. A PNG of 2^30 x 2^30, exactly 2^60 pixels, is already `image_type_not_supported`; one row less is `image_too_many_pixels`.
+- EC25: a refused file (empty, wrong type, too many pixels) gives its refusal at once while both turns are taken, and also when the context has ended.
+
+Readers:
+- EC26: a complete, valid image whose reader gives an error together with the last bytes, or after them, is a failed read. So is `io.ErrUnexpectedEOF`, which Go gives for a broken HTTP upload: it is never `image_damaged`.
+  `io.EOF` together with the last bytes, and reads of 0 bytes without an error, are normal.
+- EC27: 10,000,001 bytes are `image_too_large`, also when an error comes with the last of them (AC2), and without waiting when the sender then stops sending.
+- EC28: a reader that hangs or panics holds no turn: two others are decoded meanwhile.
+
+Headers and content:
+- EC29: a JPEG with an EXIF rotation, and one whose EXIF has a preview image of another size, give the width and height of the main image, not rotated.
+
+Time limit and turns:
+- EC30: **a JPEG whose scans refine all coefficients** (40 million pixels, 4 colours, 328 KB) ends no more than 3 s after the limit, with one CPU per image, two at once, and also when the limit comes just after the last read.
+  Measured: 4.4 s late if the decoder reads 4096 bytes at a time, 1.6 s if it gets at most 512.
+- EC31: the 15 seconds do not include the wait: an image that waited longer than the limit is still decoded and stored. A test also fixes the real values, 15 seconds and two turns.
+- EC32: a valid image whose decoding ends without an error, but after the limit or after cancelling, is not stored and gives the error of EC16 or EC15.
+- EC33: when the caller's own deadline comes before the 15 seconds, `context.DeadlineExceeded` can be found, and it is neither a `Refusal` nor `ErrStorage`. A caller that must know whose limit it was checks its own context.
+- EC34: a turn becomes free at the same moment as a waiting request is cancelled, many times with `-race`: afterwards two images can still be decoded at once.
+- EC35: two `Uploader`s do not share turns, as two servers do not. Both can save to the same bucket, with different keys.
+- EC36: a panic in `Save` reaches the caller and blocks nothing. A time limit of storage itself gives `ErrStorage`, with `context.DeadlineExceeded` also found.
+
+Tests and memory:
+- EC37: one test compares a refusal, a failed read, a storage failure and the time limit: each is recognised as itself and as none of the others (AC11, AC12).
+- EC38: the worst images of EC19 with 20 more uploads of 10 MB waiting stay below 2.5 GB, the memory planned for the server (QA, in a container of its own). Measured: 2.25 GB (2,254,464 KiB); without waiting uploads 1.9 GB.
+- EC39: the repository gets no photo, and no image file with EXIF or a place. Tests do not compare the exact bytes that Go's encoders make, which can change with a new Go version.
+- EC40: with `-race` on 2 CPUs the new package adds at most 30 s to `pnpm test`, and a test that hangs fails by itself long before Go's 10 minutes.
+
 Not applicable: Vietnamese file names, because the function takes no name; access to another shop's images, because there is no shop before E11.
 
 ## Implementation notes
@@ -265,3 +299,5 @@ Not applicable: Vietnamese file names, because the function takes no name; acces
 - Design round 1, SA to PO: the scope holds. A 200 KB JPEG can keep the server busy for 49 seconds, so the SA proposes AC12, a time limit of 15 seconds for decoding, and more exact wording for AC6, AC10 and AC11.
 - Design round 1, PO to SA: agreed, all four proposals and the known limits accepted. AC12 also says that nothing is stored and how late the stop may be. AC1 names the missing
   EXIF rotation, AC6 the PNG of EC8, and AC7 that saving comes after all checks. The memory needed is now a condition for the first server that accepts uploads.
+- Design round 1, QA to SA and PO: EC23 to EC40 added. Settle before the build: EC30 (with the designed reader the stop comes 4.4 s late, AC12 allows 3), EC27 (too large or failed read), EC7 with EC24 (which code a JPEG without pixel
+  data gives), and EC21 (cancelled during the save: `ErrStorage` or not).
