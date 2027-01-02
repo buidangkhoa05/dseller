@@ -4,7 +4,7 @@ title: "S-009: the backend stores files in object storage"
 description: The backend can save, read and delete files in the private image bucket, tested against the real storage server.
 tags: [delivery, e01]
 status: draft
-x-dseller-state: building
+x-dseller-state: review
 x-dseller-epic: E01
 x-dseller-depends-on: []
 x-dseller-branch: "story/s-009-object-storage-adapter"
@@ -322,3 +322,4 @@ for reads) and got tests. Now each one makes a test fail. Removing the 30 s limi
 - Design, QA to SA and PO: the changed text is confirmed, and EC21, EC22, EC32 and EC36 are settled. Nothing blocks the build.
 - Build round 1, Dev to SA: `Read` could return a shortened file when an answer states no length; five smaller questions on structure.
 - Build round 1, SA to Dev: all six proposals accepted, approach confirmed. `Read` refuses an answer without a stated length; the pinned storage server always stated it, also for 0 bytes. EC8, EC16 and EC24 say so.
+- Build round 2, Dev to SA: T1 to T5 built. Two runs of `pnpm test` at once fail in `jobs` with too many PostgreSQL connections, also with the code before S-009; the SA decides (AC7).

@@ -4,7 +4,7 @@ title: Delivery status
 description: What the agent team is doing now, the story board, and what waits for the owner.
 tags: [delivery, status]
 status: stable
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T06:34:16Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T07:20:59Z" }
 ---
 
 # Delivery status
@@ -15,8 +15,8 @@ results and discussion. See [how the team works](../decisions/0010-agent-deliver
 ## Now
 
 - **Active story:** [S-009](./stories/S-009-object-storage-adapter.md) on branch `story/s-009-object-storage-adapter`
-- **Step:** Dev builds S-009 (tasks T1 to T5).
-- **Next:** The SA reviews the code.
+- **Step:** The SA reviews the code of S-009 and decides how two test runs at once can work.
+- **Next:** Dev makes the required changes, then the draft pull request, CI and QA.
 
 ## Board
 
@@ -30,7 +30,7 @@ results and discussion. See [how the team works](../decisions/0010-agent-deliver
 | [S-006: module rules are checked automatically](./stories/S-006-module-import-check.md) | E01 | done | - | [pull request 8](https://github.com/buidangkhoa05/dseller/pull/8) |
 | [S-007: migrations at startup and background jobs](./stories/S-007-startup-migrations-and-jobs.md) | E01 | done | - | [pull request 9](https://github.com/buidangkhoa05/dseller/pull/9) |
 | [S-008: jobs survive errors and restarts](./stories/S-008-job-retry-and-recovery.md) | E01 | done | S-007 | [pull request 10](https://github.com/buidangkhoa05/dseller/pull/10) |
-| [S-009: the backend stores files in object storage](./stories/S-009-object-storage-adapter.md) | E01 | building | - | |
+| [S-009: the backend stores files in object storage](./stories/S-009-object-storage-adapter.md) | E01 | review | - | |
 | [S-010: unsafe or oversized images are refused](./stories/S-010-image-upload-limits.md) | E01 | draft | S-009 | |
 | [S-011: two worktrees run side by side](./stories/S-011-parallel-worktrees.md) | E01 | draft | S-005, S-009 | |
 
@@ -55,6 +55,7 @@ The plan lists the known
 
 Newest first, one line per step.
 
+- 2027-01-02T07:20:59Z: S-009: Dev built T1 to T5; two `pnpm test` runs at once still fail for lack of database connections
 - 2027-01-02T06:34:16Z: S-009: the SA confirmed Dev's approach; Dev builds
 - 2027-01-02T06:31:49Z: S-009: Dev found one gap in the design (shortened files) and proposed an approach
 - 2027-01-02T06:27:51Z: S-009: PO, SA and QA agree on the design; Dev analyses
