@@ -8,7 +8,7 @@ x-dseller-state: draft
 x-dseller-epic: E01
 x-dseller-depends-on: [S-005, S-009]
 x-dseller-branch: "story/s-011-parallel-worktrees"
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T11:21:43Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T11:26:18Z" }
 ---
 
 # S-011: two worktrees run side by side
@@ -16,7 +16,7 @@ generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T11:21:43Z" }
 ## Progress
 - [x] PO: goal, scope and criteria written
 - [x] SA: design and edge cases written
-- [ ] PO and SA agreed
+- [x] PO and SA agreed
 - [ ] Dev: analysed, questions answered, approach confirmed by SA
 - [ ] Dev: implemented, checks pass
 - [ ] SA: one full code review done, required changes fixed, approved
@@ -66,7 +66,7 @@ automatically, CI changes, production ports.
   command. They do not create, change, start or stop any container before that. The main checkout and CI need no set-up.
 
 ## Technical design
-One git-ignored file, `.env` in the root of the worktree, holds four settings. `pnpm worktree:setup` writes it. Without the file everything works as today.
+One git-ignored file, `.env` in the root of the worktree, holds four settings. `pnpm worktree:setup` writes it. In the main checkout and in a clone, everything works as today without the file.
 
 ```
 DSELLER_WORKTREE=1
@@ -85,7 +85,9 @@ API_URL=http://127.0.0.1:18080
 | Storage, console | 9000, 9001 | 19000, 19001 | 29000, 29001 |
 | Browser tests | 3100-3103 | 13100-13103 | 23100-23103 |
 
-Not 5 or more: Windows gives out ports from 49152 itself. On Linux, 3 and 4 are in such a range, too, so a port can rarely be taken by chance.
+**Why 1 to 4:** systems give outgoing connections a port from a range of their own. On Windows it starts at 49152, and Hyper-V normally reserves its ports there, too. Our highest port is 49001, and 5 would be inside.
+On Linux the range is 32768 to 60999, so the ports of 3 and 4 are inside. Only a connection from `127.0.0.1` itself can block one of our ports, not one to the internet. That is rare, and the start then fails with the
+port in the message: start again. The lowest free number comes first, so three agents with the main checkout use only 1 and 2.
 
 **Why this way**
 
@@ -105,25 +107,33 @@ silently getting the old data of a deleted one with the same number. The main ch
 | File | Change |
 |---|---|
 | `scripts/worktree-setup.mjs`, `package.json` | New script `worktree:setup`. Only Node and git, so it also works before `pnpm install` |
+| `scripts/worktree-settings.cjs` | New: loads the root `.env` with `process.loadEnvFile`, ignoring only a missing file (`ENOENT`), and then makes the check below |
+| `package.json`, `apps/api/package.json` | Every script that calls `docker compose`, and the root script `test`, starts with `node <path>/scripts/worktree-settings.cjs && ` |
 | `compose.yaml` | The four published ports become `"127.0.0.1:${DSELLER_WORKTREE:-}8080:8080"` and so on; `S3_PUBLIC_ENDPOINT` the same way. Addresses between containers, such as `DATABASE_URL`, do not change |
-| `apps/web/worktree-settings.cjs` | New: loads the root `.env` with `process.loadEnvFile` and ignores only a missing file (`ENOENT`) |
 | `apps/web/run-next.mjs`, `apps/web/package.json` | New: imports the settings, then `next/dist/bin/next`. `dev` and `start` use it; `build` does not need it |
 | `apps/web/e2e/ports.ts`, `start-api.ts` | `ports.ts` imports the settings, puts the number before the four ports, and exports the container name: `dseller-e2e-api`, or `dseller-e2e-api-1` in worktree 1 |
 | `sonar-project.properties` | Add `scripts` to `sonar.sources` and exclude it from coverage: its test runs it as a program |
-| `docs/development/local-environment.md` | See T4 |
+| `docs/development/local-environment.md` | See T5 |
 
 `src/proxy.ts`, `playwright.config.ts` and the CI workflow do not change. The Go caches stay separate per worktree: sharing needs volumes that exist before the first start. The price is about
 1 GB of disk and one slow first start for each worktree.
 
 **The script** reads the list from `git worktree list --porcelain`, takes the lowest number that no `.env` in those folders uses, writes the file, and prints the addresses and the command that deletes the worktree's data. It never
-changes an existing `.env`: if that file has a number, it prints the same again and succeeds; otherwise it stops with a clear message. It also stops when 1 to 4 are all used. It may run in the main checkout, too, which then has a
+changes an existing `.env`: if that file has a number that no other worktree has, it prints the same again and succeeds. If another worktree has the number, it stops, names that folder, and says to delete `.env` in the
+copied one and run the set-up again there. A file without a number also stops it, with a clear message. It also stops when 1 to 4 are all used. It may run in the main checkout, too, which then has a
 separate project until `.env` is deleted. This replaces the override file for stories with a migration.
+
+**The check (AC9):** in a git worktree, `.git` in the root is a file; in the main checkout and in a clone, as in CI, it is a folder. If it is a file and `DSELLER_WORKTREE` or `COMPOSE_PROJECT_NAME` is missing after loading `.env`,
+`worktree-settings.cjs` prints one line that names `pnpm worktree:setup` and ends with exit code 1. It finds the root from its own place, so it works from `apps/api`, too.
+- `pnpm dev`, `pnpm test:e2e` and `next start` get the check from the scripts of `apps/api`, `run-next.mjs` and `ports.ts`. `ports.ts` is loaded before `start-api.ts` can remove a container.
+- The root script `test` needs its own check: otherwise the web tests run first and hide the message. `pnpm contract:generate` gets it, too, because it also uses Compose.
+- `worktree:setup` must not load this file.
 
 **Settings of the shell win** over the file, in Compose as in Node. So CI and Playwright's own `API_URL` work unchanged.
 
 **Two traps, both tried:**
 - `node --env-file-if-exists` does not work for `next dev`: Next.js passes the option on in `NODE_OPTIONS`, and Node refuses it there.
-- `worktree-settings` must be CommonJS (`.cjs`, `__dirname`, no `require`): Playwright cannot load an `.mjs` file that uses `import.meta`, and ESLint refuses `require`.
+- `worktree-settings` must be CommonJS (`.cjs`, with `__dirname`): Playwright cannot load an `.mjs` file that uses `import.meta`. It is in `scripts/`, because ESLint refuses `require` in `apps/web`.
 
 **Pattern:** none, plain code is enough.
 
@@ -136,29 +146,46 @@ On 2027-01-02, on Windows, with a prototype in a clone outside the repository:
 - Without `.env`, the settings that Compose calculates (`config --hash`) are the same as before the change, so it does not replace containers for it.
 - A taken port: Docker says `Bind for 127.0.0.1:15433 failed: port is already allocated`; `next` stops with the address and port.
 - `docker compose -p <project> down --volumes` deletes containers and data from any folder, also after the worktree is gone. A browser test container left by an interrupted run must be removed first.
+- The check, in a worktree in a folder called `dseller`, with Docker made unreachable: `pnpm dev`, `test`, `test:e2e`, `db:up`, `storage:up`, `db:down`, `contract:generate`, `--filter web start` and `--filter api test` all ended with exit
+  code 1 and the message, and none called Docker. In a clone without `.env`, `pnpm db:up` passed the check. After the set-up, Playwright listed its 156 tests.
+- Deleting data when no container is left works, from another checkout or from any folder. An unknown name deletes nothing. `docker compose ls --all` does not show such a project; `docker volume ls` does.
+- **An empty name is dangerous:** `docker compose -p "" down --volumes` uses the project of the current folder and would delete its data. With `-p "dseller-"` nothing is deleted. `-p` without a value is an error.
+  Outside every checkout, a missing or empty name gives "no configuration file provided".
+- On Windows, all ports of 1 to 4 were free. In a Linux container, a connection from `127.0.0.1` blocked its port for a server there, and a connection from another address did not.
 
 Not tried: `pnpm dev` as one command with the final files (its two parts ran one after the other), the finished set-up script (the trial one had no repeat or message handling), three worktrees, `pnpm test`, two test runs at the same time, CI, macOS and Linux.
 
 ### Tests
 - **Automated,** in `apps/web/checks/`, so CI runs them without a change:
-  - `worktree-setup.test.ts` runs the script in a temporary git repository with real worktrees: EC1 to EC5, and that git ignores the file.
+  - `worktree-setup.test.ts` runs the script in a temporary git repository with real worktrees: EC1 to EC5, EC11, and that git ignores the file.
+  - `worktree-settings.test.ts` runs the check in such a repository: it stops in a worktree without `.env` or with only one of the two settings, and passes after the set-up, in the main checkout and in a clone. It also reads the
+    `package.json` files: every script with `docker compose`, and the root script `test`, starts with the check.
   - `compose-ports.test.ts` reads `compose.yaml`: every published port has the form `127.0.0.1:${DSELLER_WORKTREE:-}<port>:<port>`, and there is no `container_name` and no top-level `name`. It protects AC2, AC5 and AC6 when a service is added.
-- **By QA, by hand:** AC2 to AC5 with real containers. Use `git worktree add` in a clone, not in the owner's repository. The main checkout's ports are in use, so check AC1 there with `docker compose config` and the unchanged container
+- **By QA, by hand:** AC2 to AC5 and AC8 with real containers. For AC9 in a folder called `dseller`, set `DOCKER_HOST=tcp://127.0.0.1:1` first: if the check fails, the owner's containers are still safe. Use `git worktree add` in a clone, not in the owner's repository. The main checkout's ports are in use, so check AC1 there with `docker compose config` and the unchanged container
   names. Memory is short: three worktrees only for a short check, and browser tests with `--workers=1` when two run at once.
 
 ### Tasks
 - [ ] T1: `compose.yaml` with the number, and `compose-ports.test.ts`
-- [ ] T2: web app and browser tests read the settings
+- [ ] T2: `worktree-settings.cjs` loads the settings; web app and browser tests use it
 - [ ] T3: `worktree:setup` with its test, and the SonarQube setting
-- [ ] T4: docs: set-up, table of ports, errors, removal; replace the override file under "Migrations"; `AGENTS.md` command, `docs/log.md`
+- [ ] T4: the check for a forgotten set-up (AC9) with its test, after T3, so that the message names a command that exists
+- [ ] T5: docs: set-up, table of ports, errors, removal; replace the override file under "Migrations"; `AGENTS.md` command, `docs/log.md`
 
-T4 says in the local environment page:
+T5 says in the local environment page:
 - Create the worktree beside the repository, run `pnpm install` as in every checkout, then `pnpm worktree:setup`.
-- Removal, in this order: stop `pnpm dev`, run the printed `docker compose -p ... down --volumes`, then `git worktree remove`. Never run `down --volumes` without `-p`: in the main checkout it deletes the local data.
-- "Port is already allocated": set-up forgotten, another program, or containers of a deleted worktree. `docker compose ls --all` shows the projects.
+- Removal, in this order: stop `pnpm dev`, run the printed command, such as `docker compose -p dseller-1-s-012 down --volumes`, **outside every checkout**, for example in the home folder, then `git worktree remove`. After an
+  interrupted browser test run, first `docker rm --force dseller-e2e-api-1`.
+- Warning: `down --volumes` without a name, or with an empty one, deletes the data of the checkout in the current folder, in the main checkout the local database and files. Write the full name, not a variable. It always starts with `dseller-`.
+- Find a forgotten name: `docker volume ls --filter name=dseller-` lists the volumes. The name is the part before `_postgres-data`. The main checkout's volumes start with `dseller_` and are not listed.
+- Delete the data of an old worktree before using its folder name again. Otherwise a new worktree with the same number gets the old data.
+- Never copy `.env` from another worktree: both would share containers and data. Only the set-up command notices it.
+- Plain `docker compose` commands do not check the set-up, so run the set-up first.
+- How many worktrees to run at once, and `--workers=1` for two browser test runs at once, from QA's measurements.
+- "Port is already allocated": another program, or containers of a deleted worktree. `docker compose ls --all` shows the projects that still have containers.
 
 ### Risks
-- **Set-up forgotten:** the folder normally has another name than `dseller`, so the start fails on a taken port while the main checkout runs. A folder that is also called `dseller` uses the main checkout's containers. The page says: always run the set-up.
+- **Set-up forgotten:** the scripts stop (AC9). Plain `docker compose` in a worktree without the set-up is not covered; in a folder called `dseller` it uses the main checkout's containers and data. The page warns.
+- **Copied `.env`:** commands other than the set-up do not notice it. Some worktree tools copy ignored files by themselves.
 - **Memory:** each worktree runs its own database, storage, backend and Next.js. Three at once may be too much for 16 GB.
 - **Cookies** belong to `localhost`, not to a port: changing the language in one worktree changes it in the others in the same browser. Harmless today; E16 (login) has a note in the epic plan.
 
@@ -169,10 +196,12 @@ T4 says in the local environment page:
 - EC4: Two worktrees with the same folder name in different places get different projects.
 - EC5: A folder name with spaces, capitals and Vietnamese letters, or with no usable letter at all, gives a valid project name.
 - EC6: A port is taken, or a separate clone uses the same number: the start fails and names the port; the other worktree keeps running.
-- EC7: `.env` is missing: a worktree with another folder name does not touch the main checkout's containers or data.
+- EC7: `.env` is missing or incomplete in a worktree, also in a folder called `dseller`: the commands of AC9 stop, name the set-up command, and do not call Docker. The main checkout and a clone work without `.env`.
 - EC8: An interrupted browser test run in one worktree: the next run there removes its container, and never the one of another worktree.
 - EC9: Containers of a deleted worktree can be removed without its folder, and a new worktree does not get their data under another folder name.
 - EC10: `API_URL`, `PORT` or `COMPOSE_PROJECT_NAME` set in the shell wins over `.env`.
+- EC11: `.env` was copied from another worktree: the set-up stops, names the other folder and changes nothing.
+- EC12: The data of a worktree is deleted after `pnpm db:down`, or with a name that does not exist: only that project's data goes, or nothing.
 
 ## Implementation notes
 (Dev)
@@ -207,3 +236,5 @@ T4 says in the local environment page:
   `dseller` would change the main checkout's containers and database without a word. Under any folder name, `pnpm test:e2e` would also remove
   the container `dseller-e2e-api` of a test run in the main checkout. New AC9; the SA adds it to the design. Plain `docker compose`
   commands cannot be checked this way, so a warning on the page is enough for them.
+- Round 5, SA to PO: AC9 is in the design, as a check in front of every script that uses Docker. A copied `.env` stops the set-up (EC11). Data can be deleted after
+  `pnpm db:down`, but an empty project name is dangerous, so the page warns. No criterion changed; agreed.
