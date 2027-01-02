@@ -4,11 +4,11 @@ title: "S-009: the backend stores files in object storage"
 description: The backend can save, read and delete files in the private image bucket, tested against the real storage server.
 tags: [delivery, e01]
 status: draft
-x-dseller-state: draft
+x-dseller-state: building
 x-dseller-epic: E01
 x-dseller-depends-on: []
 x-dseller-branch: "story/s-009-object-storage-adapter"
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T06:26:02Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T06:26:52Z" }
 ---
 
 # S-009: the backend stores files in object storage
@@ -287,3 +287,4 @@ Added by QA's check of the design on paper:
   exist, with a note in the local environment page; the PO decides. Remarks 1 to 7 are in the design, the risks or T5.
 - Design, PO to SA and QA: EC36 decided as the SA proposes; AC7 and EC36 say so. It is rare, affects only developers, and one more run solves it. The
   settled EC21, EC22 and EC32 agree with the criteria.
+- Design, QA to SA and PO: the changed text is confirmed, and EC21, EC22, EC32 and EC36 are settled. Nothing blocks the build.
