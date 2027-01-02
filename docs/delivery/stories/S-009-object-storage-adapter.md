@@ -270,8 +270,8 @@ in Dev's own override file, 4 of 4 runs in two pairs passed. Changing `postgres`
 **How to run it:** `pnpm test`. The server does not use the store yet.
 
 **Broken on purpose, one at a time in a copy:** the hash, one try, the region, the stated length, the size, a short answer, `NoSuchKey`, each limit, both directions of the limit on progress, the check that S3 answers,
-unpacking, kept connections, each part of the endpoint check, the rules for keys and types, and the clean-up of buckets. Four of these first passed unnoticed or did not compile; tests were added, and now
-each one makes a test fail. Removing the 30 s limit shows as a test run that reaches its time limit.
+unpacking, kept connections, each part of the endpoint check, the rules for keys and types, and the clean-up of buckets. Three first passed unnoticed (unpacking, kept connections, the limit on progress
+for reads) and got tests. Now each one makes a test fail. Removing the 30 s limit shows as a test run that reaches its time limit.
 
 **Checks**
 - `pnpm lint`, `pnpm build`, `pnpm test` (one run), `pnpm test:e2e` (156 tests), `govulncheck`, the blank-line script and the docs validator passed.
