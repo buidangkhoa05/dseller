@@ -4,7 +4,7 @@ title: Delivery status
 description: What the agent team is doing now, the story board, and what waits for the owner.
 tags: [delivery, status]
 status: stable
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T06:12:32Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T06:20:09Z" }
 ---
 
 # Delivery status
@@ -15,8 +15,8 @@ results and discussion. See [how the team works](../decisions/0010-agent-deliver
 ## Now
 
 - **Active story:** [S-009](./stories/S-009-object-storage-adapter.md) on branch `story/s-009-object-storage-adapter`
-- **Step:** QA checks the design of S-009 on paper.
-- **Next:** Dev analyses the story and proposes an approach.
+- **Step:** The SA settles four gaps that QA found in the design of S-009.
+- **Next:** The PO answers one question about AC7, then Dev analyses the story.
 
 ## Board
 
@@ -55,6 +55,7 @@ The plan lists the known
 
 Newest first, one line per step.
 
+- 2027-01-02T06:20:09Z: S-009: QA found four gaps in the design and added EC21 to EC36
 - 2027-01-02T06:12:32Z: S-009: the PO agreed to the design and added AC8
 - 2027-01-02T06:11:21Z: S-009: the SA wrote the design, tasks and edge cases
 - 2027-01-02T04:09:20Z: the owner merged [pull request 2](https://github.com/buidangkhoa05/dseller/pull/2), the plan for E01

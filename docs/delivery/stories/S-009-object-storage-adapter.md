@@ -8,7 +8,7 @@ x-dseller-state: draft
 x-dseller-epic: E01
 x-dseller-depends-on: []
 x-dseller-branch: "story/s-009-object-storage-adapter"
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T06:12:32Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T06:18:00Z" }
 ---
 
 # S-009: the backend stores files in object storage
@@ -205,6 +205,27 @@ Access and tests:
 - EC19: without credentials, reading a file, listing the bucket and writing are refused.
 - EC20: two runs of `pnpm test` at the same time pass. Afterwards no `test-...` bucket is left, and `dseller-images` is unchanged.
 
+Added by QA's check of the design on paper:
+- EC21: another web server answers 200 to everything, also with `Last-Modified`: no operation reports success, and `Read` returns no content.
+- EC22: a content type with a space at either end, or only spaces, is never silently stored as another one. One with a line break, or a very long one, gives an
+  error and stores nothing.
+- EC23: saving 16,777,217 bytes over an existing key gives an error; the earlier content and type are unchanged.
+- EC24: a file over 16 MiB in an answer without a stated length: as EC2. A `nil` content is an empty file.
+- EC25: saves and reads of the same key at the same time: each read gives one whole version with its own type, never a mixture.
+- EC26: storage goes silent in the middle of a save, after the last byte of a save but before the answer, in the middle of a read, and during a delete: an error
+  within 10 s of that moment.
+- EC27: a steady but slow save that takes more than 10 s and less than 30 s succeeds.
+- EC28: the caller's own deadline is shorter than ours: the operation ends then, and `errors.Is(err, context.DeadlineExceeded)` is true.
+- EC29: a redirect, and S3 errors such as `SlowDown` or a wrong region: an error after one request. A redirect is not followed, so no file goes to another server.
+- EC30: with a file `a/b/c`, reading `a/b` gives `ErrNotFound`, and deleting `a/b` leaves `a/b/c`.
+- EC31: without credentials, deleting a file is refused, and the file is still there.
+- EC32: a `Store`, and a struct that holds the settings in an unexported field, are printed or logged: the secret does not appear. The same for a wrong format
+  such as `%d`.
+- EC33: the tests in `cmd/server` for an unreachable database and a bad listen address still fail for that reason, not for a missing storage setting.
+- EC34: `pnpm dev`, `pnpm test:e2e` and CI work with the new settings. `pnpm contract:generate` still starts no other service.
+- EC35: a storage test that fails still deletes its bucket.
+- EC36: two runs of `pnpm test` start together while no container exists yet.
+
 ## Implementation notes
 (Dev)
 
@@ -237,3 +258,5 @@ Access and tests:
 - Design, PO to SA: agreed, all three proposals accepted. AC5 also covers storage that goes silent halfway, and its 30 seconds apply to deleting too.
   AC7 excepts a killed test run, as the design does. A save whose answer was lost counts as not saved: the seller may have to upload again, but is
   never told that a file is safe when it may not be. Three more notes for E11 are in the epic plan.
+- Design, QA to SA and PO: EC21 to EC36 added. Before the build, settle EC21 (a save to a wrong server counts as saved), EC22 (a content type that changes), EC32 (the
+  secret can still be printed) and EC36 (the second run fails, against AC7). On paper the time limits add up in every combination.
