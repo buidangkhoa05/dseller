@@ -8,7 +8,7 @@ x-dseller-state: draft
 x-dseller-epic: E01
 x-dseller-depends-on: [S-005, S-009]
 x-dseller-branch: "story/s-011-parallel-worktrees"
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T11:38:00Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T11:40:09Z" }
 ---
 
 # S-011: two worktrees run side by side
@@ -43,7 +43,8 @@ automatically, CI changes, production ports.
 - AC1: With nothing configured, the main checkout uses the same addresses as today: API 8080,
   PostgreSQL 5433, storage 9000 and 9001, and web 3000. It keeps its local database and stored files.
 - AC2: Three worktrees, set up as documented, run `pnpm dev` and `pnpm storage:up` at the same time
-  without a port or container name conflict. The main checkout, without set-up, can be one of them.
+  without a port or container name conflict, while PostgreSQL and storage of the main checkout run, too. No
+  worktree uses an address of the main checkout, including its web app (3000), API (8080) and browser tests (3100 to 3103).
 - AC3: In each worktree the web app shows the service as available through its own API: stopping the API
   of one worktree changes the status only there.
 - AC4: `pnpm test` and the browser tests pass in two worktrees when started at the same time. The
@@ -58,10 +59,11 @@ automatically, CI changes, production ports.
   - The command contains the full name of that worktree's project, so the folder it runs in does not matter.
   - The containers and data of the main checkout and of every other worktree stay. A name that does not
     exist deletes nothing.
-  - The page says how to find the name when the folder is gone, and warns that `down --volumes` without a
+  - The page says how to find the name when the folder is gone, how to recognise the names of worktrees that are
+    still in use, so that nobody deletes their data by mistake, and warns that `down --volumes` without a
     project name in the main checkout deletes the main checkout's data.
   - Exception: a container left by an interrupted browser test run may need one more documented command first.
-- AC9: In a git worktree without the set-up, whatever its folder is called, `pnpm dev`, `pnpm test`, `pnpm test:e2e`,
+- AC9: In a git worktree without the set-up, or with settings made for another folder, whatever its folder is called, `pnpm dev`, `pnpm test`, `pnpm test:e2e`,
   `pnpm db:up`, `pnpm storage:up` and `pnpm db:down`, run from its root, stop with an error that names the set-up
   command. They do not create, change, start or stop any container before that. The main checkout and CI need no set-up.
 
@@ -263,3 +265,6 @@ T5 says in the local environment page:
   two set-ups at once (EC15), and equal project names from separate clones or similar folder names (EC16, EC17; EC6 and EC9 promise more than the design gives).
 - Round 7, SA to QA: G1 to G4 settled with one rule: in a worktree, the project name comes from its full path, and the scripts give it to Compose themselves, whatever the shell says.
   The main checkout is unchanged. EC2, EC4, EC6, EC7, EC9 to EC11, EC13 to EC19 and EC24 are more exact. To the PO: the evidence for AC2, and that a name in the shell counts only in the main checkout.
+- Round 8, PO to SA and QA: agreed. AC2 now says what can be shown here: three numbered worktrees beside the main checkout's database and storage, and no shared address. `pnpm dev` in the
+  main checkout itself stays untested and is named at acceptance. Accepted: a project name in the shell counts only in the main checkout, the new message for a copied `.env`, and old data only at the same
+  full path. AC9 also covers settings made for another folder. AC8 asks the page how to recognise names still in use, because two names can differ only in the hash. The page also warns that an exported `API_URL` wins in a worktree.
