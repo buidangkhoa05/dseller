@@ -8,6 +8,8 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
+	"io"
+	"net"
 	"net/http"
 	"strings"
 	"sync"
@@ -287,4 +289,75 @@ func statusOf(t *testing.T, method, url string) int {
 	defer func() { _ = response.Body.Close() }()
 
 	return response.StatusCode
+}
+
+func TestBrokenSaveLeavesTheEarlierFile(t *testing.T) {
+	t.Parallel()
+	settings := storagetest.New(t)
+	store := openStore(t, settings)
+	earlier := randomFile(10)
+	save(t, store, key, earlier)
+
+	throughProxy := settings
+	throughProxy.Endpoint = newCuttingProxy(t, settings.Endpoint, 3_000_000)
+	breaking := openStore(t, throughProxy)
+
+	requireFailure(t, breaking.Save(context.Background(), key, randomFile(10_000_000)))
+	requireFailure(t, breaking.Save(context.Background(), otherKey, randomFile(10_000_000)))
+
+	requireFile(t, store, key, earlier)
+	requireMissing(t, store, otherKey)
+	requireNoParts(t, settings)
+
+	// The proxy itself works, so the cut is the reason of the errors.
+	save(t, breaking, otherKey, earlier)
+	requireFile(t, store, otherKey, earlier)
+}
+
+func requireNoParts(t *testing.T, settings storage.Settings) {
+	t.Helper()
+
+	uploads := storagetest.Client(t, settings).ListIncompleteUploads(context.Background(), settings.Bucket, "", true)
+	for upload := range uploads {
+		t.Errorf("found a part of %q, %v", upload.Key, upload.Err)
+	}
+}
+
+// newCuttingProxy forwards to the endpoint, but closes each connection after this number of
+// bytes from the client.
+func newCuttingProxy(t *testing.T, endpoint string, limit int64) string {
+	t.Helper()
+
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = listener.Close() })
+
+	go func() {
+		for {
+			client, err := listener.Accept()
+			if err != nil {
+				return
+			}
+
+			go forwardAndCut(client, strings.TrimPrefix(endpoint, "http://"), limit)
+		}
+	}()
+
+	return "http://" + listener.Addr().String()
+}
+
+func forwardAndCut(client net.Conn, address string, limit int64) {
+	defer func() { _ = client.Close() }()
+
+	server, err := net.Dial("tcp", address)
+	if err != nil {
+		return
+	}
+	defer func() { _ = server.Close() }()
+
+	go func() { _, _ = io.Copy(client, server) }()
+
+	_, _ = io.CopyN(server, client, limit)
 }
