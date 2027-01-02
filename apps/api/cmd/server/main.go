@@ -43,9 +43,11 @@ func main() {
 	}
 }
 
-// run prepares the database, and then serves until ctx is cancelled. It listens last,
-// so nothing reaches a server whose database is not ready.
+// run limits the memory, prepares the database, and then serves until ctx is cancelled. It
+// listens last, so nothing reaches a server whose database is not ready.
 func run(ctx context.Context, logger *slog.Logger, getenv func(string) string) error {
+	limitMemory()
+
 	cfg, err := config.Load(getenv)
 	if err != nil {
 		return fmt.Errorf("load config: %w", err)

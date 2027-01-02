@@ -4,7 +4,7 @@ title: DSeller technical approach
 description: Modular monolith structure, module boundaries and phase 1 build order.
 tags: [architecture, tech]
 status: draft
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T06:47:10Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T10:27:03Z" }
 ---
 
 # DSeller technical approach
@@ -75,13 +75,31 @@ and in CI.
 ## Files
 
 - `platform/storage` saves, reads and deletes files in [object storage](../decisions/0007-object-storage.md), each as a whole and at most
-  16 MiB. That is a technical limit, not a rule for images. The server does not use it yet; image uploads will.
+  16 MiB. That is a technical limit, not a rule for images. The server does not use it yet.
 - **The module that stores a file chooses its key** and keeps it in its own table with the shop. The key starts with the module's name and ends
   with a random part, such as `catalog/images/<random>`. It never contains text from a seller or a request.
 - Storage knows no shops. The module checks that the shop owns the file before it asks for it.
 - After a failed save the file may still be stored. The module treats it as not saved and uses a new key for the next try.
 - Silence of the storage server ends an operation within 10 seconds, and every operation ends after 30. Nothing is tried again by itself.
 - The server needs the storage settings to start, but not storage itself. `/readyz` says nothing about storage.
+
+### Images
+
+The catalog module checks every image before it stores it, in `modules/catalog/internal/images`. No endpoint uses this yet.
+
+- **Accepted:** JPEG and PNG up to 10,000,000 bytes and 40 million pixels. These are DSeller's own safety limits in `limits.go`, not marketplace rules.
+- **Checked:** size, type by content, header, number of pixels, and then a complete decoding, which finds files that are cut off or broken. The first failure
+  gives one of four fixed codes. The sender's file name and type do not count.
+- **Not checked:** hidden content, such as EXIF data or bytes after the image, and most damage inside a JPEG. The file is stored unchanged, so no link to it may
+  be given out before images are encoded again.
+- **One `Uploader` for each server:** it decodes two images at a time, and the others wait. Decoding ends after 15 seconds, because a small hostile JPEG can
+  keep a processor busy for minutes.
+- **Memory:** two of the worst images need 1.9 GB together. Plan 2.5 GB (2,500,000,000 bytes) for each server process with at most 20 more uploads waiting, or
+  decode one image at a time.
+- **Memory limit:** `cmd/server` tells Go at its start to keep the whole process near 2.2 GB, in `memory.go`. Otherwise Go keeps free memory, and the process can
+  need more than 2.5 GB. It is a target, not a wall: what is really in use can go over it.
+- **To change the limit,** set the variable `GOMEMLIMIT`, for example to `3GiB`; the server then keeps that value. `GOMEMLIMIT=off` does not switch it off, because Go
+  reports that like no limit at all, and the server sets its own. A very high value does, such as `1TiB`.
 
 ## Phase 1 build order
 
