@@ -4,7 +4,7 @@ title: Delivery status
 description: What the agent team is doing now, the story board, and what waits for the owner.
 tags: [delivery, status]
 status: stable
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T05:59:03Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T05:59:51Z" }
 ---
 
 # Delivery status
@@ -14,9 +14,9 @@ results and discussion. See [how the team works](../decisions/0010-agent-deliver
 
 ## Now
 
-- **Active story:** [S-008](./stories/S-008-job-retry-and-recovery.md) on branch `story/s-008-job-retry-and-recovery`
-- **Step:** S-008 is done; the next story starts
-- **Next:** the SA designs the next story
+- **Active story:** [S-009](./stories/S-009-object-storage-adapter.md) on branch `story/s-009-object-storage-adapter`
+- **Step:** The SA designs S-009.
+- **Next:** The PO confirms the design and QA checks it on paper.
 
 ## Board
 
@@ -56,6 +56,7 @@ The plan lists the known
 
 Newest first, one line per step.
 
+- 2027-01-02T05:59:51Z: S-009: branch created; the SA designs
 - 2027-01-02T05:59:03Z: S-008 done: QA passed it, the PO accepted it and [pull request 10](https://github.com/buidangkhoa05/dseller/pull/10) is ready for review
 - 2027-01-02T05:53:01Z: S-008: QA passed all criteria and edge cases, no bugs
 - 2027-01-02T04:47:26Z: S-008: the SA approved the code without changes; QA tests
