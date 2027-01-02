@@ -8,7 +8,7 @@ x-dseller-state: building
 x-dseller-epic: E01
 x-dseller-depends-on: []
 x-dseller-branch: "story/s-009-object-storage-adapter"
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T06:33:11Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T07:19:43Z" }
 ---
 
 # S-009: the backend stores files in object storage
@@ -191,11 +191,11 @@ It needs `golang.org/x/net` 0.60.0, which has known vulnerabilities: also run `g
 - Each read holds up to 16 MiB. A caller that serves many at once must limit itself.
 
 ### Tasks
-- [ ] T1: settings in `config` and `storage/settings.go`, with `Secret`, without the check of the endpoint (AC6)
-- [ ] T2: storage in `compose.yaml` and CI, and `storagetest` (AC7)
-- [ ] T3: `New` with the check of the endpoint, `Store` with its errors and key check, tested against real storage (AC1 to AC4, AC8)
-- [ ] T4: limits and the check that S3 answers, with the fault tests (AC5)
-- [ ] T5: docs: `minio-go` to "In use" in decision 0011; the architecture (platform package, who chooses keys); `log.md`; the local environment page:
+- [x] T1: settings in `config` and `storage/settings.go`, with `Secret`, without the check of the endpoint (AC6)
+- [x] T2: storage in `compose.yaml` and CI, and `storagetest` (AC7)
+- [x] T3: `New` with the check of the endpoint, `Store` with its errors and key check, tested against real storage (AC1 to AC4, AC8)
+- [x] T4: limits and the check that S3 answers, with the fault tests (AC5)
+- [x] T5: docs: `minio-go` to "In use" in decision 0011; the architecture (platform package, who chooses keys); `log.md`; the local environment page:
   - what now starts storage, its settings, and left-over `test-...` buckets
   - storage ports in the example override, because a second Compose project now needs them. This replaces "no second object storage"
   - ports 9000 and 9001 must be free for `pnpm dev`, `pnpm test` and `pnpm test:e2e`
@@ -257,7 +257,32 @@ Added by QA's check of the design on paper:
   already exists. Running the failed one again works, and no `test-...` bucket is left. The local environment page says so.
 
 ## Implementation notes
-(Dev)
+
+**Open: two runs of `pnpm test` at the same time fail (AC7, EC20).** Both ended with errors, all in `jobs`: PostgreSQL's "too many clients already". The storage tests passed. Two runs need more than
+PostgreSQL's default of 100 connections. The code from before S-009 has the same problem: in one pair, one run failed with this error and the other hung. With `max_connections=300`, set only
+in Dev's own override file, 4 of 4 runs in two pairs passed. Changing `postgres` in `compose.yaml` is not in the design, so the SA decides.
+
+**What changed**
+- T1 to T5 are built as designed. The checks of keys, types and sizes are in `check.go`, and the times in `limits.go`.
+- `minio-go` raised some indirect modules. `golang.org/x/net` is 0.64.0.
+- [Decision 0009](../../decisions/0009-backend-libraries.md) also names `storagetest`, and a comment in `start-api.ts` no longer says that only PostgreSQL starts.
+
+**How to run it:** `pnpm test`. The server does not use the store yet.
+
+**Broken on purpose, one at a time in a copy:** the hash, one try, the region, the stated length, the size, a short answer, `NoSuchKey`, each limit, both directions of the limit on progress, the check that S3 answers,
+unpacking, kept connections, each part of the endpoint check, the rules for keys and types, and the clean-up of buckets. Four of these first passed unnoticed or did not compile; tests were added, and now
+each one makes a test fail. Removing the 30 s limit shows as a test run that reaches its time limit.
+
+**Checks**
+- `pnpm lint`, `pnpm build`, `pnpm test` (one run), `pnpm test:e2e` (156 tests), `govulncheck`, the blank-line script and the docs validator passed.
+- Load test with `-race`, `GOMAXPROCS=1`, 12 at a time: `storage` 48 of 48 runs, `storagetest` 24 of 24.
+- After two runs at the same time the list of buckets was the same as before.
+- By hand: with storage stopped the server starts and `/readyz` answers 200. `pnpm dev` starts storage, and the web app reaches the API.
+
+**For QA**
+- Not tried: GitHub Actions, `docker pause` of the real storage, the real 30 s, 16 MiB at 1 MiB/s, and `https`.
+- "Its address does not answer" uses 192.0.2.1. On some networks it is refused at once; the test then passes without showing the limit for connecting.
+- `storage` tests take about 11 s, because two of them wait for 5 s each.
 
 ## SA review
 (SA)
