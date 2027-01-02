@@ -114,6 +114,16 @@ func requireNeverTaken(t *testing.T, pool *pgxpool.Pool, id int64) {
 	}
 }
 
+// This can only happen if someone resets a job by hand, or lowers the number of attempts.
+func TestWaitingJobWithoutAttemptsLeftIsNeverTaken(t *testing.T) {
+	t.Parallel()
+	pool := newDatabase(t)
+	id := mustAdd(t, pool, simpleJob, "data")
+	mustExec(t, pool, "UPDATE jobs.job SET attempt = 3")
+
+	requireNeverTaken(t, pool, id)
+}
+
 func databaseTime(t *testing.T, pool *pgxpool.Pool) time.Time {
 	t.Helper()
 
