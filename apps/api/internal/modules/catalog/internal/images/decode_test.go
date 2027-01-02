@@ -117,12 +117,9 @@ func TestColoursWithFourComponents(t *testing.T) {
 }
 
 func TestLargestImages(t *testing.T) {
-	// An unknown chunk with 12 bytes around its content fills the file.
-	padding := maxBytes - len(blackPNG(20, 10)) - 12
-
 	tests := map[string][]byte{
 		"40,000,000 pixels": blackPNG(8000, 5000),
-		"10,000,000 bytes":  blackPNG(20, 10, pngChunk("teSt", make([]byte, padding))),
+		"10,000,000 bytes":  largestPNG(),
 	}
 
 	for name, file := range tests {
@@ -137,6 +134,14 @@ func TestLargestImages(t *testing.T) {
 			}
 		})
 	}
+}
+
+// largestPNG has exactly maxBytes.
+func largestPNG() []byte {
+	// An unknown chunk fills the file. It has 12 bytes around its content.
+	padding := maxBytes - len(blackPNG(20, 10)) - 12
+
+	return blackPNG(20, 10, pngChunk("teSt", make([]byte, padding)))
 }
 
 // Known limits, until the images are encoded again (E11).
