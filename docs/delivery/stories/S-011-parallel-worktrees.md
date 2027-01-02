@@ -4,11 +4,11 @@ title: "S-011: two worktrees run side by side"
 description: Agents in separate git worktrees can run and test DSeller at the same time without disturbing each other.
 tags: [delivery, e01]
 status: draft
-x-dseller-state: draft
+x-dseller-state: building
 x-dseller-epic: E01
 x-dseller-depends-on: [S-005, S-009]
 x-dseller-branch: "story/s-011-parallel-worktrees"
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T11:40:09Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T11:41:17Z" }
 ---
 
 # S-011: two worktrees run side by side
@@ -268,3 +268,5 @@ T5 says in the local environment page:
 - Round 8, PO to SA and QA: agreed. AC2 now says what can be shown here: three numbered worktrees beside the main checkout's database and storage, and no shared address. `pnpm dev` in the
   main checkout itself stays untested and is named at acceptance. Accepted: a project name in the shell counts only in the main checkout, the new message for a copied `.env`, and old data only at the same
   full path. AC9 also covers settings made for another folder. AC8 asks the page how to recognise names still in use, because two names can differ only in the hash. The page also warns that an exported `API_URL` wins in a worktree.
+- Round 9, QA to SA and PO: agreed, also with EC13, EC14, EC15 and EC19 as written. By reading, no `pnpm` script in a worktree reaches the main checkout's database through Compose.
+  One indirect way is left and accepted: an exported `API_URL` that names the main checkout's API. The warning about it, and how to recognise names in use (AC8), still have to be added to T5.
