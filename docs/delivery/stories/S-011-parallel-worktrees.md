@@ -8,7 +8,7 @@ x-dseller-state: building
 x-dseller-epic: E01
 x-dseller-depends-on: [S-005, S-009]
 x-dseller-branch: "story/s-011-parallel-worktrees"
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T12:52:54Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T13:00:16Z" }
 ---
 
 # S-011: two worktrees run side by side
@@ -253,8 +253,14 @@ Checked by hand on Windows, in a worktree `dseller-s1` of a clone:
 
 Not tested: two or three worktrees at once, macOS, CI, and `pnpm dev` in the main checkout on today's ports.
 
-QA should look at: two browser test runs at once, and how many worktrees fit in memory. The page does not say either yet. In a plain clone without `COMPOSE_PROJECT_NAME`,
-the browser tests use the container `dseller-e2e-api`, as before, so do not run them there while the owner runs his.
+For QA: in a plain clone without `COMPOSE_PROJECT_NAME`, the browser tests use the container `dseller-e2e-api`, as before, so do not run them there while the owner runs his.
+
+**After QA's first result:**
+- **B1:** the test no longer expects git's own words, only an error of git and no `.env`. The settings are read from what the program itself prints. With a warning of Node, 16 tests failed before and none now;
+  "changes nothing when it runs again" had the same weakness. Reproduced and fixed on Linux with git 2.56.1 and Node 22. There, the web tests with coverage, the build and the web app's start work, too; the browser tests did not run there.
+- **B2:** the path length is only one cause. `git worktree remove` cannot delete the folder links (junctions) that pnpm makes, so it also failed in a folder with a path of 38 characters. One link alone gives
+  "Directory not empty", and one long path alone gives "Filename too long". `core.longpaths` does not help. `rm -rf` in Git Bash deletes the rest and does not follow a link out of the folder. The page says this instead of a maximum length.
+- **Memory:** the page has QA's numbers. The one for two browser test runs at once is marked as calculated.
 
 ## SA review
 **Approved** on 2027-01-02, without required changes.

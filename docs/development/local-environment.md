@@ -4,7 +4,7 @@ title: Local development environment
 description: Commands, addresses, local-only logins and git worktrees for running DSeller on a developer machine.
 tags: [development, docker, storage]
 status: draft
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T12:02:00Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T12:58:28Z" }
 ---
 
 # Local development environment
@@ -119,12 +119,29 @@ worktree's Compose project. Run it again to see them again. The number comes bef
 - Delete the data before you move a worktree. At the new place it needs the set-up again and starts with empty data.
 - All checkouts share the cookies of `localhost`, so changing the language in one changes it in the others in the same browser.
 
+### How many at once
+
+Needed for one worktree, measured on Windows with 16 GB:
+
+| What runs | Memory |
+|---|---|
+| `pnpm dev` with storage | about 1.1 GB, and 1.4 GB while it starts |
+| `pnpm test` | about 1.25 GB, and 2 GB the first time |
+| `pnpm test:e2e --workers=1` | about 1 GB |
+
+- With 16 GB, run `pnpm dev` in at most two worktrees, and one test run at a time. A third worktree needs more free memory than such a computer usually has.
+- Two browser test runs at once: use `pnpm test:e2e --workers=1` in both, with about 3.5 GB free. This number is calculated, not measured.
+
 ### Delete a worktree
 
 1. Stop `pnpm dev`.
 2. Run the command that the set-up printed, **outside every checkout**, for example in your home folder:
    `docker compose -p dseller-s012-3f9a1c20 down --volumes`
 3. Remove the folder: `git worktree remove ../s012`, in the main checkout.
+
+On Windows, step 3 usually ends with "Directory not empty", because git cannot delete the folder links that pnpm makes, or with "Filename too long".
+Git has then already removed the worktree from its list, and only the rest of the folder is left. Delete it in Git Bash with `rm -rf ../s012`. With any
+other message, such as "contains modified or untracked files", nothing was deleted: look at those files first.
 
 If step 2 prints "Resource is still in use", an interrupted browser test run left its container. Run
 `docker rm --force dseller-s012-3f9a1c20-e2e-api`, then step 2 again.
