@@ -1,13 +1,27 @@
 package storage
 
 import (
+	"context"
 	"fmt"
+	"net"
 	"net/http"
+	"time"
 )
 
-func newTransport() http.RoundTripper {
+func newTransport(limits limits) http.RoundTripper {
+	dialer := &net.Dialer{Timeout: limits.connect}
+
 	// Not a copy of http.DefaultTransport, which would use a proxy from the environment.
 	transport := &http.Transport{
+		DialContext: func(ctx context.Context, network, address string) (net.Conn, error) {
+			connection, err := dialer.DialContext(ctx, network, address)
+			if err != nil {
+				return nil, err
+			}
+
+			return &impatientConn{Conn: connection, patience: limits.noProgress}, nil
+		},
+
 		// Go would unpack some files.
 		DisableCompression: true,
 
@@ -35,4 +49,32 @@ func (t onlyS3) RoundTrip(request *http.Request) (*http.Response, error) {
 	}
 
 	return response, nil
+}
+
+// impatientConn fails when nothing is sent or received for a while. Every read and write
+// starts the time again for both directions, because a server that takes a large file says
+// nothing meanwhile.
+type impatientConn struct {
+	net.Conn
+	patience time.Duration
+}
+
+func (c *impatientConn) Read(data []byte) (int, error) {
+	if err := c.extend(); err != nil {
+		return 0, err
+	}
+
+	return c.Conn.Read(data)
+}
+
+func (c *impatientConn) Write(data []byte) (int, error) {
+	if err := c.extend(); err != nil {
+		return 0, err
+	}
+
+	return c.Conn.Write(data)
+}
+
+func (c *impatientConn) extend() error {
+	return c.SetDeadline(time.Now().Add(c.patience))
 }

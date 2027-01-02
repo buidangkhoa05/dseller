@@ -27,19 +27,28 @@ type File struct {
 }
 
 // Store keeps files in one bucket. It is safe to use from several goroutines.
+//
+// Each operation is one request that ends within the limits of this package, or earlier with
+// its context. context.DeadlineExceeded does not show whose limit it was: a caller that must
+// know checks its own ctx.Err().
 type Store struct {
 	client *minio.Core
 	bucket string
+	limits limits
 }
 
 // New returns a Store for the bucket in the settings. It does not contact the server.
 func New(settings Settings) (*Store, error) {
-	client, err := newClient(settings, newTransport())
+	return newStore(settings, realLimits)
+}
+
+func newStore(settings Settings, limits limits) (*Store, error) {
+	client, err := newClient(settings, newTransport(limits))
 	if err != nil {
 		return nil, err
 	}
 
-	return &Store{client: client, bucket: settings.Bucket}, nil
+	return &Store{client: client, bucket: settings.Bucket, limits: limits}, nil
 }
 
 // Save stores the file under the key, or replaces the one that is there. The server stores
@@ -53,6 +62,9 @@ func (s *Store) Save(ctx context.Context, key string, file File) error {
 	if err := checkFile(file); err != nil {
 		return fmt.Errorf("save file %q: %w", key, err)
 	}
+
+	ctx, cancel := context.WithTimeout(ctx, s.limits.operation)
+	defer cancel()
 
 	hash := sha256.Sum256(file.Content)
 	options := minio.PutObjectOptions{
@@ -78,6 +90,9 @@ func (s *Store) Read(ctx context.Context, key string) (File, error) {
 		return File{}, fmt.Errorf("read file %q: %w", key, err)
 	}
 
+	ctx, cancel := context.WithTimeout(ctx, s.limits.operation)
+	defer cancel()
+
 	body, info, _, err := s.client.GetObject(ctx, s.bucket, key, minio.GetObjectOptions{})
 	if err != nil {
 		return File{}, fmt.Errorf("read file %q: %w", key, readError(err))
@@ -97,6 +112,9 @@ func (s *Store) Delete(ctx context.Context, key string) error {
 	if err := checkKey(key); err != nil {
 		return fmt.Errorf("delete file %q: %w", key, err)
 	}
+
+	ctx, cancel := context.WithTimeout(ctx, s.limits.operation)
+	defer cancel()
 
 	err := s.client.RemoveObject(ctx, s.bucket, key, minio.RemoveObjectOptions{})
 	if err != nil {
