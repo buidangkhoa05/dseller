@@ -263,7 +263,11 @@ func TestCloseClosesTheConnections(t *testing.T) {
 	pool := dbtest.New(t)
 	second := openAgain(t, pool)
 
-	const countConnections = "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database()"
+	// PostgreSQL's own processes, such as autovacuum, come and go.
+	const countConnections = `
+		SELECT count(*) FROM pg_stat_activity
+		WHERE datname = current_database() AND backend_type = 'client backend'`
+
 	before := count(t, pool, countConnections)
 	database.Close(second)
 
