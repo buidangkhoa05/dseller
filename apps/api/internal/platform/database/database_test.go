@@ -10,6 +10,7 @@ import (
 	"testing/fstest"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgproto3"
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -104,6 +105,68 @@ func TestMigrateWorksWhenServersStartTogether(t *testing.T) {
 			t.Errorf("version 1 recorded %d times, want once", applied)
 		}
 	}
+}
+
+// The first server's migration is held up, so the second one certainly starts during it.
+func TestMigrateWaitsForTheMigrationOfAnotherServer(t *testing.T) {
+	ctx := context.Background()
+	pool := dbtest.New(t)
+	gate := closeGate(t, pool)
+	files := migration("CREATE TABLE catalog.item (id int);\nLOCK TABLE gate;")
+	results := make(chan error, 2)
+	migrate := func(server *pgxpool.Pool) { results <- database.Migrate(ctx, server, "catalog", files) }
+
+	const countBlocked = `
+		SELECT count(*) FROM pg_stat_activity
+		WHERE datname = current_database() AND wait_event_type = 'Lock'`
+
+	go migrate(openAgain(t, pool))
+	dbtest.WaitFor(t, "the first migration to run", func() bool { return count(t, pool, countBlocked) == 1 })
+
+	const countRefused = `
+		SELECT count(*) FROM pg_stat_activity
+		WHERE datname = current_database() AND pid <> pg_backend_pid()
+		  AND query LIKE '%pg_try_advisory_lock%'`
+
+	go migrate(openAgain(t, pool))
+	dbtest.WaitFor(t, "the second server to wait", func() bool { return count(t, pool, countRefused) == 1 })
+
+	if err := gate.Rollback(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	for range 2 {
+		if err := <-results; err != nil {
+			t.Errorf("migrate: %v", err)
+		}
+	}
+
+	const countApplied = "SELECT count(*) FROM catalog.goose_db_version WHERE version_id = 1"
+	if applied := count(t, pool, countApplied); applied != 1 {
+		t.Errorf("version 1 recorded %d times, want once", applied)
+	}
+}
+
+// closeGate creates the table gate and locks it until the transaction ends.
+func closeGate(t *testing.T, pool *pgxpool.Pool) pgx.Tx {
+	t.Helper()
+	ctx := context.Background()
+
+	if _, err := pool.Exec(ctx, "CREATE TABLE gate ()"); err != nil {
+		t.Fatal(err)
+	}
+
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = tx.Rollback(ctx) })
+
+	if _, err := tx.Exec(ctx, "LOCK TABLE gate"); err != nil {
+		t.Fatal(err)
+	}
+
+	return tx
 }
 
 // openAgain returns a second pool on the same database, like a second server.
