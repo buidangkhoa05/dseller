@@ -4,7 +4,7 @@ title: Delivery status
 description: What the agent team is doing now, the story board, and what waits for the owner.
 tags: [delivery, status]
 status: stable
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T08:48:53Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T08:50:38Z" }
 ---
 
 # Delivery status
@@ -15,8 +15,8 @@ results and discussion. See [how the team works](../decisions/0010-agent-deliver
 ## Now
 
 - **Active story:** [S-010](./stories/S-010-image-upload-limits.md) on branch `story/s-010-image-upload-limits`
-- **Step:** QA confirms the changed design of S-010.
-- **Next:** Dev analyses the story and proposes an approach.
+- **Step:** Dev analyses S-010 and proposes an approach.
+- **Next:** The SA confirms the approach, then Dev builds.
 
 ## Board
 
@@ -31,7 +31,7 @@ results and discussion. See [how the team works](../decisions/0010-agent-deliver
 | [S-007: migrations at startup and background jobs](./stories/S-007-startup-migrations-and-jobs.md) | E01 | done | - | [pull request 9](https://github.com/buidangkhoa05/dseller/pull/9) |
 | [S-008: jobs survive errors and restarts](./stories/S-008-job-retry-and-recovery.md) | E01 | done | S-007 | [pull request 10](https://github.com/buidangkhoa05/dseller/pull/10) |
 | [S-009: the backend stores files in object storage](./stories/S-009-object-storage-adapter.md) | E01 | done | - | [pull request 11](https://github.com/buidangkhoa05/dseller/pull/11) |
-| [S-010: unsafe or oversized images are refused](./stories/S-010-image-upload-limits.md) | E01 | draft | S-009 | |
+| [S-010: unsafe or oversized images are refused](./stories/S-010-image-upload-limits.md) | E01 | building | S-009 | |
 | [S-011: two worktrees run side by side](./stories/S-011-parallel-worktrees.md) | E01 | draft | S-005, S-009 | |
 
 ## Waiting for the owner
@@ -56,6 +56,7 @@ The plan lists the known
 
 Newest first, one line per step.
 
+- 2027-01-02T08:50:38Z: S-010: PO, SA and QA agree on the design; Dev analyses
 - 2027-01-02T08:48:53Z: S-010: the PO confirmed the order of the refusal codes
 - 2027-01-02T08:48:15Z: S-010: the SA settled QA's four gaps
 - 2027-01-02T08:41:03Z: S-010: QA found four gaps in the design and added EC23 to EC40

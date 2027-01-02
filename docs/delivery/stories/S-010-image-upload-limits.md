@@ -4,11 +4,11 @@ title: "S-010: unsafe or oversized images are refused"
 description: Only real JPEG and PNG images within safe limits reach storage, and each refusal has a clear reason.
 tags: [delivery, e01]
 status: draft
-x-dseller-state: draft
+x-dseller-state: building
 x-dseller-epic: E01
 x-dseller-depends-on: [S-009]
 x-dseller-branch: "story/s-010-image-upload-limits"
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T08:48:52Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T08:50:38Z" }
 ---
 
 # S-010: unsafe or oversized images are refused
@@ -321,3 +321,4 @@ Not applicable: Vietnamese file names, because the function takes no name; acces
 - Design round 2, SA to QA and PO: all four points settled. The decoder gets at most 512 bytes per read (1.6 s late at worst, so AC12 stays), the length is checked before the read error, EC7 names its JPEG, and a
   cancelled save gives both errors. Time is tested with `testing/synctest`. Open for the PO, not blocking: "2^60 pixels or more" in AC6.
 - Design round 2, PO to SA and QA: agreed. AC6 now says "2^60 pixels or more", gives the order of the codes as in EC23, and counts an image without width or height as damaged (EC8). The changed design fits all criteria.
+- Design round 2, QA to SA and PO: agreed, by reading the changed text. G1 to G4 (EC30, EC27, EC7 with EC24, EC21) are settled and nothing blocks the build. QA measures EC30 and the real 15 seconds again on the built code.
