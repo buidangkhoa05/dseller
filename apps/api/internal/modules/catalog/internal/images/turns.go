@@ -2,8 +2,9 @@ package images
 
 import "context"
 
-// maxDecoding is small because of the memory: 40 million pixels can need 1 GB. See "Files" in
-// docs/product/architecture.md before changing it.
+// maxDecoding is small because of the memory: 40 million pixels can need 1 GB. A third turn needs
+// another memoryLimit in cmd/server, and a server with more memory. See "Images" in
+// docs/product/architecture.md.
 const maxDecoding = 2
 
 // turns limits how many images are decoded at once. Each value in the channel is a taken turn.

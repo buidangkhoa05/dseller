@@ -5,6 +5,7 @@ package main
 import (
 	"context"
 	"crypto/rand"
+	"math"
 	"net"
 	"strings"
 	"testing"
@@ -97,6 +98,18 @@ func TestRunCreatesTheJobTableAndStartsAgain(t *testing.T) {
 		if countTables(t, pool, "job") != 1 {
 			t.Fatal("the job table is missing")
 		}
+	}
+}
+
+func TestStartedServerLimitsItsMemory(t *testing.T) {
+	useMemoryLimit(t, math.MaxInt64)
+
+	if err := start(t, databaseURL(dbtest.New(t)), "127.0.0.1:0").stopWhenListening(t); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := currentMemoryLimit(); got != plannedLimit {
+		t.Errorf("got %d, want %d", got, plannedLimit)
 	}
 }
 

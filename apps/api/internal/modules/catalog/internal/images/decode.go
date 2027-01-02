@@ -34,8 +34,9 @@ func (u *Uploader) checkPixelsInTurn(ctx context.Context, kind format, data []by
 
 	// Deferred, so that a panic in the decoder does not keep the turn.
 	defer func() {
-		// Without this, the pixels of earlier images add up: two of the worst images at a time
-		// then need 3.1 GB instead of 1.9 GB. No test notices when it is missing.
+		// This frees the pixels before the next image gets the turn. Two of the worst images at a
+		// time then need 1.9 GB instead of 3.2 GB. No test notices when it is missing. It does not
+		// limit the memory of the whole process: memoryLimit in cmd/server does.
 		runtime.GC()
 		u.turns.giveBack()
 	}()
