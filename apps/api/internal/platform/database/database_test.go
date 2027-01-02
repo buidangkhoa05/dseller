@@ -5,6 +5,7 @@ package database_test
 import (
 	"context"
 	"net"
+	"strconv"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -79,31 +80,37 @@ func TestMigrateWorksWhenServersStartTogether(t *testing.T) {
 	const rounds, servers = 5, 2
 	files := migration("CREATE TABLE catalog.item (id int);")
 
-	for range rounds {
-		pool := dbtest.New(t)
-		results := make(chan error, servers)
+	// Each round is a test of its own, so that its connections end with it.
+	for round := range rounds {
+		t.Run(strconv.Itoa(round), func(t *testing.T) { migrateTogether(t, files, servers) })
+	}
+}
 
-		// Every server is connected before the first one migrates, or they would
-		// take turns.
-		pools := make([]*pgxpool.Pool, servers)
-		for i := range pools {
-			pools[i] = openAgain(t, pool)
-		}
+func migrateTogether(t *testing.T, files fstest.MapFS, servers int) {
+	t.Helper()
+	pool := dbtest.New(t)
+	results := make(chan error, servers)
 
-		for _, server := range pools {
-			go func() { results <- database.Migrate(context.Background(), server, "catalog", files) }()
-		}
+	// Every server is connected before the first one migrates, or they would
+	// take turns.
+	pools := make([]*pgxpool.Pool, servers)
+	for i := range pools {
+		pools[i] = openAgain(t, pool)
+	}
 
-		for range servers {
-			if err := <-results; err != nil {
-				t.Errorf("migrate: %v", err)
-			}
-		}
+	for _, server := range pools {
+		go func() { results <- database.Migrate(context.Background(), server, "catalog", files) }()
+	}
 
-		const countApplied = "SELECT count(*) FROM catalog.goose_db_version WHERE version_id = 1"
-		if applied := count(t, pool, countApplied); applied != 1 {
-			t.Errorf("version 1 recorded %d times, want once", applied)
+	for range servers {
+		if err := <-results; err != nil {
+			t.Errorf("migrate: %v", err)
 		}
+	}
+
+	const countApplied = "SELECT count(*) FROM catalog.goose_db_version WHERE version_id = 1"
+	if applied := count(t, pool, countApplied); applied != 1 {
+		t.Errorf("version 1 recorded %d times, want once", applied)
 	}
 }
 
