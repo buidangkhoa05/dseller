@@ -4,11 +4,11 @@ title: "S-009: the backend stores files in object storage"
 description: The backend can save, read and delete files in the private image bucket, tested against the real storage server.
 tags: [delivery, e01]
 status: draft
-x-dseller-state: review
+x-dseller-state: testing
 x-dseller-epic: E01
 x-dseller-depends-on: []
 x-dseller-branch: "story/s-009-object-storage-adapter"
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T07:42:34Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T07:43:43Z" }
 ---
 
 # S-009: the backend stores files in object storage
@@ -19,7 +19,7 @@ generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T07:42:34Z" }
 - [x] PO and SA agreed
 - [x] Dev: analysed, questions answered, approach confirmed by SA
 - [x] Dev: implemented, checks pass
-- [ ] SA: one full code review done, required changes fixed, approved
+- [x] SA: one full code review done, required changes fixed, approved
 - [ ] QA: all criteria and edge cases pass
 - [ ] PO: accepted
 - [ ] Lead: checks rerun, branch pushed, pull request opened
@@ -290,12 +290,13 @@ for reads) and got tests. Now each one makes a test fail. Without the 30 s limit
 - `storage` tests take about 11 s, because two of them wait for 5 s each.
 
 ## SA review
-- **Commit reviewed:** `4761b18`, against `story/s-008-job-retry-and-recovery`. Not approved yet: R1 to R3 are open.
+- **Approved** at `6980f7d`.
+- **Commit reviewed:** `4761b18` in full, against `story/s-008-job-retry-and-recovery`. After that only R1 to R3, by reading; the SA did not run the tests again.
 - **Verdict on the code:** the store matches the design, and no finding concerns `storage.go`, `transport.go`, `settings.go`, `check.go` or `config.go`. Module rules, secrets and time limits are as agreed.
 - **Required changes and result:**
-  - R1, `compose.yaml:39`: PostgreSQL's 100 connections are too few for two test runs (AC7, EC20). Add the `command` with `max_connections=300`, with a comment. Open.
-  - R2, `apps/api/internal/platform/database/dbtest/dbtest.go:44`: `t.Cleanup(pool.Close)` hangs when a test fails with an open transaction. Use `database.Close(pool)`, and add a test. Open.
-  - R3, `apps/api/internal/platform/storage/limits_test.go:88`: `requireSoon` waits for the operation without a limit, so without the 30 s limit the whole run hangs. Give its context the limit `soon`. Open.
+  - R1, `compose.yaml:39`: PostgreSQL's 100 connections are too few for two test runs (AC7, EC20). Add the `command` with `max_connections=300`, with a comment. Fixed in `6d8f64a`.
+  - R2, `apps/api/internal/platform/database/dbtest/dbtest.go:44`: `t.Cleanup(pool.Close)` hangs when a test fails with an open transaction. Use `database.Close(pool)`, and add a test. Fixed in `683004c`.
+  - R3, `apps/api/internal/platform/storage/limits_test.go:88`: `requireSoon` waits for the operation without a limit, so without the 30 s limit the whole run hangs. Give its context the limit `soon`. Fixed in `2a9a46f`.
 - **What the SA tried**, in containers of its own:
   - The hang: 1 of 4 runs of the `jobs` tests hung with 45 connections, in `TestJobInAnOpenTransactionWaitsForTheCommit`, in the clean-up of `dbtest`. With R2, 0 of 10. A test that leaves a transaction open ends after 1.2 s instead of never.
   - Two whole runs at the same time with R1 to R3, three times: 6 of 6 passed, with up to 132, 148 and 160 connections.
@@ -303,7 +304,7 @@ for reads) and got tests. Now each one makes a test fail. Without the 30 s limit
   - R3 with the 30 s limit removed: four clear failures after 20 s each.
   - Modules: `go mod verify` passed and `go mod tidy` changes nothing. All modules that are built have MIT, BSD, Apache or similar free licences. No module that was there before changed its version.
 - **Optional remarks left open:**
-  - `limits_test.go:107`: where the network refuses 192.0.2.1 at once, the test does not show the limit for connecting. Accepted: another test checks the value, and it works on common networks. A `t.Log` with the time would make it visible.
+  - `limits_test.go:114`: where the network refuses 192.0.2.1 at once, the test does not show the limit for connecting. Accepted: another test checks the value, and the log of the test now shows the time.
   - The explanation of commit `e85a1ce` is in its subject line. Leave it.
 - **For the owner to look at:** the local PostgreSQL container is replaced once at the next start; its data stays. The public local storage password is now also in `quality.yml`.
 
@@ -340,3 +341,4 @@ for reads) and got tests. Now each one makes a test fail. Without the 30 s limit
 - Build round 1, SA to Dev: all six proposals accepted, approach confirmed. `Read` refuses an answer without a stated length; the pinned storage server always stated it, also for 0 bytes. EC8, EC16 and EC24 say so.
 - Build round 2, Dev to SA: T1 to T5 built. Two runs of `pnpm test` at once fail in `jobs` with too many PostgreSQL connections, also with the code before S-009; the SA decides (AC7).
 - Review, SA to Dev: three required changes (R1 to R3), none in the store itself. Two test runs need more PostgreSQL connections; the hang Dev saw comes from `dbtest` and is older than S-009.
+- Review, SA to Dev and QA: R1 to R3 are fixed, and the code is approved at `6980f7d`. QA can start.
