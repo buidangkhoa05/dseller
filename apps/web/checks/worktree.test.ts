@@ -194,7 +194,9 @@ describe("the set-up", () => {
     const first = setUp(worktree);
     const settings = readSettingsFile(worktree);
 
-    expect(setUp(worktree)).toEqual(first);
+    const second = setUp(worktree);
+    expect(second.status).toBe(0);
+    expect(second.stdout).toBe(first.stdout);
     expect(readSettingsFile(worktree)).toBe(settings);
   });
 
@@ -251,7 +253,8 @@ describe("the set-up", () => {
 
     const { status, output } = setUp(fresh);
     expect(status).not.toBe(0);
-    expect(output).toContain("not a git repository");
+    expect(output).toContain("fatal:"); // the words after it depend on the version of git
+    expect(existsSync(join(fresh, ".env"))).toBe(false);
     expect(loadSettings(ready).DSELLER_WORKTREE).toBe("1");
   });
 });

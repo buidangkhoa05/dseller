@@ -8,7 +8,8 @@ const scripts = join(import.meta.dirname, "../../../scripts");
 // Git's own variables would lead the tests to another repository, for example in `git rebase --exec`.
 const removedFromShell = /^(GIT_|COMPOSE_|DSELLER_WORKTREE$|PORT$|API_URL$)/i;
 const cleanShell = Object.fromEntries(
-  Object.entries(process.env).filter(([name]) => !removedFromShell.test(name)),
+  Object.entries({ ...process.env, LC_ALL: "C" }) // messages of git in English
+    .filter(([name]) => !removedFromShell.test(name)),
 ) as NodeJS.ProcessEnv;
 // Also works without a git name and email, as in CI.
 const gitSettings = ["user.name=Test", "user.email=test@example.com", "commit.gpgsign=false"];
@@ -72,10 +73,10 @@ export function runScript(checkout: string, script: string, { args = [], shell =
 export function loadSettings(checkout: string, shell: Shell = {}) {
   const file = JSON.stringify(join(checkout, "scripts/worktree.cjs"));
   const program = `require(${file}).loadSettings(); console.log(JSON.stringify(process.env))`;
-  const { status, output } = runNode(["--eval", program], shell);
+  const { status, stdout, output } = runNode(["--eval", program], shell);
   if (status !== 0) throw new Error(output);
 
-  const { DSELLER_WORKTREE, COMPOSE_PROJECT_NAME, COMPOSE_FILE, PORT, API_URL } = JSON.parse(output);
+  const { DSELLER_WORKTREE, COMPOSE_PROJECT_NAME, COMPOSE_FILE, PORT, API_URL } = JSON.parse(stdout);
 
   return { DSELLER_WORKTREE, COMPOSE_PROJECT_NAME, COMPOSE_FILE, PORT, API_URL };
 }
@@ -84,11 +85,12 @@ export function readSettingsFile(checkout: string) {
   return readFileSync(join(checkout, ".env"), "utf8");
 }
 
+/** `stdout` is what the program itself prints. `output` also has errors, and warnings of Node. */
 function runNode(args: string[], shell: Shell) {
   const { status, stdout, stderr } = spawnSync(process.execPath, args, {
     env: { ...cleanShell, ...shell },
     encoding: "utf8",
   });
 
-  return { status, output: stdout + stderr };
+  return { status, stdout, output: stdout + stderr };
 }
