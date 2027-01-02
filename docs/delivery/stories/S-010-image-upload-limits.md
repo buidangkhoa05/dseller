@@ -8,14 +8,14 @@ x-dseller-state: draft
 x-dseller-epic: E01
 x-dseller-depends-on: [S-009]
 x-dseller-branch: "story/s-010-image-upload-limits"
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T12:28:00Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T08:24:34Z" }
 ---
 
 # S-010: unsafe or oversized images are refused
 
 ## Progress
 - [x] PO: goal, scope and criteria written
-- [ ] SA: design and edge cases written
+- [x] SA: design and edge cases written
 - [ ] PO and SA agreed
 - [ ] Dev: analysed, questions answered, approach confirmed by SA
 - [ ] Dev: implemented, checks pass
@@ -66,14 +66,160 @@ Condition for E11: no link to a stored image is given out before re-encoding and
   image.
 
 ## Technical design
-(SA)
+A package inside the catalog module, `internal/modules/catalog/internal/images`, reads the upload, checks it and saves the unchanged bytes with the S-009 adapter.
+It uses only Go's own `image/jpeg` and `image/png`.
+
+**Why the catalog module:** it owns product images and, from E11 on, the table with their keys. Inside its `internal/` folder no other module can use the package. E11 builds it in the
+catalog's constructor; until then only its tests call it. `platform` is for code without business meaning, and these limits are product rules of DSeller.
+
+**What the SA tried** on 2027-01-02 with a prototype outside the repository, with Go 1.26.12 in containers with limited memory. Each image in the first table has 8000 x 5000 = 40 million pixels and was built by code.
+
+| Image | File | Time, 4 CPUs | Peak memory: one | Two at once, 3 rounds | The same with `runtime.GC()` |
+|---|---|---|---|---|---|
+| JPEG, ordinary | 9.6 MB | 0.5 s | 0.19 GB | 0.25 GB | 0.19 GB |
+| PNG, 8-bit with transparency | 156 KB | 0.2 s | 0.16 GB | 0.63 GB | not measured |
+| PNG, 16-bit with transparency, interlaced | 311 KB | 1.1 s | 0.63 GB | 1.9 GB | 1.3 GB |
+| JPEG, progressive, full colour | 235 KB | 1.4 s | 0.59 GB | 2.3 GB | 1.2 GB |
+| JPEG, progressive, CMYK | 313 KB | 2.2 s (4.9 s with half a CPU) | **0.94 GB** | **3.1 GB** | **1.9 GB** |
+
+- **A JPEG of 200 KB kept one CPU busy for 49 seconds.** It is progressive, with thousands of tiny scans that each visit the whole image. At 10 MB it would take about 40 minutes (calculated). Two such files would block
+  all images, and the pixel limit does not help. With the time limit below, a limit of 5 s ended it after 5.4 s, and 15 s after 15.1 s (that run read in smaller steps).
+- Of 91 JPEG files in a public collection of camera photos, 90 were accepted. The other one is named `corrupted.jpg`. All 162 valid files of PngSuite were accepted; its 14 broken ones were refused.
+- Cut off at every possible byte, a small JPEG, a progressive JPEG and a PNG were refused every time.
+- One changed byte: always found in a PNG. In a small JPEG, 711 of 833 such changes were **not** found.
+- Made with common tools and accepted: CMYK, RGB, progressive and restart markers, 16-bit and palette PNG, extra data after the end.
+  Refused: arithmetic, lossless and 12-bit JPEG, unusual colour sampling, and files without their last marker.
+- `govulncheck` found nothing in the prototype. The Go vulnerability database has no entry for the packages `image/...`, `compress/flate` or `compress/zlib`. 1.26.12 is the newest 1.26.
+
+Not tried: real photos from sellers, memory outside Linux containers, saving to the real storage (S-009 tested it).
+
+| File in `.../images/` | Content |
+|---|---|
+| `limits.go` | The three limits of AC9: the accepted formats, `maxBytes`, `maxPixels`, with the comment that they are not marketplace rules |
+| `refusal.go` | `Refusal` and its four codes |
+| `uploader.go` | `Uploader`, `Image`, `ErrStorage`, `Upload`, reading and saving |
+| `check.go` | Type, header and decoding |
+| `turns.go` | At most two at a time |
+
+**Pattern:** none beyond a small interface for storage, defined here as S-009 planned. The two formats are a short list of values: content type, first bytes, and Go's two functions for the header and the image.
+Do not use `image.Decode`: it accepts every format that any package in the program has registered.
+
+### Types
+```go
+type Image struct {
+	Key           string
+	ContentType   string // "image/jpeg" or "image/png"
+	Width, Height int    // as stored; EXIF rotation is not applied
+	Size          int    // bytes
+}
+
+type fileSaver interface {
+	Save(ctx context.Context, key string, file storage.File) error
+}
+
+// One per server: the limit of two images at a time counts per Uploader.
+func New(files fileSaver) *Uploader
+
+func (u *Uploader) Upload(ctx context.Context, content io.Reader) (Image, error)
+```
+`Upload` takes no file name and no claimed type, so neither can have an effect (AC4, AC8).
+
+### Steps
+1. **Read** with `io.ReadAll(io.LimitReader(content, maxBytes+1))`. More than `maxBytes` is too large (AC2). The caller closes the reader and makes sure that it ends: Go cannot interrupt a `Read`. An HTTP body ends with its connection.
+2. **Type:** the content must start with `FF D8 FF` or the 8 bytes of the PNG signature. An empty file is damaged; anything else is not supported.
+3. **Header** with `DecodeConfig`, which reads no pixels. Width or height below 1 is damaged: Go accepts a JPEG with height 0. The pixel count uses `int64`. The largest PNG sides are 2^31-1, so it cannot overflow.
+4. **Wait for a turn,** a channel with room for two, until the context ends. Check the context first: `select` picks at random when both are ready. Go serves waiting goroutines in order, but does not promise it.
+5. **Decode** everything and throw the pixels away. Call `runtime.GC()`, then give the turn back with `defer`.
+6. **Save** the original bytes under `catalog/images/` + `strings.ToLower(rand.Text())`, at least 128 random bits, with the content type from step 2.
+
+Only step 5 is inside the turn, so a slow sender or slow storage never holds one, and wrong types or sizes are refused without waiting. Nothing is saved before all checks have passed (AC7).
+
+### Decoding
+- **Why decode everything:** the header alone does not show a file that was cut off.
+- **What it does not find:** most changed bytes in a JPEG, which has no checksums; a progressive JPEG that lacks scans but has its end marker; anything after the end of the image, such as a ZIP or HTML file; later frames of an
+  animated PNG, which is accepted. All of this is stored unchanged. Re-encoding in E11 removes it, which is why no link may exist before.
+- Compressed PNG texts and colour profiles are skipped, not unpacked. Pixel data that unpacks to more than the header says is refused as soon as the image is full.
+- **Time limit: 15 seconds,** counted from the start of the turn. A small reader checks the context before each read and returns its error, so the limit and a cancelled request both end the decoding, about 0.4 s late in the trial.
+  Work after the last read, 1 to 2 s at most, is not interrupted. After decoding, look at the contexts first: PNG hides the cause of an error.
+- **`runtime.GC()`** keeps garbage of earlier images from adding up: 1.9 instead of 3.1 GB. Say so in a comment.
+- **No `recover`.** Decoding runs in the caller's goroutine, and the HTTP server and the job runner already catch and log panics. `defer` frees the turn. Running out of memory cannot be caught, see Risks.
+
+### Errors
+| Result | Error | For E11 |
+|---|---|---|
+| Too large | `Refusal` `image_too_large` | The seller must choose another file |
+| Too many pixels | `image_too_many_pixels` | |
+| Not JPEG or PNG, or a kind that Go cannot read (its `UnsupportedError`) | `image_type_not_supported` | The text should say: save it as an ordinary JPEG or PNG |
+| Empty, cut off, broken, no width or height | `image_damaged` | |
+| Storage failed | wraps `ErrStorage` and the cause | Try again later |
+| The sender's data could not be read, the request was cancelled, or decoding took over 15 s | wraps the cause, neither `Refusal` nor `ErrStorage` | General error |
+
+- `type Refusal string` has the method `Error`, so callers use `errors.Is(err, images.Damaged)`, or `errors.AsType[images.Refusal](err)` to get the code. Go's own message is wrapped for the log and never shown to a seller.
+- Every error comes with an empty `Image`, so without a key. After `ErrStorage` the file may still be in storage, as S-009 explains. It is not a refused file.
+- The 15 seconds are not a refusal: the worst valid image took 4.9 s alone with half a CPU, so two at once need about 10 s (calculated), and an honest seller meets the limit only when the server is overloaded.
+- **The contract does not change yet.** It describes endpoints, and there is none. The codes fit `error.code` and the form of `unavailable`. E11 adds them to its endpoint, and adds the texts in both languages to `messageKeyFor`.
+  A test fixes the four strings.
+
+### Tests
+- **Test images are built by code;** no image file is added. Go's encoders make small images. A helper writes PNG chunks with correct checksums, so that any header, padding to exactly 10,000,000 bytes, and 40 million pixels are possible from
+  a few KB. A second helper writes the progressive JPEG with many scans. GIF, WebP, SVG and HTML need only their first bytes.
+- Exactly 40 million pixels uses an 8-bit grey PNG: 0.7 s and 0.14 GB with `-race`. The heaviest kinds are **not** part of `pnpm test`, because `-race` multiplies their memory. QA runs them alone in a container with a memory limit.
+- `export_test.go` can replace the decode function and the 15 seconds, for turns, cancelling, panic and the time limit, without sleeping.
+- Most tests use a fake `fileSaver`. One integration test saves a JPEG and a PNG to real storage and reads them back.
+
+**Refused:** checking only headers (misses cut files); our own PNG or JPEG checker without pixels in memory (more security-critical code of our own); another image library (Go's is enough, and `libvips` needs C code);
+counting JPEG scans (covers only one attack; the time limit covers all); `GOMEMLIMIT` alone (the peak stayed at 2.1 GB, and it is easy to forget when deploying); a queue limit (AC10 says an image is not refused for waiting).
+
+**Risks:**
+- **Memory of the server.** Two of the worst images need 1.9 GB together, plus what the rest of the server uses. A server with less can be stopped by two small files. Until hosting is chosen nothing calls this code. E17 plans about 2.5 GB for the
+  server process, or sets the number of turns to 1, which halves it.
+- **Waiting uploads** hold 10 MB or somewhat more each, without a limit on their number. E11 limits uploads per shop and per server.
+- **Repeated slow images** can hold both turns for 15 s each. E11 needs login and a rate limit before the endpoint opens.
+- Go refuses a few valid kinds of JPEG that browsers may show. The seller can save the image again.
 
 ### Tasks
-- [ ] T1: ...
+- [ ] T1: limits, refusals, reading, type and header check, with the test image helpers (AC2 to AC4, AC6, AC9)
+- [ ] T2: complete decoding with cancelling and the time limit (AC5)
+- [ ] T3: turns and `runtime.GC()` (AC10)
+- [ ] T4: key, saving and `ErrStorage`, with the integration test (AC1, AC7, AC8, AC11)
+- [ ] T5: docs: "Files" in the architecture (what is checked, memory, one `Uploader` per server) and `log.md`
 
 ## Edge cases
-(SA and QA)
-- EC1: ...
+Size and reading:
+- EC1: exactly 10,000,000 bytes, as a valid image, is stored. One byte more is `image_too_large`, and a counting reader shows 10,000,001 bytes read, also when it could give far more.
+- EC2: the reader fails in the middle: its error can be found with `errors.Is`; it is not a `Refusal`, not `ErrStorage`, and nothing is saved.
+- EC3: a reader that gives one byte at a time works. While one upload reads slowly, two others are decoded.
+
+Type:
+- EC4: empty is `image_damaged`. Text, HTML, SVG, GIF, WebP, and only the first two bytes of a JPEG are `image_type_not_supported`. So is a text or a space in front of a valid image.
+- EC5: a PNG is stored as `image/png` and a JPEG as `image/jpeg`. The error and the key never contain text from the file.
+- EC6: 12-bit and arithmetic JPEG, and CMYK without the Adobe marker, are `image_type_not_supported`. CMYK with it is stored.
+
+Header and pixels:
+- EC7: exactly 40,000,000 pixels are stored. 40,000,001 x 1 and JPEG 65535 x 65535 are `image_too_many_pixels`, also when the file has no pixel data, and no turn is used.
+- EC8: a PNG with a side of 0 or 2^31, and a JPEG with width or height 0, are `image_damaged`. Above 2^60 pixels, such as 2^31-1 on both sides, Go itself refuses the PNG header: `image_type_not_supported`, without decoding.
+- EC9: a PNG header that promises more or fewer pixels than the data has is `image_damaged`. Data that unpacks to hundreds of MB for a 100 x 100 image is refused at once.
+
+Damaged:
+- EC10: a JPEG, a progressive JPEG and a PNG cut off at any byte are refused. So is one without only its last marker.
+- EC11: a PNG with one changed byte is refused. A JPEG with one may be accepted (a known limit).
+- EC12: extra data after the end, a file that is also a ZIP or HTML, and an animated PNG are stored unchanged (a known limit until E11).
+
+Turns:
+- EC13: with two images in decoding, a third waits and is then stored. At no moment more than two decode. With many at once all finish.
+- EC14: cancelling ends the wait at once, `errors.Is(err, context.Canceled)` is true, no turn is lost and nothing is saved. The same with a context that had ended before the call, and with a deadline.
+- EC15: cancelling during decoding ends it at the next read and frees the turn.
+- EC16: the JPEG with many scans ends at the time limit, with an error that is not a `Refusal`; the next image is then decoded.
+- EC17: after a panic in the decoder, and after refused images, both turns are free.
+- EC18: two saves that hang in storage do not keep others from being decoded.
+- EC19: the heaviest 40 million pixel images, two at once and several times, stay below 2.2 GB (QA, in a container of its own).
+
+Saving:
+- EC20: every refusal leaves storage without a call to `Save`.
+- EC21: storage fails: `ErrStorage`, the cause can still be found, no `Refusal`, and an empty `Image`. Cancelled during the save: also no key, and `context.Canceled` can be found.
+- EC22: the same image twice, also at the same time, gives two keys of the form `catalog/images/<26 of a-z, 2-7>`. The stored bytes are the same as those sent.
+
+Not applicable: Vietnamese file names, because the function takes no name; access to another shop's images, because there is no shop before E11.
 
 ## Implementation notes
 (Dev)
@@ -102,3 +248,4 @@ Condition for E11: no link to a stored image is given out before re-encoding and
 - Round 1, SA to PO: asked to clarify AC2, add AC10 and AC11, and allow no image link before re-encoding exists.
 - Round 2, PO to SA: accepted; AC10 is per server, and a third image waits instead of being refused.
 - Round 2, SA to PO: scope and criteria confirmed; a design is needed before building.
+- Design round 1, SA to PO: the scope holds. A 200 KB JPEG can keep the server busy for 49 seconds, so the SA proposes AC12, a time limit of 15 seconds for decoding, and more exact wording for AC6, AC10 and AC11.

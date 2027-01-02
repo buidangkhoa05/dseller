@@ -4,7 +4,7 @@ title: Delivery status
 description: What the agent team is doing now, the story board, and what waits for the owner.
 tags: [delivery, status]
 status: stable
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T08:12:37Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T08:25:41Z" }
 ---
 
 # Delivery status
@@ -15,8 +15,8 @@ results and discussion. See [how the team works](../decisions/0010-agent-deliver
 ## Now
 
 - **Active story:** [S-010](./stories/S-010-image-upload-limits.md) on branch `story/s-010-image-upload-limits`
-- **Step:** The SA designs S-010.
-- **Next:** The PO confirms the design and QA checks it on paper.
+- **Step:** The PO decides on one new and three clearer criteria for S-010.
+- **Next:** QA checks the design on paper, then Dev analyses it.
 
 ## Board
 
@@ -56,6 +56,7 @@ The plan lists the known
 
 Newest first, one line per step.
 
+- 2027-01-02T08:25:41Z: S-010: the SA wrote the design, tasks and edge cases
 - 2027-01-02T08:12:37Z: S-010: branch created; the SA designs
 - 2027-01-02T08:11:50Z: S-009 done: QA passed it, the PO accepted it and [pull request 11](https://github.com/buidangkhoa05/dseller/pull/11) is ready for review
 - 2027-01-02T08:04:49Z: S-009: QA passed all criteria and edge cases, no bugs
