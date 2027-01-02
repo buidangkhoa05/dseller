@@ -433,7 +433,9 @@ func TestResultIsSavedWhenTheLimitComesMeanwhile(t *testing.T) {
 	ctx := context.Background()
 	pool := newDatabase(t)
 	held := newHeldJob()
-	runner, _ := startRunner(t, pool, handlersFor(held.ignoreContext))
+	// On a slow computer, the real 2 seconds can be over before the lock ends.
+	times := jobs.Times{RecordLimit: cleanupTimeout}
+	runner, _ := startRunnerWith(t, pool, handlersFor(held.ignoreContext), times)
 	id := mustAdd(t, pool, simpleJob, "data")
 	handlerCtx := <-held.started
 

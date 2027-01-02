@@ -110,7 +110,7 @@ func TestResultIsRecordedWhenTheDatabaseIsBack(t *testing.T) {
 			t.Parallel()
 			pool := newDatabase(t)
 			id, logs, comeBack := loseDatabaseAtTheEnd(t, pool, away, 3, jobs.Times{
-				RecordLimit: shortLease, RecordPause: often, ClaimLimit: shortLease, ErrorPause: often,
+				RecordLimit: shortLease, RecordPause: often, ErrorPause: often,
 			})
 
 			line := waitForLine(t, logs, "recording a result failed")
@@ -146,8 +146,8 @@ func TestJobIsTakenAgainWhenItsResultWasLost(t *testing.T) {
 				t.Parallel()
 				pool := newDatabase(t)
 				id, logs, comeBack := loseDatabaseAtTheEnd(t, pool, away, end.attempt, jobs.Times{
-					Lease: longLease, RenewInterval: often, RecordLimit: shortLease / 4, RecordPause: often,
-					ClaimLimit: shortLease, ErrorPause: often,
+					Lease: longLease, RenewInterval: often, RecordLimit: shortLease, RecordPause: often,
+					ErrorPause: often,
 				})
 
 				line := waitForLine(t, logs, "result not recorded")

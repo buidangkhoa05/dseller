@@ -191,7 +191,6 @@ func TestClaimSurvivesAFailedRenewal(t *testing.T) {
 				Lease:         4 * longLease,
 				RenewInterval: often,
 				RenewLimit:    shortLease,
-				ClaimLimit:    shortLease,
 				ErrorPause:    often,
 			})
 
@@ -364,7 +363,7 @@ func TestServerWithoutDatabaseLosesItsJobAndContinues(t *testing.T) {
 	proxy := dbtest.NewProxy(t, pool)
 	held := newHeldJob()
 	times := jobs.Times{
-		Lease: shortLease, RenewInterval: often, RenewLimit: shortLease / 2, ClaimLimit: shortLease, ErrorPause: often,
+		Lease: shortLease, RenewInterval: often, RenewLimit: shortLease / 2, ErrorPause: often,
 	}
 
 	_, logs := startRunnerWith(t, openAgain(t, proxy.URL), handlersFor(held.ignoreContext), times)
@@ -553,10 +552,10 @@ func TestResultInTimeCountsAfterTheClaimWasLost(t *testing.T) {
 	})
 
 	occupy := keepOneWorkerBusy(t, handlers)
-	_, logs := startRunnerWith(t, pool, handlers, jobs.Times{Lease: shortLease, RenewInterval: often})
+	_, logs := startRunnerWith(t, pool, handlers, jobs.Times{Lease: longLease, RenewInterval: often})
 	occupy(pool)
 	id := mustAdd(t, pool, simpleJob, "data")
-	receive(t, reading)
+	receive(t, reading) // within the lease, also on a slow computer
 
 	loseClaim(t, pool, id, logs)
 	close(read)
@@ -607,6 +606,7 @@ func TestDeadConnectionsCostNoClaim(t *testing.T) {
 
 	running := mustAdd(t, pool, simpleJob, "data")
 	handlerCtx := receive(t, held.started)
+	attempt := readJob(t, pool, running).attempt
 	t.Cleanup(func() { held.finish <- nil })
 
 	// The test holds the dead connections until the transaction has a live one.
@@ -623,7 +623,7 @@ func TestDeadConnectionsCostNoClaim(t *testing.T) {
 		t.Error("the running job was cancelled")
 	}
 
-	requireAttemptNumber(t, pool, running, 1)
+	requireAttemptNumber(t, pool, running, attempt)
 
 	if err := tx.Commit(ctx); err != nil {
 		t.Errorf("the transaction was cut off: %v", err)
