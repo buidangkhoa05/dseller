@@ -8,7 +8,7 @@ x-dseller-state: draft
 x-dseller-epic: E01
 x-dseller-depends-on: []
 x-dseller-branch: "story/s-009-object-storage-adapter"
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T06:09:33Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T06:12:32Z" }
 ---
 
 # S-009: the backend stores files in object storage
@@ -16,7 +16,7 @@ generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T06:09:33Z" }
 ## Progress
 - [x] PO: goal, scope and criteria written
 - [x] SA: design and edge cases written
-- [ ] PO and SA agreed
+- [x] PO and SA agreed
 - [ ] Dev: analysed, questions answered, approach confirmed by SA
 - [ ] Dev: implemented, checks pass
 - [ ] SA: one full code review done, required changes fixed, approved
@@ -34,7 +34,10 @@ In:
 - A storage adapter in the backend platform: save, read and delete a file, using only the standard S3
   API ([decision 0007](../../decisions/0007-object-storage.md))
 - Its settings read from the environment
-- Integration tests against the real storage server, locally and in CI
+- Integration tests against the real storage server, locally and in CI. For this, `pnpm dev`, `pnpm test` and
+  `pnpm test:e2e` also start the local storage server
+
+The size limit in AC8 is technical. It is not the image limit of S-010 and not a marketplace rule.
 
 Out: image checks (S-010), upload endpoints and screens (E11), links that marketplaces or browsers can
 open (E11), resizing, storage backups and production hosting (E17).
@@ -45,13 +48,18 @@ open (E11), resizing, storage backups and production hosting (E17).
   reachable".
 - AC3: After deletion the file can no longer be read. Deleting a file that does not exist succeeds.
 - AC4: Requesting a saved file from the storage server without credentials is refused.
-- AC5: If storage cannot be reached, each operation returns an error within 10 seconds. A whole save or
-  read that takes longer than 30 seconds is stopped with an error. Cancelling the request stops the
-  operation.
-- AC6: A missing storage setting gives an error that names the setting. No error or log line contains
-  the secret key.
+- AC5: If storage cannot be reached, or accepts the connection but does not answer, each operation returns
+  an error within 10 seconds. If storage goes silent in the middle of an operation, the error comes within
+  10 seconds of that moment. Any operation that takes longer than 30 seconds is stopped with an error.
+  Cancelling the request stops the operation.
+- AC6: If a storage setting is missing or empty, the server does not start, and the error names the
+  setting. If the settings are there but storage is away, the server starts, and `/readyz` answers as it
+  does without storage problems. No error or log line contains the secret key.
 - AC7: `pnpm test` starts what the storage tests need, and CI runs the same tests against a real storage
-  server. Tests leave no files behind and can run at the same time as each other.
+  server. A test run that is not killed leaves no files behind, and tests can run at the same time as each
+  other.
+- AC8: A file of exactly 16 MiB (16,777,216 bytes) is saved and read back. Saving a larger file gives an
+  error, stores nothing, and leaves an existing file under the same key unchanged.
 
 ## Technical design
 One small package, `internal/platform/storage`, wraps the S3 client. Files go in and out as whole byte slices, not as streams.
@@ -226,3 +234,6 @@ Access and tests:
 - Round 2, SA to PO: scope and criteria confirmed; a design is needed before building.
 - Design, SA to PO: the scope holds. Three proposals for the criteria: AC5 also covers storage that accepts a connection but does not answer; AC6 says that the
   server does not start without the settings, but does start, and stays ready, when storage is away; a new AC8 says that a file over 16 MiB (16,777,216 bytes) is refused.
+- Design, PO to SA: agreed, all three proposals accepted. AC5 also covers storage that goes silent halfway, and its 30 seconds apply to deleting too.
+  AC7 excepts a killed test run, as the design does. A save whose answer was lost counts as not saved: the seller may have to upload again, but is
+  never told that a file is safe when it may not be. Three more notes for E11 are in the epic plan.
