@@ -8,7 +8,7 @@ x-dseller-state: building
 x-dseller-epic: E01
 x-dseller-depends-on: [S-009]
 x-dseller-branch: "story/s-010-image-upload-limits"
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T08:50:38Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T08:58:13Z" }
 ---
 
 # S-010: unsafe or oversized images are refused
@@ -17,7 +17,7 @@ generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T08:50:38Z" }
 - [x] PO: goal, scope and criteria written
 - [x] SA: design and edge cases written
 - [x] PO and SA agreed
-- [ ] Dev: analysed, questions answered, approach confirmed by SA
+- [x] Dev: analysed, questions answered, approach confirmed by SA
 - [ ] Dev: implemented, checks pass
 - [ ] SA: one full code review done, required changes fixed, approved
 - [ ] QA: all criteria and edge cases pass
@@ -178,7 +178,8 @@ Only step 5 is inside the turn, so a slow sender or slow storage never holds one
 | Storage failed, or the request was cancelled during the save | wraps both `ErrStorage` and the cause, such as `context.Canceled` | Try again later |
 | The sender's data could not be read, the request was cancelled before the save, or decoding took over 15 s | wraps the cause, neither `Refusal` nor `ErrStorage` | General error |
 
-- `type Refusal string` has the method `Error`, so callers use `errors.Is(err, images.Damaged)`, or `errors.AsType[images.Refusal](err)` to get the code. Go's own message is wrapped for the log and never shown to a seller.
+- `type Refusal string` has the method `Error`, so callers use `errors.Is(err, images.Damaged)`, or `errors.AsType[images.Refusal](err)` to get the code. Go's own message is added as text (`%v`), for the log only.
+  It is not wrapped, or a cut file would match `io.ErrUnexpectedEOF`, as a broken upload does (EC26).
 - Every error comes with an empty `Image`, so without a key. After `ErrStorage` the file may still be in storage, as S-009 explains. It is not a refused file. That is also why a cancelled save is
   `ErrStorage`: a caller must not conclude that nothing was stored. One that wants to know whether its request was cancelled checks its own context.
 - The time limit wraps `context.DeadlineExceeded`, with a message that names the limit.
@@ -190,8 +191,10 @@ Only step 5 is inside the turn, so a slow sender or slow storage never holds one
 - **Test images are built by code;** no image file is added. Go's encoders make small images. A helper writes PNG chunks with correct checksums, so that any header, padding to exactly 10,000,000 bytes, and 40 million pixels are possible from
   a few KB. A second helper writes the progressive JPEG with many scans. GIF, WebP, SVG and HTML need only their first bytes.
 - Exactly 40 million pixels uses an 8-bit grey PNG: 0.7 s and 0.14 GB with `-race`. The heaviest kinds are **not** part of `pnpm test`, because `-race` multiplies their memory. QA runs them alone in a container with a memory limit.
-- **Time and turns are tested with `testing/synctest`,** which has a fake clock, so the real 15 seconds stay a constant that no test can change. `export_test.go` replaces only the decode function. Create the `Uploader` and its contexts inside the bubble.
-  - The clock moves only while every goroutine waits, never while one computes. So the replaced function sleeps or waits for its context, and can then call the real one, which shows that the real decoder's error is understood.
+- **Time and turns are tested with `testing/synctest`,** which has a fake clock, so the real 15 seconds stay a constant that no test can change. `export_test.go` replaces only the field
+  `decode func(format, io.Reader) error` of `Uploader`. It gets the reader that already has the limit, so the real reader, limit and turns stay under test. Create the `Uploader` and its contexts inside the bubble.
+  - The clock moves only while every goroutine waits, never while one computes. So the replaced function sleeps, or sleeps in short steps with an empty read after each until the reader gives an error, and can then call the real one, which shows that the real decoder's error is understood.
+  - Never let a sleep end exactly at a limit: which one comes first is then random. Use 1 ns less and 1 ns more.
   - Stopping the real decoder in the middle needs real time: a JPEG with many scans and far fewer pixels, cancelled after about 0.1 s. QA measures the real 15 s with 40 million pixels.
   - Real storage does not work inside a bubble. The integration test runs outside.
 - Most tests use a fake `fileSaver`. One integration test saves a JPEG and a PNG to real storage and reads them back.
@@ -202,6 +205,8 @@ counting JPEG scans (covers only one attack; the time limit covers all); `GOMEML
 **Risks:**
 - **Memory of the server.** Two of the worst images need 1.9 GB together, plus what the rest of the server uses. A server with less can be stopped by two small files. Until hosting is chosen nothing calls this code. Plan 2.5 GB for each
   server process, with at most 20 more uploads waiting (2.25 GB measured), or set the number of turns to 1, which halves the 1.9 GB. An old and a new server that overlap on one machine need it twice.
+- **The header check runs outside the turns and cannot be stopped.** The 10 MB bound it: the worst file found, a palette PNG of empty chunks, takes 0.6 s, a JPEG under 0.05 s. With 20 such files at once on 2 CPUs the last was done after 11 s, while other
+  work went on and was 45 ms late at most. So it slows a server but does not block it.
 - **Waiting uploads** hold 10 MB or somewhat more each, without a limit on their number. E11 limits uploads per shop and per server.
 - **Repeated slow images** can hold both turns for 15 s each. E11 needs login and a rate limit before the endpoint opens.
 - Go refuses a few valid kinds of JPEG that browsers may show. The seller can save the image again.
@@ -254,7 +259,8 @@ Added by QA before the build. Numbers marked "measured" come from QA's trial of 
 
 Two answers that could both be right:
 - EC23: the first step that fails decides. Over 10 MB of text, GIF or anything else is `image_too_large`. A 12-bit or lossless JPEG and a PNG with an unknown colour depth are `image_type_not_supported`,
-  also with more than 40 million pixels. A PNG with a wrong header checksum is `image_damaged`, whatever size it claims.
+  also with more than 40 million pixels. Inside the PNG header Go looks at
+  the checksum last. So a wrong checksum is `image_damaged`, also with a size such as 100000 x 100000, but `image_type_not_supported` if the header also has a size of 2^60 pixels or more, or a colour depth, compression or filter method that Go does not know.
 - EC24: a JPEG of 65535 x 65535 that ends directly after its size is `image_too_many_pixels` only if it has a JFIF header. Without one, Go reads on to the start of the pixel data and the result is `image_damaged`. So the
   JPEG in EC7 has one of the two. A PNG of 2^30 x 2^30, exactly 2^60 pixels, is already `image_type_not_supported`; one row less is `image_too_many_pixels`.
 - EC25: a refused file (empty, wrong type, too many pixels) gives its refusal at once while both turns are taken, and also when the context has ended.
@@ -275,6 +281,7 @@ Time limit and turns:
 - EC32: a valid image whose decoding ends without an error, but after the limit or after cancelling, is not stored and gives the error of EC16 or EC15.
 - EC33: when the caller's own deadline comes before the 15 seconds, `context.DeadlineExceeded` can be found, and it is neither a `Refusal` nor `ErrStorage`. A caller that must know whose limit it was checks its own context.
 - EC34: a turn becomes free at the same moment as a waiting request is cancelled, many times with `-race`: afterwards two images can still be decoded at once.
+  The test spreads the moment over small real delays and logs how often each side won. It fails only when a turn is lost, not when one side never won.
 - EC35: two `Uploader`s do not share turns, as two servers do not. Both can save to the same bucket, with different keys.
 - EC36: a panic in `Save` reaches the caller and blocks nothing. A time limit of storage itself gives `ErrStorage`, with `context.DeadlineExceeded` also found.
 
@@ -322,3 +329,5 @@ Not applicable: Vietnamese file names, because the function takes no name; acces
   cancelled save gives both errors. Time is tested with `testing/synctest`. Open for the PO, not blocking: "2^60 pixels or more" in AC6.
 - Design round 2, PO to SA and QA: agreed. AC6 now says "2^60 pixels or more", gives the order of the codes as in EC23, and counts an image without width or height as damaged (EC8). The changed design fits all criteria.
 - Design round 2, QA to SA and PO: agreed, by reading the changed text. G1 to G4 (EC30, EC27, EC7 with EC24, EC21) are settled and nothing blocks the build. QA measures EC30 and the real 15 seconds again on the built code.
+- Build round 1, Dev to SA: one sentence of EC23 does not match Go's PNG decoder; three smaller questions on the header check, the test seam and the steps between T1 and T4.
+- Build round 1, SA to Dev: approach confirmed. EC23 follows Go's order inside the PNG header, which fits AC6; the header check stays outside the turns; the test seam and the steps between the tasks are as Dev proposed. No criterion changes.

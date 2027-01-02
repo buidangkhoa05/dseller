@@ -4,7 +4,7 @@ title: Delivery status
 description: What the agent team is doing now, the story board, and what waits for the owner.
 tags: [delivery, status]
 status: stable
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T08:50:38Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T08:58:13Z" }
 ---
 
 # Delivery status
@@ -15,8 +15,8 @@ results and discussion. See [how the team works](../decisions/0010-agent-deliver
 ## Now
 
 - **Active story:** [S-010](./stories/S-010-image-upload-limits.md) on branch `story/s-010-image-upload-limits`
-- **Step:** Dev analyses S-010 and proposes an approach.
-- **Next:** The SA confirms the approach, then Dev builds.
+- **Step:** Dev builds S-010 (tasks T1 to T5).
+- **Next:** The SA reviews the code.
 
 ## Board
 
@@ -56,6 +56,8 @@ The plan lists the known
 
 Newest first, one line per step.
 
+- 2027-01-02T08:58:13Z: S-010: the SA confirmed Dev's approach; Dev builds
+- 2027-01-02T08:55:13Z: S-010: Dev proposed an approach and found one wrong sentence in the edge cases
 - 2027-01-02T08:50:38Z: S-010: PO, SA and QA agree on the design; Dev analyses
 - 2027-01-02T08:48:53Z: S-010: the PO confirmed the order of the refusal codes
 - 2027-01-02T08:48:15Z: S-010: the SA settled QA's four gaps
