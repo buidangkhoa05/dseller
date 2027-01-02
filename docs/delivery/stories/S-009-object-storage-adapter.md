@@ -4,11 +4,11 @@ title: "S-009: the backend stores files in object storage"
 description: The backend can save, read and delete files in the private image bucket, tested against the real storage server.
 tags: [delivery, e01]
 status: draft
-x-dseller-state: review
+x-dseller-state: building
 x-dseller-epic: E01
 x-dseller-depends-on: []
 x-dseller-branch: "story/s-009-object-storage-adapter"
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T07:19:43Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T07:36:36Z" }
 ---
 
 # S-009: the backend stores files in object storage
@@ -171,6 +171,10 @@ It is a technical bound, not the image limit of S-010.
 - **Two first runs.** When two `docker compose run` start together and a container or the network does not exist yet, both try to create it, and one or both end with an error such as "Conflict" or "already exists".
   PostgreSQL alone has this problem today: one of the two failed in 3 of 3 tries with the unchanged `compose.yaml`. With storage at least one failed in 3 of 3, once both. With existing containers, running or
   stopped, all 12 pairs of runs worked, and a repeated run works. The local environment page says so; there is no lock or start script for it.
+  The same can happen once after `compose.yaml` changes a container that exists, because Compose then replaces it.
+- **PostgreSQL connections.** `postgres` in `compose.yaml` gets `command: ["postgres", "-c", "max_connections=300"]`. Two runs used up to 160 at once on 16 cores, and the default is 100. Compose replaces the container at the
+  next start and keeps its data. CI keeps the default: it has one run, and fewer cores. Each worktree of S-011 has its own PostgreSQL.
+- **A failed test ends.** `dbtest` closes its pool with `database.Close`, which waits at most 1 second. `pool.Close` waits for ever when a test fails while it has a transaction open.
 - **Faults** need no real storage: a listener that never answers (keep it referenced, or Go closes it), `httptest` servers for 404, 503, short and slow answers, and a small proxy of its own, not `dbtest.Proxy`,
   which is built around a database pool and query texts. A server that plays S3 must send `x-amz-request-id` and `Last-Modified`, or its test passes for the wrong reason.
 - **Secrets in test code** are random (`rand.Text`), not literals. The local password stands in `quality.yml` once, with a comment that it is the public one from `compose.yaml`.
@@ -180,7 +184,7 @@ It is a technical bound, not the image limit of S-010.
 `github.com/minio/minio-go/v7` **v7.4.1**, of 2026-10-12, Apache-2.0. It was the latest release on 2027-01-02, and the project was active in December 2026. Its dependencies have Apache, MIT or BSD licences; `zeebo/assert`, used only by their tests, was not determined.
 It needs `golang.org/x/net` 0.60.0, which has known vulnerabilities: also run `go get golang.org/x/net@v0.64.0`. With that, `govulncheck -test` on a copy of the backend found nothing.
 
-**Refused:** the AWS SDK (larger, and decision 0011 proposes `minio-go`); a streaming API (see above); `minio.Client.GetObject` (can send several requests); an `ErrUnavailable` (no caller needs it); a lock or script for two first runs (rare, and one more run solves it); a check of storage in `/readyz` or at the start.
+**Refused:** the AWS SDK (larger, and decision 0011 proposes `minio-go`); a streaming API (see above); `minio.Client.GetObject` (can send several requests); an `ErrUnavailable` (no caller needs it); a lock or script for two first runs (rare, and one more run solves it); fewer `jobs` tests at once (every run gets slower, and the limit would depend on the computer); a check of storage in `/readyz` or at the start.
 
 **Risks:**
 - Files over 16 MiB need another design, such as multipart. Import files (E12) may reach that.
@@ -285,11 +289,22 @@ for reads) and got tests. Now each one makes a test fail. Removing the 30 s limi
 - `storage` tests take about 11 s, because two of them wait for 5 s each.
 
 ## SA review
-(SA)
-- Commit reviewed:
-- Required changes and result:
-- Optional remarks left open:
-- For the owner to look at:
+- **Commit reviewed:** `4761b18`, against `story/s-008-job-retry-and-recovery`. Not approved yet: R1 to R3 are open.
+- **Verdict on the code:** the store matches the design, and no finding concerns `storage.go`, `transport.go`, `settings.go`, `check.go` or `config.go`. Module rules, secrets and time limits are as agreed.
+- **Required changes and result:**
+  - R1, `compose.yaml:39`: PostgreSQL's 100 connections are too few for two test runs (AC7, EC20). Add the `command` with `max_connections=300`, with a comment. Open.
+  - R2, `apps/api/internal/platform/database/dbtest/dbtest.go:44`: `t.Cleanup(pool.Close)` hangs when a test fails with an open transaction. Use `database.Close(pool)`, and add a test. Open.
+  - R3, `apps/api/internal/platform/storage/limits_test.go:88`: `requireSoon` waits for the operation without a limit, so without the 30 s limit the whole run hangs. Give its context the limit `soon`. Open.
+- **What the SA tried**, in containers of its own:
+  - The hang: 1 of 4 runs of the `jobs` tests hung with 45 connections, in `TestJobInAnOpenTransactionWaitsForTheCommit`, in the clean-up of `dbtest`. With R2, 0 of 10. A test that leaves a transaction open ends after 1.2 s instead of never.
+  - Two whole runs at the same time with R1 to R3, three times: 6 of 6 passed, with up to 132, 148 and 160 connections.
+  - R1 on a container that already exists, three times: replaced at the next start, and the rows were kept. When two runs started together right after the change, one of them failed, 2 of 2 times.
+  - R3 with the 30 s limit removed: four clear failures after 20 s each.
+  - Modules: `go mod verify` passed and `go mod tidy` changes nothing. All modules that are built have MIT, BSD, Apache or similar free licences. No module that was there before changed its version.
+- **Optional remarks left open:**
+  - `limits_test.go:107`: where the network refuses 192.0.2.1 at once, the test does not show the limit for connecting. Accepted: another test checks the value, and it works on common networks. A `t.Log` with the time would make it visible.
+  - The explanation of commit `e85a1ce` is in its subject line. Leave it.
+- **For the owner to look at:** the local PostgreSQL container is replaced once at the next start; its data stays. The public local storage password is now also in `quality.yml`.
 
 ## Test results
 (QA)
@@ -323,3 +338,4 @@ for reads) and got tests. Now each one makes a test fail. Removing the 30 s limi
 - Build round 1, Dev to SA: `Read` could return a shortened file when an answer states no length; five smaller questions on structure.
 - Build round 1, SA to Dev: all six proposals accepted, approach confirmed. `Read` refuses an answer without a stated length; the pinned storage server always stated it, also for 0 bytes. EC8, EC16 and EC24 say so.
 - Build round 2, Dev to SA: T1 to T5 built. Two runs of `pnpm test` at once fail in `jobs` with too many PostgreSQL connections, also with the code before S-009; the SA decides (AC7).
+- Review, SA to Dev: three required changes (R1 to R3), none in the store itself. Two test runs need more PostgreSQL connections; the hang Dev saw comes from `dbtest` and is older than S-009.
