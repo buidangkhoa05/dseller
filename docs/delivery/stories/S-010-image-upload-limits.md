@@ -8,7 +8,7 @@ x-dseller-state: testing
 x-dseller-epic: E01
 x-dseller-depends-on: [S-009]
 x-dseller-branch: "story/s-010-image-upload-limits"
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T10:28:59Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T10:55:32Z" }
 ---
 
 # S-010: unsafe or oversized images are refused
@@ -20,7 +20,7 @@ generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T10:28:59Z" }
 - [x] Dev: analysed, questions answered, approach confirmed by SA
 - [x] Dev: implemented, checks pass
 - [x] SA: one full code review done, required changes fixed, approved
-- [ ] QA: all criteria and edge cases pass
+- [x] QA: all criteria and edge cases pass
 - [ ] PO: accepted
 - [ ] Lead: checks rerun, branch pushed, pull request opened
 - [ ] CI passed
@@ -393,7 +393,7 @@ Not applicable: Vietnamese file names, because the function takes no name; acces
 - **Still open:** the memory itself (AC13, EC19, EC38, EC41), and EC16 and EC30 with the limit. QA measures them.
 
 ## Test results
-(QA)
+(QA) The result of round 2. Memory runs: without `-race`, 2 CPUs, a container of exactly 2,500,000,000 bytes, and `GOMEMLIMIT=2200000000` unless another limit is named.
 
 | ID | Result | Evidence |
 |---|---|---|
@@ -408,7 +408,8 @@ Not applicable: Vietnamese file names, because the function takes no name; acces
 | AC9 | pass | Read: all three are in `limits.go`, with the comment |
 | AC10 | pass | EC3, EC13, EC14, EC18 |
 | AC11 | pass | `TestKindsOfErrors`, `TestReadingFails`; EC21 |
-| AC12 | pass | EC16, EC30: at most 1.85 s late |
+| AC12 | pass | EC16, EC30: at most 1.85 s late in both rounds |
+| AC13 | pass | `TestStartedServerLimitsItsMemory`, `TestLimitMemory`; EC19, EC38, EC41. By hand the whole server with its own limit, database, real storage and a trial upload endpoint: 22 uploads of 10 MB at once, 110 in all, twice: all stored, at most 2.21 GB. With `GOMEMLIMIT=1TiB` the same server was killed |
 | EC1 | pass | `TestLargestImages`, `TestTooManyBytes` |
 | EC2 | pass | `TestReadingFails` |
 | EC3 | pass | `TestUnusualReaders`, `TestSlowSenderHoldsNoTurn` |
@@ -424,10 +425,10 @@ Not applicable: Vietnamese file names, because the function takes no name; acces
 | EC13 | pass | `TestTwoImagesAreDecodedAtATime` |
 | EC14 | pass | `TestCallerStopsWaiting`, `TestContextHadEndedBefore` |
 | EC15 | pass | `TestCallerStopsDecoding`, `TestRealDecoderStopsInTheMiddle` |
-| EC16 | pass | By hand, real limit, 40 million pixels, two at once on 2 CPUs: a file of 200 KB ended after 15.25 and 15.28 s, one of 10 MB after 15.08 and 15.20 s. Not a `Refusal`, not `ErrStorage`, not saved. A good image that waited was then stored |
+| EC16 | pass | By hand with the real limit, 40 million pixels, two at once: a file of 200 KB ended after 15.04 and 15.14 s, one of 10 MB after 15.39 s. Not a `Refusal`, not `ErrStorage`, not saved. A good image that waited was then stored |
 | EC17 | pass | `TestTurnIsFreeAfterAFailure` |
 | EC18 | pass | `TestSlowStorageHoldsNoTurn` |
-| EC19 | **fail** | By hand: one kind of image at a time 1.94 GB, but different kinds and sizes in turn up to **2.47 GB**, limit 2.2 (B1) |
+| EC19 | pass | Round 1: **fail** (B1). Round 2: 7 runs, one with 120 images, 2.09 to **2.19 GB**, never killed |
 | EC20 | pass | Every refusal test checks it; fails when saving comes before decoding |
 | EC21 | pass | `TestKindsOfErrors`, `TestCallerStopsSaving`; by hand with the real adapter: no server, missing bucket, silent server, cancelled during the save |
 | EC22 | pass | `TestSameImageGetsOtherKeys`, `TestImageIsSaved`, `TestImageIsReadBackFromStorage` |
@@ -438,7 +439,7 @@ Not applicable: Vietnamese file names, because the function takes no name; acces
 | EC27 | pass | `TestTooManyBytes` |
 | EC28 | pass | `TestSlowSenderHoldsNoTurn`, `TestBrokenSenderHoldsNoTurn` |
 | EC29 | pass | `TestAcceptedImage` |
-| EC30 | pass | By hand, two at once on 2 CPUs, context ended just after the last read: free after 1.85 s (CMYK), 1.41 s (YCCK), 1.47 s (very wide), 0.55 s (three colours). With the real 15 s: ended at 15.38 s at the latest. `TestDecoderReadsLittleAtATime` |
+| EC30 | pass | By hand, two at once, context ended just after the last read: free after 1.55 s (CMYK), 1.15 s (YCCK), 1.23 s (very wide), 0.5 s (three colours). With 20 more uploads in memory: 1.58 s at most. Round 1: 1.85 s. `TestDecoderReadsLittleAtATime` |
 | EC31 | pass | `TestTwoImagesAreDecodedAtATime`, `TestDecodingJustInTime`, `TestDecodingTakesTooLong` |
 | EC32 | pass | `TestDecodingTakesTooLong`, `TestCallerStopsDecoding` |
 | EC33 | pass | `TestCallerStopsDecoding`, `TestCallerStopsWaiting` |
@@ -446,23 +447,27 @@ Not applicable: Vietnamese file names, because the function takes no name; acces
 | EC35 | pass | `TestUploadersShareNoTurns`, `TestSameImageGetsOtherKeys`; by hand two with one real bucket |
 | EC36 | pass | `TestPanicInStorage`, `TestKindsOfErrors` |
 | EC37 | pass | `TestKindsOfErrors` |
-| EC38 | **fail** | By hand, 20 more uploads waiting: one kind of image 2.39 GB, different ones up to **2.56 GB**, limit 2.5. In a container with 2,500 MiB the system killed the process in 1 of 2 runs (B1) |
+| EC38 | pass | Round 1: **fail** (B1). Round 2: 7 runs, each **2.19 GB**, never killed |
 | EC39 | pass | No binary file added; the test images come from code |
-| EC40 | pass | GitHub Actions 6.4 s (run 53279522605), 2 local CPUs 9.5 s |
+| EC40 | pass | GitHub Actions 6.2 s (run 53284736659); locally 10.4 s in a whole `pnpm test` |
+| EC41 | pass | 10 refused uploads a second: 2.13 and **2.15 GB**; 30 a second: 2.14 GB. The server's limit: see AC13 |
 
-- **Verdict: fail,** because of B1. Tested at `8358231`.
-- **Checks:** `pnpm lint`, `pnpm test` and `pnpm build` passed in a Compose project of QA's own. CI passed, with the browser tests (156).
-- **Broken on purpose in a copy, 35 changes:** the tests noticed all of them. Removing `runtime.GC()` is not among them: no test guards the memory, as agreed.
+- **Verdict: pass.** Round 2 tested at `976302b`; the code is that of `3228c01`. Round 1, at `8358231`, failed because of B1. Results without a new value are from round 1: after it, only names and comments changed in the images package, and its tests passed again.
+- **Other mixes tried in round 2,** two of the heaviest images in turn all the time and 20 other uploads of 10 MB: arriving slowly 2.20 GB, arriving slowly and refused 2.20 GB, waiting for slow storage 1.38 GB, ordinary 40 million pixel
+  photos 1.00 GB, and small photos 1.83 GB. None was killed.
+- **The new mark of 2.5 GB in EC19:** QA does not object. It is what the process gets, and EC19 stayed below the old 2.2 GB, too.
+- **Checks:** in both rounds `pnpm lint`, `pnpm test` (the last time without earlier Go results) and `pnpm build` passed in a Compose project of QA's own. CI passed, with the browser tests (156).
+- **Broken on purpose in a copy, 38 changes,** 3 of them at the memory limit: the tests noticed all of them. Removing `runtime.GC()` is not among them: no test guards the memory, as agreed.
 - **Real files:** 91 camera photos and 176 files of PngSuite gave the same results as in the SA's review.
 - **GB here are 1,000,000,000 bytes,** of the process itself. The design's "2.25 GB" was 2,254,464 KiB, which is 2.31 GB.
-- **Not tested:** less than one CPU per image, a server busy with other work, and memory outside Linux containers.
+- **Not tested:** less than one CPU per image, a server busy with jobs and other requests, more than 20 waiting uploads, and memory outside Linux containers.
 
 ## Bugs
 (QA)
 
 | ID | Severity | Steps, expected, actual | State |
 |---|---|---|---|
-| B1 | major | **Images of different sizes need more memory than planned.** Steps: without `-race`, on 2 CPUs, two uploads at once, each taking valid images at random from 11 files: progressive CMYK JPEGs from 2000 x 18000 to 8000 x 5000, one with three colours, and 16-bit PNGs. Repeat with 20 more uploads of 10 MB waiting. Expected: below 2.2 GB (EC19) and 2.5 GB (EC38). Actual: 2.14 to 2.47 GB in four runs, and 2.51 to 2.56 GB in three. About 0.02 GB of this are the test files. With a limit of 2,500 MiB, 1 of 2 runs with waiting uploads was killed. Likely cause: `runtime.GC()` frees memory but does not give it back, and the next image does not fit into the gaps. Tried in a copy: `debug.FreeOSMemory()` instead gave 1.91 GB and 2.07 to 2.22 GB, but the same work took about twice as long. | open |
+| B1 | major | **Images of different sizes need more memory than planned.** Steps: without `-race`, on 2 CPUs, two uploads at once, each taking valid images at random from 11 files: progressive CMYK JPEGs from 2000 x 18000 to 8000 x 5000, one with three colours, and 16-bit PNGs. Repeat with 20 more uploads of 10 MB waiting. Expected: below 2.2 GB (EC19) and 2.5 GB (EC38). Actual: 2.14 to 2.47 GB in four runs, and 2.51 to 2.56 GB in three. About 0.02 GB of this are the test files. With a limit of 2,500 MiB, 1 of 2 runs with waiting uploads was killed. Likely cause: `runtime.GC()` frees memory but does not give it back, and the next image does not fit into the gaps. Tried in a copy: `debug.FreeOSMemory()` instead gave 1.91 GB and 2.07 to 2.22 GB, but the same work took about twice as long. **Fixed by** the memory limit of the server (`3228c01`); round 2: at most 2.19 GB in 14 runs, in a smaller container, never killed. | fixed |
 
 ## Discussion
 
@@ -487,3 +492,4 @@ Not applicable: Vietnamese file names, because the function takes no name; acces
 - Test round 1, PO to SA and QA: both points agreed. The memory limit at the server start is in the scope. 2.5 GB for each process is what the PO agreed to before the build; the 2.2 GB of EC19 was a mark in the design for the images alone.
   The change does not turn B1 into a pass: EC38 had 2.5 GB from the start, and the code of round 1 failed it. The new AC13 fixes the 2.5 GB as a criterion. The failed results of round 1 stay on record.
 - Test round 1, SA to Dev and QA: T6 approved without changes. QA measures AC13, EC16, EC19, EC30, EC38 and EC41 with the limit.
+- Test round 2, QA to SA and PO: passed. B1 is fixed: at most 2.21 GB, also in a whole server that uses its own limit. Without the limit that server was killed. QA does not object to the 2.5 GB in EC19.

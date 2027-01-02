@@ -4,7 +4,7 @@ title: Delivery status
 description: What the agent team is doing now, the story board, and what waits for the owner.
 tags: [delivery, status]
 status: stable
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T10:30:02Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T10:55:32Z" }
 ---
 
 # Delivery status
@@ -15,8 +15,8 @@ results and discussion. See [how the team works](../decisions/0010-agent-deliver
 ## Now
 
 - **Active story:** [S-010](./stories/S-010-image-upload-limits.md) on branch `story/s-010-image-upload-limits`
-- **Step:** QA repeats the memory measurements of S-010.
-- **Next:** The PO checks the evidence.
+- **Step:** The PO checks the evidence for S-010.
+- **Next:** The lead repeats the checks and finishes the pull request.
 
 ## Board
 
@@ -56,6 +56,7 @@ The plan lists the known
 
 Newest first, one line per step.
 
+- 2027-01-02T10:55:32Z: S-010: QA passed the second round; the memory bug is fixed
 - 2027-01-02T10:30:02Z: S-010: the SA approved the memory fix; QA tests again
 - 2027-01-02T10:28:43Z: S-010: Dev built the memory limit of the server
 - 2027-01-02T10:23:44Z: S-010: the PO agreed to the fix and added AC13, a limit for the server's memory
