@@ -8,7 +8,7 @@ x-dseller-state: draft
 x-dseller-epic: E01
 x-dseller-depends-on: [S-005, S-009]
 x-dseller-branch: "story/s-011-parallel-worktrees"
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T11:26:18Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T11:30:24Z" }
 ---
 
 # S-011: two worktrees run side by side
@@ -202,6 +202,22 @@ T5 says in the local environment page:
 - EC10: `API_URL`, `PORT` or `COMPOSE_PROJECT_NAME` set in the shell wins over `.env`.
 - EC11: `.env` was copied from another worktree: the set-up stops, names the other folder and changes nothing.
 - EC12: The data of a worktree is deleted after `pnpm db:down`, or with a name that does not exist: only that project's data goes, or nothing.
+- EC13: `COMPOSE_PROJECT_NAME`, `DSELLER_WORKTREE`, `PORT` or `API_URL` is set but empty, in the shell or in `.env`, or one of the four is missing in `.env`: the
+  commands of AC9 stop in a worktree. None falls back to the main checkout's project, ports or API.
+- EC14: The shell sets `COMPOSE_FILE`, `COMPOSE_ENV_FILES` or `COMPOSE_DISABLE_ENV_FILE`, or `apps/api/.env` exists: a prepared worktree called `dseller` never
+  uses the main checkout's project.
+- EC15: The set-up runs in two worktrees at the same moment, also with the same folder name: they get different numbers, or one stops with an error. Never the same project twice with success.
+- EC16: A worktree of a separate clone has the same folder name and number: it does not take over, or later delete, the containers and data of the other one.
+- EC17: Two folder names become the same after cleaning, such as `sửa` and `sữa`, or names without a usable letter: the second worktree does not get the data of the deleted first one without a word.
+- EC18: The folder path is written with other capitals, or reached through a link: running the set-up again still recognises its own worktree and succeeds as in EC1.
+- EC19: A worktree was moved by hand, so git still lists the old path: its commands keep its own project. Its number can be given away again; the start then names the taken port, and no data is shared.
+  If the main checkout was moved, so that git no longer works in the worktree, the set-up stops with a clear message and writes nothing.
+- EC20: A very long folder name: the project name is cut, so that Docker accepts the volume names (at most 255 characters).
+- EC21: `.git` is a file, but the checkout is no worktree (`git clone --separate-git-dir`): it counts as a main checkout and needs no set-up.
+- EC22: `pnpm --filter api dev`, `pnpm --filter api test`, `pnpm --filter web dev`, the same scripts run inside `apps/api` or `apps/web`, and `playwright test` directly: the same check applies. The web unit tests alone need no Docker and no set-up.
+- EC23: The automated tests run while `GIT_DIR` is set, as in `git rebase --exec`: they change only their temporary repository. They also pass without a git name and email, as in CI.
+- EC24: The main checkout already has a `.env` of the owner without our settings: the set-up does not change it, and the commands still use the main checkout's project and Docker ports. `PORT` and `API_URL` in it now count.
+- EC25: `pnpm dev` is stopped with Ctrl+C: the API container and the web app of this worktree stop, as before the change, and those of the others run on.
 
 ## Implementation notes
 (Dev)
@@ -238,3 +254,5 @@ T5 says in the local environment page:
   commands cannot be checked this way, so a warning on the page is enough for them.
 - Round 5, SA to PO: AC9 is in the design, as a check in front of every script that uses Docker. A copied `.env` stops the set-up (EC11). Data can be deleted after
   `pnpm db:down`, but an empty project name is dangerous, so the page warns. No criterion changed; agreed.
+- Round 6, QA to SA: design checked on paper, EC13 to EC25 added. To settle before the build: empty or missing settings (EC13), Compose settings of the shell (EC14),
+  two set-ups at once (EC15), and equal project names from separate clones or similar folder names (EC16, EC17; EC6 and EC9 promise more than the design gives).
