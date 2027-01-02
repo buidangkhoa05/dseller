@@ -145,7 +145,7 @@ func TestHandlersAddedAfterwardsAreIgnored(t *testing.T) {
 
 	id := mustAdd(t, pool, simpleJob, "data")
 	runner.Start(context.Background())
-	waitForState(t, pool, id, "failed")
+	waitForRetry(t, pool, id, 1)
 
 	if err := runner.Stop(context.Background()); err != nil {
 		t.Fatal(err)
@@ -304,7 +304,7 @@ func TestStopRecordsTheRealResult(t *testing.T) {
 		state  string
 	}{
 		"succeeded": {nil, "succeeded"},
-		"failed":    {errors.New("no such file"), "failed"},
+		"failed":    {errors.New("no such file"), "waiting"},
 	}
 
 	for name, test := range tests {
@@ -331,10 +331,14 @@ func TestStopRecordsTheRealResult(t *testing.T) {
 			}
 
 			for _, id := range running {
-				requireState(t, pool, id, test.state)
+				if job := readJob(t, pool, id); job.state != test.state || job.attempt != 1 {
+					t.Errorf("got %+v, want state %s after one attempt", job, test.state)
+				}
 			}
 
-			requireState(t, pool, waiting, "waiting")
+			if job := readJob(t, pool, waiting); job.state != "waiting" || job.attempt != 0 {
+				t.Errorf("got %+v, want a job that was never taken", job)
+			}
 		})
 	}
 }

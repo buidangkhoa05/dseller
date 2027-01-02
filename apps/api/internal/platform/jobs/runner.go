@@ -19,13 +19,13 @@ const (
 	idlePause  = time.Second
 	errorPause = 5 * time.Second
 
-	stateSucceeded = "succeeded"
-	stateFailed    = "failed"
+	// resultRetry is logged for a job that waits for its next attempt.
+	resultRetry = "retry"
 	// resultInterrupted is only logged: the job stays running in the table.
 	resultInterrupted = "interrupted"
 )
 
-// Runner is a worker pool: its workers take waiting jobs from the table and run them.
+// Runner is a worker pool: its workers take due jobs from the table and run them.
 type Runner struct {
 	logger   *slog.Logger
 	queue    queue
@@ -113,7 +113,7 @@ func (r *Runner) runNext(taking, working context.Context) time.Duration {
 }
 
 func (r *Runner) run(ctx context.Context, claimed job) {
-	logger := r.logger.With("type", claimed.jobType, "id", claimed.id)
+	logger := r.logger.With("type", claimed.jobType, "id", claimed.id, "attempt", claimed.attempt)
 	start := time.Now()
 
 	ended, finished := r.handle(ctx, claimed)
@@ -126,17 +126,22 @@ func (r *Runner) run(ctx context.Context, claimed job) {
 		return
 	}
 
-	logResult(logger, ended, duration)
-	r.record(ctx, logger, claimed.id, ended)
+	logResult(logger, claimed, ended, duration)
+	r.record(ctx, logger, claimed, ended)
 }
 
 // logResult leaves out the error text, because it can contain seller data.
-func logResult(logger *slog.Logger, ended result, duration time.Duration) {
+func logResult(logger *slog.Logger, claimed job, ended result, duration time.Duration) {
 	if ended.panicCalls != nil {
 		logger = logger.With("panic_at", ended.panicCalls)
 	}
 
-	logger.Info("job", "result", ended.state(), "duration", duration)
+	name, _ := ended.nextState(claimed.attempt)
+	if name == stateWaiting {
+		name = resultRetry
+	}
+
+	logger.Info("job", "result", name, "duration", duration)
 }
 
 // handle returns false if the limit came before the handler was done. A result that
@@ -155,9 +160,9 @@ func (r *Runner) handle(ctx context.Context, claimed job) (ended result, finishe
 	}
 }
 
-// record saves how the job ended. If that fails, the job stays running.
-func (r *Runner) record(ctx context.Context, logger *slog.Logger, id int64, ended result) {
-	saved, err := r.queue.record(ctx, id, ended)
+// record saves how the attempt ended. If that fails, the job stays running.
+func (r *Runner) record(ctx context.Context, logger *slog.Logger, claimed job, ended result) {
+	saved, err := r.queue.record(ctx, claimed, ended)
 	if err != nil {
 		logger.Error("result not recorded", "error", err)
 		return

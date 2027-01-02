@@ -26,9 +26,10 @@ type job struct {
 	id      int64
 	jobType string
 	data    []byte
+	attempt int // with the id, it is the claim: every later claim has a higher number
 }
 
-// take marks the oldest waiting job as running and returns it. Its time limit includes
+// take marks the job that has been due longest as running and returns it. Its time limit includes
 // the wait for a connection, and finds a database that no longer answers.
 //
 // The wait ends with taking. Once the query is sent only working ends it, because
@@ -47,13 +48,15 @@ func (q queue) take(taking, working context.Context) (job, error) {
 
 	// "id = (...)", not "id IN (...)", which PostgreSQL may run more than once.
 	const query = `
-		UPDATE jobs.job SET state = 'running', started_at = now()
+		UPDATE jobs.job SET state = 'running', attempt = attempt + 1, started_at = now()
 		WHERE id = (
-			SELECT id FROM jobs.job WHERE state = 'waiting'
-			ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED) RETURNING id, type, data`
+			SELECT id FROM jobs.job
+			WHERE state = 'waiting' AND due_at <= now() AND attempt < $1
+			ORDER BY due_at, id LIMIT 1 FOR UPDATE SKIP LOCKED) RETURNING id, type, data, attempt`
 
 	var claimed job
-	err = conn.QueryRow(ctx, query).Scan(&claimed.id, &claimed.jobType, &claimed.data)
+	row := conn.QueryRow(ctx, query, maxAttempts)
+	err = row.Scan(&claimed.id, &claimed.jobType, &claimed.data, &claimed.attempt)
 
 	return claimed, err
 }
@@ -75,15 +78,21 @@ func (q queue) acquire(taking context.Context, deadline time.Time) (*pgxpool.Con
 	return nil, errStopped
 }
 
-// record saves how a job ended. It returns false if the job does not exist any more.
-func (q queue) record(ctx context.Context, id int64, ended result) (bool, error) {
+// record saves how an attempt ended. It returns false if the claim is not valid any more.
+func (q queue) record(ctx context.Context, claimed job, ended result) (bool, error) {
 	// Not ended by ctx, or a result just before the limit would be lost.
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), recordTimeout)
 	defer cancel()
 
-	const query = "UPDATE jobs.job SET state = $2, error = $3, finished_at = now() WHERE id = $1"
+	state, wait := ended.nextState(claimed.attempt)
 
-	updated, err := q.pool.Exec(ctx, query, id, ended.state(), ended.failure)
+	const query = `
+		UPDATE jobs.job
+		SET state = $3, error = $4, due_at = now() + $5,
+			finished_at = CASE WHEN $3 <> 'waiting' THEN now() END
+		WHERE id = $1 AND attempt = $2 AND state = 'running'`
+
+	updated, err := q.pool.Exec(ctx, query, claimed.id, claimed.attempt, state, ended.failure, wait)
 
 	return updated.RowsAffected() > 0, err
 }

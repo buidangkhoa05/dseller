@@ -36,11 +36,32 @@ type explosive struct{}
 
 func (e explosive) Error() string { panic(e) }
 
+// hostile is an error that misbehaves when its cause is looked for.
+type hostile struct{ as, unwrap func() }
+
+func (hostile) Error() string { return "hostile" }
+
+func (h hostile) As(any) bool {
+	if h.as != nil {
+		h.as()
+	}
+
+	return false
+}
+
+func (h hostile) Unwrap() error {
+	if h.unwrap != nil {
+		h.unwrap()
+	}
+
+	return nil
+}
+
 type explosiveData struct{}
 
 func (*explosiveData) UnmarshalJSON([]byte) error { panic("cannot read this") }
 
-func TestFailedJobsAreRecordedAndTheNextOneRuns(t *testing.T) {
+func TestFailedJobsAreTriedAgainAndTheNextOneRuns(t *testing.T) {
 	tests := map[string]struct {
 		handle func(context.Context, string) error
 		want   string
@@ -85,6 +106,22 @@ func TestFailedJobsAreRecordedAndTheNextOneRuns(t *testing.T) {
 			handle: func(context.Context, string) error { return errors.New("a\x00b\xffc") },
 			want:   "a\uFFFDb\uFFFDc",
 		},
+		"error whose Unwrap panics": {
+			handle: func(context.Context, string) error { return hostile{unwrap: func() { panic("no") }} },
+			want:   "hostile",
+		},
+		"error whose As panics": {
+			handle: func(context.Context, string) error { return hostile{as: func() { panic("no") }} },
+			want:   "hostile",
+		},
+		"error whose As ends the goroutine": {
+			handle: func(context.Context, string) error { return hostile{as: runtime.Goexit} },
+			want:   "hostile",
+		},
+		"panic with a permanent error": {
+			handle: func(context.Context, string) error { panic(jobs.Permanent(errors.New("broken"))) },
+			want:   "panic: broken",
+		},
 		"long text": {
 			handle: func(context.Context, string) error { return errors.New(strings.Repeat("ế", maxErrorLength+1)) },
 			want:   strings.Repeat("ế", maxErrorLength),
@@ -116,9 +153,9 @@ func requireFailure(
 	startRunner(t, pool, handlers)
 
 	for _, id := range failing {
-		job := waitForState(t, pool, id, "failed")
-		if job.errorText == nil || job.finishedAt == nil {
-			t.Fatalf("got %+v, want an error text and a finish time", job)
+		job := waitForRetry(t, pool, id, 1)
+		if job.errorText == nil || job.finishedAt != nil {
+			t.Fatalf("got %+v, want an error text and no finish time", job)
 		}
 
 		if *job.errorText != want {
@@ -129,7 +166,7 @@ func requireFailure(
 	waitForState(t, pool, next, "succeeded")
 }
 
-func TestJobsThatCannotReachTheirHandlerFail(t *testing.T) {
+func TestJobsThatCannotReachTheirHandlerAreTriedAgain(t *testing.T) {
 	t.Run("no handler", func(t *testing.T) {
 		pool := newDatabase(t)
 		addJob := func() int64 { return mustAdd(t, pool, simpleJob, "data") }
@@ -177,7 +214,8 @@ func panicWith(name string, price int) int {
 
 func TestLogsNeverShowTheData(t *testing.T) {
 	tests := map[string]func(context.Context, string) error{
-		"error": func(_ context.Context, data string) error { return errors.New(data) },
+		"error":     func(_ context.Context, data string) error { return errors.New(data) },
+		"permanent": func(_ context.Context, data string) error { return jobs.Permanent(errors.New(data)) },
 		"panic": func(_ context.Context, data string) error {
 			var decoded secretData
 			if err := json.Unmarshal([]byte(data), &decoded); err != nil {
@@ -199,12 +237,17 @@ func TestLogsNeverShowTheData(t *testing.T) {
 			_, logs := startRunner(t, pool, handlersFor(handle))
 			id := mustAdd(t, pool, simpleJob, string(data))
 
-			job := waitForState(t, pool, id, "failed")
+			state, result := "waiting", "retry"
+			if name == "permanent" {
+				state, result = "failed", "failed"
+			}
+
+			job := waitForAttempt(t, pool, id, state, 1)
 			if !strings.Contains(*job.errorText, secret) {
 				t.Errorf("the table has %q, want the whole text", *job.errorText)
 			}
 
-			line := requireResultLine(t, logs, id, "failed")
+			line := requireResultLine(t, logs, id, result)
 			requireNoSecret(t, logs.Text())
 
 			if name == "panic" {
@@ -245,7 +288,7 @@ func TestErrorTextIsValidInTheTable(t *testing.T) {
 		panic(strings.Repeat("ế", maxErrorLength))
 	}))
 
-	job := waitForState(t, pool, mustAdd(t, pool, simpleJob, "data"), "failed")
+	job := waitForRetry(t, pool, mustAdd(t, pool, simpleJob, "data"), 1)
 
 	if length := utf8.RuneCountInString(*job.errorText); length != maxErrorLength {
 		t.Fatalf("got %d characters, want %d", length, maxErrorLength)

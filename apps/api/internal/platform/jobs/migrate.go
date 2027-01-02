@@ -1,5 +1,5 @@
 // Package jobs runs work in the background: jobs are rows in PostgreSQL, and every
-// server takes the oldest waiting ones.
+// server takes those that have been due longest.
 package jobs
 
 import (
