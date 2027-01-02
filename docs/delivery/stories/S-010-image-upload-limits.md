@@ -8,7 +8,7 @@ x-dseller-state: building
 x-dseller-epic: E01
 x-dseller-depends-on: [S-009]
 x-dseller-branch: "story/s-010-image-upload-limits"
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T10:02:50Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T10:22:07Z" }
 ---
 
 # S-010: unsafe or oversized images are refused
@@ -89,14 +89,15 @@ It uses only Go's own `image/jpeg` and `image/png`.
 catalog's constructor; until then only its tests call it. `platform` is for code without business meaning, and these limits are product rules of DSeller.
 
 **What the SA tried** on 2027-01-02 with a prototype outside the repository, with Go 1.26.12 in containers with limited memory. Each image in the first table has 8000 x 5000 = 40 million pixels and was built by code.
+In this story 1 GB is 1,000,000,000 bytes.
 
 | Image | File | Time, 4 CPUs | Peak memory: one | Two at once, 3 rounds | The same with `runtime.GC()` |
 |---|---|---|---|---|---|
-| JPEG, ordinary | 9.6 MB | 0.5 s | 0.19 GB | 0.25 GB | 0.19 GB |
-| PNG, 8-bit with transparency | 156 KB | 0.2 s | 0.16 GB | 0.63 GB | not measured |
-| PNG, 16-bit with transparency, interlaced | 311 KB | 1.1 s | 0.63 GB | 1.9 GB | 1.3 GB |
-| JPEG, progressive, full colour | 235 KB | 1.4 s | 0.59 GB | 2.3 GB | 1.2 GB |
-| JPEG, progressive, CMYK | 313 KB | 2.2 s (4.9 s with half a CPU) | **0.94 GB** | **3.1 GB** | **1.9 GB** |
+| JPEG, ordinary | 9.6 MB | 0.5 s | 0.20 GB | 0.26 GB | 0.20 GB |
+| PNG, 8-bit with transparency | 156 KB | 0.2 s | 0.16 GB | 0.65 GB | not measured |
+| PNG, 16-bit with transparency, interlaced | 311 KB | 1.1 s | 0.65 GB | 1.9 GB | 1.3 GB |
+| JPEG, progressive, full colour | 235 KB | 1.4 s | 0.60 GB | 2.4 GB | 1.2 GB |
+| JPEG, progressive, CMYK | 313 KB | 2.2 s (4.9 s with half a CPU) | **0.97 GB** | **3.2 GB** | **1.9 GB** |
 
 - **A JPEG of 200 KB kept one CPU busy for 49 seconds.** It is progressive, with thousands of tiny scans that each visit the whole image. At 10 MB it would take about 40 minutes (calculated). Two such files would block
   all images, and the pixel limit does not help.
@@ -121,6 +122,8 @@ Not tried: real photos from sellers, memory outside Linux containers, saving to 
 | `check.go` | Type, header and number of pixels |
 | `decode.go` | Complete decoding with the small reads and the time limit |
 | `turns.go` | At most two at a time |
+
+Outside the package, `cmd/server` sets a memory limit for the whole process, see [Memory](#memory).
 
 **Pattern:** none beyond a small interface for storage, defined here as S-009 planned. The two formats are a short list of values: content type, first bytes, and Go's two functions for the header and the image.
 Do not use `image.Decode`: it accepts every format that any package in the program has registered.
@@ -166,8 +169,30 @@ Only step 5 is inside the turn, so a slow sender or slow storage never holds one
 - **Time limit: 15 seconds,** counted from the start of the turn. A small reader around the content checks the context before each read and returns its error, so the limit and a cancelled request both end the decoding.
   **It gives the decoder at most 512 bytes per read,** because work between two reads cannot be interrupted. A comment says why. With one CPU per image the turn was free at most 1.6 s late, and AC12 allows 3.
 - **After decoding, look at the contexts first,** whatever the decoder returned: the caller's, then the one with the limit. PNG hides the cause of an error, and a decode that succeeded too late does not count (EC32).
-- **`runtime.GC()`** keeps garbage of earlier images from adding up: 1.9 instead of 3.1 GB. Say so in a comment.
+- **`runtime.GC()`** frees the pixels of an image before the next one gets the turn. It does not limit the memory of the process, see [Memory](#memory).
 - **No `recover`.** Decoding runs in the caller's goroutine, and the HTTP server and the job runner already catch and log panics. `defer` frees the turn. Running out of memory cannot be caught, see Risks.
+
+### Memory
+Go's memory limit keeps the whole server process near **2,200,000,000 bytes (2.2 GB)**, and each process gets **2.5 GB**. The rest is for memory that Go does not count and for short peaks.
+
+- `cmd/server` calls `debug.SetMemoryLimit` when it starts, unless a limit is already set through the variable `GOMEMLIMIT`. So nobody can forget it when deploying, and hosting can still change it.
+- **Why a limit for the process (B1).** `runtime.GC()` frees memory, but Go keeps it, and it may not fit the next image. And other uploads leave garbage while an image is decoded, which Go collects late because it lets the memory double first.
+  Near the limit Go collects earlier and gives free memory back to the system.
+- **It is a target, not a wall.** What is really in use can go over it: two of the worst images (1.9 GB) and more than about 20 uploads of 10 MB. Go then spends more time on collecting, and the process grows.
+
+**Measured** on 2027-01-02 with the built package on 2 CPUs, highest memory of the process. Each row is the highest of its runs:
+
+| Work | `runtime.GC()`, no limit | `debug.FreeOSMemory()`, no limit | `runtime.GC()` and limit 2.2 GB |
+|---|---|---|---|
+| Two at once, 11 different images | 2.47 GB (QA) | 1.93 GB | **2.18 GB** (6 runs) |
+| The same with 20 more uploads waiting | 2.56 GB (QA) | 2.32 GB | **2.20 GB** (6 runs); one kind of image 2.23 GB |
+| Two slow images, and 10 other uploads of 10 MB a second that are refused | not measured | **3.16 GB** | **2.15 GB**, also with 30 a second |
+| Time for 16 heavy images | 8.3 to 9.3 s | 16.7 to 19.4 s | 8.4 to 10.0 s |
+| JPEG of 1200 x 1200, one at a time | 27 ms | 29 ms | 26 ms |
+| Turn free after the context ended just after the last read (EC30) | 1.3 s (QA: 1.85 s) | 1.8 s | 2.1 s |
+
+- **The cause of B1 is proven.** At its highest moment the process held 2.15 GB, of which 0.93 GB were objects and **1.21 GB free memory that Go had not given back**. With `debug.FreeOSMemory()` or the limit this part shrinks when the next image needs room.
+- The runs with the limit passed in a container with exactly 2,500,000,000 bytes, and nothing was killed.
 
 ### Errors
 | Result | Error | For E11 |
@@ -201,11 +226,11 @@ Only step 5 is inside the turn, so a slow sender or slow storage never holds one
 - Most tests use a fake `fileSaver`. One integration test saves a JPEG and a PNG to real storage and reads them back.
 
 **Refused:** checking only headers (misses cut files); our own PNG or JPEG checker without pixels in memory (more security-critical code of our own); another image library (Go's is enough, and `libvips` needs C code);
-counting JPEG scans (covers only one attack; the time limit covers all); `GOMEMLIMIT` alone (the peak stayed at 2.1 GB, and it is easy to forget when deploying); a queue limit (AC10 says an image is not refused for waiting).
+counting JPEG scans (covers only one attack; the time limit covers all); `debug.FreeOSMemory()` after each image (heavy images take twice as long, and the garbage of other uploads still grows to 3.2 GB); `GOMEMLIMIT` only in the hosting settings (easy to forget); only planning more memory (without a limit there is no highest value to plan for); a queue limit (AC10 says an image is not refused for waiting).
 
 **Risks:**
 - **Memory of the server.** Two of the worst images need 1.9 GB together, plus what the rest of the server uses. A server with less can be stopped by two small files. Until hosting is chosen nothing calls this code. Plan 2.5 GB for each
-  server process, with at most 20 more uploads waiting (2.25 GB measured), or set the number of turns to 1, which halves the 1.9 GB. An old and a new server that overlap on one machine need it twice.
+  server process, with at most 20 more uploads waiting, or set the number of turns to 1, which halves the 1.9 GB. A lower memory limit does not help: it cannot remove what is in use. An old and a new server that overlap on one machine need it twice.
 - **The header check runs outside the turns and cannot be stopped.** The 10 MB bound it: the worst file found, a palette PNG of empty chunks, takes 0.6 s, a JPEG under 0.05 s. With 20 such files at once on 2 CPUs the last was done after 11 s, while other
   work went on and was 45 ms late at most. So it slows a server but does not block it.
 - **Waiting uploads** hold 10 MB or somewhat more each, without a limit on their number. E11 limits uploads per shop and per server.
@@ -218,6 +243,7 @@ counting JPEG scans (covers only one attack; the time limit covers all); `GOMEML
 - [x] T3: turns and `runtime.GC()` (AC10)
 - [x] T4: key, saving and `ErrStorage`, with the integration test (AC1, AC7, AC8, AC11)
 - [x] T5: docs: "Files" in the architecture (what is checked, memory, one `Uploader` per server) and `log.md`
+- [ ] T6: memory limit of the server process, with the architecture page and the comments in `decode.go` and `turns.go` (B1, EC19, EC38, EC41)
 
 ## Edge cases
 Size and reading:
@@ -248,7 +274,8 @@ Turns:
 - EC16: the JPEG with many scans ends at the time limit, with an error that is neither a `Refusal` nor `ErrStorage`. Nothing is saved, and the next image is then decoded.
 - EC17: after a panic in the decoder, and after refused images, both turns are free.
 - EC18: two saves that hang in storage do not keep others from being decoded.
-- EC19: the heaviest 40 million pixel images, two at once and several times, stay below 2.2 GB (QA, in a container of its own).
+- EC19: the heaviest 40 million pixel images, two at once and several times, stay below 2.5 GB, also when different kinds and sizes follow each other. QA measures this
+  with the memory limit of the server (`GOMEMLIMIT=2200000000`), in a container with 2,500,000,000 bytes.
 
 Saving:
 - EC20: every refusal leaves storage without a call to `Save`.
@@ -288,9 +315,11 @@ Time limit and turns:
 
 Tests and memory:
 - EC37: one test compares a refusal, a failed read, a storage failure and the time limit. The first is only a `Refusal` and the third only `ErrStorage`. The other two are neither, and their cause can be found (AC11, AC12).
-- EC38: the worst images of EC19 with 20 more uploads of 10 MB waiting stay below 2.5 GB, the memory planned for the server (QA, in a container of its own). Measured: 2.25 GB (2,254,464 KiB); without waiting uploads 1.9 GB.
+- EC38: the worst images of EC19 with 20 more uploads of 10 MB waiting stay below 2.5 GB, the memory planned for the server. Measured in the same way as EC19.
 - EC39: the repository gets no photo, and no image file with EXIF or a place. Tests do not compare the exact bytes that Go's encoders make, which can change with a new Go version.
 - EC40: with `-race` on 2 CPUs the new package adds at most 30 s to `pnpm test`, and a test that hangs fails by itself long before Go's 10 minutes.
+- EC41: while two slow, heavy images hold both turns, other uploads of 10 MB keep coming and are refused, 10 a second. The process stays below 2.5 GB, measured in the same way as EC19. The server sets its limit of 2,200,000,000 bytes
+  when it starts, and keeps another limit that is already set.
 
 Not applicable: Vietnamese file names, because the function takes no name; access to another shop's images, because there is no shop before E11.
 
@@ -341,6 +370,9 @@ Not applicable: Vietnamese file names, because the function takes no name; acces
   - `TestTurnIsNotLostWhenTheWaitEnds` counts every error of the waiting image as cancelled. Checking for `context.Canceled` would be more exact.
 - **Not checked:** the long measurements (EC16, EC19, EC30, EC38), which are for QA, and GitHub Actions.
 - **For the owner to look at:** `limits.go`, with DSeller's own limits for images, and the memory under Risks: about 2.5 GB for each server process before any server accepts uploads.
+
+**After QA's first round, B1:** a design gap, not a mistake in the code. The design compared only repeated, equal images, and forgot what other uploads leave behind. The fix is T6: a memory limit for the process, see [Memory](#memory).
+`runtime.GC()` and the package stay as they are.
 
 ## Test results
 (QA)
@@ -433,3 +465,4 @@ Not applicable: Vietnamese file names, because the function takes no name; acces
 - Build round 2, Dev to SA: T1 to T5 built in 10 commits, no difference in behaviour from the design.
 - Build round 2, SA to Dev and QA: code approved without required changes, two optional remarks. QA measures EC16, EC19, EC30 and EC38 on the built code.
 - Test round 1, QA to SA and PO: AC1 to AC12 pass, EC19 and EC38 fail. Images of different sizes need up to 2.47 GB, and 2.56 GB with 20 uploads waiting, so the planned 2.5 GB are not enough (B1).
+- Test round 1, SA to Dev, QA and PO: B1 is a design gap, and its cause is proven: Go keeps freed memory. The server process gets a memory limit of 2.2 GB (T6). The 2.5 GB for each process stay. EC19 now has the same limit of 2.5 GB, and EC41 is new.
