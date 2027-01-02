@@ -13,12 +13,9 @@ import (
 	"testing"
 	"unicode/utf8"
 
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/buidangkhoa05/dseller/apps/api/internal/platform/database/dbtest"
 	"github.com/buidangkhoa05/dseller/apps/api/internal/platform/jobs"
-	"github.com/buidangkhoa05/dseller/apps/api/internal/platform/logtest"
 )
 
 const (
@@ -292,99 +289,5 @@ func TestErrorTextIsValidInTheTable(t *testing.T) {
 
 	if length := utf8.RuneCountInString(*job.errorText); length != maxErrorLength {
 		t.Fatalf("got %d characters, want %d", length, maxErrorLength)
-	}
-}
-
-func TestLostResultIsLoggedAndTheServerLives(t *testing.T) {
-	t.Parallel()
-	pool := newDatabase(t)
-	admin := connectElsewhere(t, pool)
-	database := pool.Config().ConnConfig.Database
-
-	runnerPool := openAgain(t, pool.Config().ConnString())
-	_, logs := startRunner(t, runnerPool, handlersFor(func(ctx context.Context, data string) error {
-		if data == "cut off" {
-			return cutOff(ctx, admin, database)
-		}
-
-		return nil
-	}))
-
-	id := mustAdd(t, pool, simpleJob, "cut off")
-	line := waitForLostResult(t, logs, id)
-	requireResultLine(t, logs, id, "succeeded")
-
-	if line["level"] != "ERROR" || line["type"] != string(simpleJob) || line["error"] == nil {
-		t.Errorf("got %v, want an error line with the type and the database error", line)
-	}
-
-	allowConnections(t, admin, database)
-	pool.Reset() // its connections were ended, too
-	requireState(t, pool, id, "running")
-	waitForState(t, pool, mustAdd(t, pool, simpleJob, "next"), "succeeded")
-}
-
-// connectElsewhere opens a connection that stays when the test database is cut off.
-func connectElsewhere(t *testing.T, pool *pgxpool.Pool) *pgx.Conn {
-	t.Helper()
-	config := pool.Config().ConnConfig.Copy()
-	config.Database = "postgres"
-
-	admin, err := pgx.ConnectConfig(context.Background(), config)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = admin.Close(context.Background()) })
-
-	return admin
-}
-
-// cutOff waits until the connections have ended. Otherwise the result could still be saved.
-func cutOff(ctx context.Context, admin *pgx.Conn, database string) error {
-	if _, err := admin.Exec(ctx, "ALTER DATABASE "+database+" ALLOW_CONNECTIONS false"); err != nil {
-		return err
-	}
-
-	const endConnections = "SELECT pg_terminate_backend(pid, 5000) FROM pg_stat_activity WHERE datname = $1"
-	_, err := admin.Exec(ctx, endConnections, database)
-
-	return err
-}
-
-func allowConnections(t *testing.T, admin *pgx.Conn, database string) {
-	t.Helper()
-
-	_, err := admin.Exec(context.Background(), "ALTER DATABASE "+database+" ALLOW_CONNECTIONS true")
-	if err != nil {
-		t.Fatal(err)
-	}
-}
-
-func waitForLostResult(t *testing.T, logs *logtest.Recorder, id int64) map[string]any {
-	t.Helper()
-
-	dbtest.WaitFor(t, "the line about the lost result", func() bool {
-		return len(logs.Lines(t, "result not recorded")) > 0
-	})
-
-	line := logs.Lines(t, "result not recorded")[0]
-	if line["id"] != float64(id) {
-		t.Fatalf("got %v, want job %d", line, id)
-	}
-
-	return line
-}
-
-func TestResultOfADeletedJobIsLost(t *testing.T) {
-	pool := newDatabase(t)
-	_, logs := startRunner(t, pool, handlersFor(func(ctx context.Context, _ string) error {
-		_, err := pool.Exec(ctx, "DELETE FROM jobs.job")
-		return err
-	}))
-
-	line := waitForLostResult(t, logs, mustAdd(t, pool, simpleJob, "data"))
-
-	if cause, found := line["error"]; found {
-		t.Fatalf("got error %v, but the database made none", cause)
 	}
 }

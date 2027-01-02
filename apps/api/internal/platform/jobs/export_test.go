@@ -17,6 +17,7 @@ type Times struct {
 	RenewLimit    time.Duration
 	ClaimLimit    time.Duration
 	RecordLimit   time.Duration
+	RecordPause   time.Duration
 	IdlePause     time.Duration
 	ErrorPause    time.Duration
 }
@@ -33,6 +34,7 @@ func NewRunnerWithTimes(
 	times.renewLimit = cmp.Or(changed.RenewLimit, times.renewLimit)
 	times.claimLimit = cmp.Or(changed.ClaimLimit, times.claimLimit)
 	times.recordLimit = cmp.Or(changed.RecordLimit, times.recordLimit)
+	times.recordPause = cmp.Or(changed.RecordPause, times.recordPause)
 	times.idlePause = cmp.Or(changed.IdlePause, times.idlePause)
 	times.errorPause = cmp.Or(changed.ErrorPause, times.errorPause)
 

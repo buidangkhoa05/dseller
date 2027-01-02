@@ -11,6 +11,7 @@ const (
 
 	claimLimit  = 5 * time.Second
 	recordLimit = 2 * time.Second
+	recordPause = 2 * time.Second
 
 	idlePause  = time.Second
 	errorPause = 5 * time.Second
@@ -22,7 +23,8 @@ type times struct {
 	renewInterval time.Duration // from the start of one renewal to the next
 	renewLimit    time.Duration
 	claimLimit    time.Duration // for the wait for a connection and both queries
-	recordLimit   time.Duration
+	recordLimit   time.Duration // for one try
+	recordPause   time.Duration // between two tries
 	idlePause     time.Duration // after a look at the table that found no job
 	errorPause    time.Duration // after one that failed
 }
@@ -34,6 +36,7 @@ func realTimes() times {
 		renewLimit:    renewLimit,
 		claimLimit:    claimLimit,
 		recordLimit:   recordLimit,
+		recordPause:   recordPause,
 		idlePause:     idlePause,
 		errorPause:    errorPause,
 	}

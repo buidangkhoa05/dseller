@@ -169,13 +169,10 @@ func (q queue) renew(ctx context.Context, claimed job) (leaseEnd time.Time, err 
 	return start.Add(q.times.lease), err
 }
 
-// record saves how an attempt ended.
+// record saves how an attempt ended. ctx does not end it: a result that arrives at the limit
+// of the stop must still be saved.
 func (q queue) record(ctx context.Context, claimed job, ended result) error {
 	state, wait := ended.nextState(claimed.attempt)
-
-	// Not ended by ctx, or a result just before the limit would be lost.
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), q.times.recordLimit)
-	defer cancel()
 
 	const query = `
 		UPDATE jobs.job
@@ -183,7 +180,11 @@ func (q queue) record(ctx context.Context, claimed job, ended result) error {
 			finished_at = CASE WHEN $3 <> 'waiting' THEN now() END
 		WHERE id = $1 AND attempt = $2 AND state = 'running'`
 
-	return q.change(ctx, query, claimed.id, claimed.attempt, state, ended.failure, wait)
+	deadline := time.Now().Add(q.times.recordLimit)
+
+	return q.limited(context.WithoutCancel(ctx), deadline, func(ctx context.Context) error {
+		return q.change(ctx, query, claimed.id, claimed.attempt, state, ended.failure, wait)
+	})
 }
 
 // change runs a query for the holder of a claim, and returns errNotHeld if no row matched.

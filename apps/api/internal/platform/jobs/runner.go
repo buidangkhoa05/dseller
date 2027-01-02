@@ -160,32 +160,3 @@ func (r *Runner) run(working context.Context, claimed job) {
 func (r *Runner) jobLogger(claimed job) *slog.Logger {
 	return r.logger.With("type", claimed.jobType, "id", claimed.id, "attempt", claimed.attempt)
 }
-
-// finish logs and records a result that counts.
-func (r *Runner) finish(ctx context.Context, logger *slog.Logger, claimed job, ended result) {
-	logResult(logger, claimed, ended)
-
-	err := r.queue.record(ctx, claimed, ended)
-	if errors.Is(err, errNotHeld) {
-		logger.Error("result not recorded")
-		return
-	}
-
-	if err != nil {
-		logger.Error("result not recorded", "error", err)
-	}
-}
-
-// logResult leaves out the error text, because it can contain seller data.
-func logResult(logger *slog.Logger, claimed job, ended result) {
-	if ended.panicCalls != nil {
-		logger = logger.With("panic_at", ended.panicCalls)
-	}
-
-	name, _ := ended.nextState(claimed.attempt)
-	if name == stateWaiting {
-		name = resultRetry
-	}
-
-	logger.Info("job", "result", name, "duration", ended.duration)
-}
