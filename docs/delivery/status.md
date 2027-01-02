@@ -4,7 +4,7 @@ title: Delivery status
 description: What the agent team is doing now, the story board, and what waits for the owner.
 tags: [delivery, status]
 status: stable
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T11:02:26Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T11:03:15Z" }
 ---
 
 # Delivery status
@@ -14,9 +14,9 @@ results and discussion. See [how the team works](../decisions/0010-agent-deliver
 
 ## Now
 
-- **Active story:** [S-010](./stories/S-010-image-upload-limits.md) on branch `story/s-010-image-upload-limits`
-- **Step:** S-010 is done; the next story starts
-- **Next:** the SA designs the next story
+- **Active story:** [S-011](./stories/S-011-parallel-worktrees.md) on branch `story/s-011-parallel-worktrees`
+- **Step:** The SA designs S-011.
+- **Next:** The PO confirms the design and QA checks it on paper.
 
 ## Board
 
@@ -57,6 +57,7 @@ The plan lists the known
 
 Newest first, one line per step.
 
+- 2027-01-02T11:03:15Z: S-011: branch created; the SA designs
 - 2027-01-02T11:02:26Z: S-010 done: QA passed it, the PO accepted it and [pull request 12](https://github.com/buidangkhoa05/dseller/pull/12) is ready for review
 - 2027-01-02T10:55:32Z: S-010: QA passed the second round; the memory bug is fixed
 - 2027-01-02T10:30:02Z: S-010: the SA approved the memory fix; QA tests again

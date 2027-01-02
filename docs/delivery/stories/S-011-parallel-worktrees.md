@@ -7,7 +7,7 @@ status: draft
 x-dseller-state: draft
 x-dseller-epic: E01
 x-dseller-depends-on: [S-005, S-009]
-x-dseller-branch: ""
+x-dseller-branch: "story/s-011-parallel-worktrees"
 generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T12:28:00Z" }
 ---
 
