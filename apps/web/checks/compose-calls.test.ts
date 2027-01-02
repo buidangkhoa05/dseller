@@ -28,6 +28,25 @@ describe("compose.yaml", () => {
   });
 });
 
+describe("package.json", () => {
+  test.each(["package.json", "apps/api/package.json", "apps/web/package.json"])(
+    "%s calls Docker only through compose.cjs, which checks the worktree first",
+    (file) => {
+      for (const command of Object.values(scriptsOf(file))) {
+        expect(command).not.toMatch(/\bdocker\b/);
+      }
+    },
+  );
+
+  test("the test command checks the worktree first, because the web tests would hide the message", () => {
+    expect(scriptsOf("package.json").test).toMatch(/^node scripts\/worktree\.cjs && /);
+  });
+});
+
+function scriptsOf(file: string): Record<string, string> {
+  return JSON.parse(readFileSync(join(root, file), "utf8")).scripts;
+}
+
 /** The entries of all `ports:` lists, without the comment behind them. */
 function publishedPorts(composeFile: string): string[] {
   const lists = composeFile.matchAll(/^ *ports:.*\n((?: *- .*\n)+)/gm);

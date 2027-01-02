@@ -117,6 +117,17 @@ describe("a worktree that is not set up", () => {
     expectToStop(repository.addWorktree("dseller"));
   });
 
+  test("does not call Docker", () => {
+    const { status, output } = runScript(repository.addWorktree("dseller"), "compose.cjs", {
+      args: ["version"],
+      shell: { DOCKER_HOST: "tcp://127.0.0.1:1" }, // nothing answers there, if the check fails
+    });
+
+    expect(status).toBe(1);
+    expect(output).toContain(setUpCommand);
+    expect(output).not.toContain("Docker Compose");
+  });
+
   test.each([
     ["without a number", (own: string) => own.replace("DSELLER_WORKTREE=1\n", "")],
     ["with an empty number", (own: string) => own.replace("=1\n", "=\n")],

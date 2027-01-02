@@ -2,10 +2,10 @@
   "name": "api",
   "private": true,
   "scripts": {
-    "dev": "docker compose up api",
+    "dev": "node ../../scripts/compose.cjs up api",
     "build": "go build -o bin/ ./cmd/...",
-    "test": "docker compose run --rm api go test -race -tags integration ./...",
+    "test": "node ../../scripts/compose.cjs run --rm api go test -race -tags integration ./...",
     "lint": "go vet -tags integration ./...",
-    "generate": "docker compose run --rm --no-deps api go run github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@v2.9.0 -config contract/oapi-codegen.yaml contract/openapi.yaml"
+    "generate": "node ../../scripts/compose.cjs run --rm --no-deps api go run github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@v2.9.0 -config contract/oapi-codegen.yaml contract/openapi.yaml"
   }
 }
