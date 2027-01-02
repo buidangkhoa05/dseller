@@ -4,11 +4,11 @@ title: "S-010: unsafe or oversized images are refused"
 description: Only real JPEG and PNG images within safe limits reach storage, and each refusal has a clear reason.
 tags: [delivery, e01]
 status: draft
-x-dseller-state: review
+x-dseller-state: testing
 x-dseller-epic: E01
 x-dseller-depends-on: [S-009]
 x-dseller-branch: "story/s-010-image-upload-limits"
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T09:27:28Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T09:36:30Z" }
 ---
 
 # S-010: unsafe or oversized images are refused
@@ -19,7 +19,7 @@ generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T09:27:28Z" }
 - [x] PO and SA agreed
 - [x] Dev: analysed, questions answered, approach confirmed by SA
 - [x] Dev: implemented, checks pass
-- [ ] SA: one full code review done, required changes fixed, approved
+- [x] SA: one full code review done, required changes fixed, approved
 - [ ] QA: all criteria and edge cases pass
 - [ ] PO: accepted
 - [ ] Lead: checks rerun, branch pushed, pull request opened
@@ -104,7 +104,7 @@ catalog's constructor; until then only its tests call it. `platform` is for code
   With at most 512 bytes per read it was 0.4 s, for 5 shapes and colour kinds of such a JPEG, and 0.1 s for the slowest PNGs. In the worst case, a limit just after the last read with two images at once, the turn was free after 1.6 s instead of 4.6 s.
   Small reads cost ordinary images nothing that could be measured: 0.51 s for the 9.6 MB JPEG and 26 ms for one of 1200 x 1200, both ways.
 - `testing/synctest` works with this code, also with `-race`: the real 15 seconds and a queue of six images for 42 seconds were tested with a fake clock in 13 ms.
-- Of 91 JPEG files in a public collection of camera photos, 90 were accepted. The other one is named `corrupted.jpg`. All 162 valid files of PngSuite were accepted; its 14 broken ones were refused.
+- Of 91 JPEG files in a public collection of camera photos, the decoder read 90. The other one is named `corrupted.jpg`. One of the 90 is larger than 10 MB, so `Upload` accepts 89. All 162 valid files of PngSuite were accepted; its 14 broken ones were refused.
 - Cut off at every possible byte, a small JPEG, a progressive JPEG and a PNG were refused every time.
 - One changed byte: always found in a PNG. In a small JPEG, 711 of 833 such changes were **not** found.
 - Made with common tools and accepted: CMYK, RGB, progressive and restart markers, 16-bit and palette PNG, extra data after the end.
@@ -118,7 +118,8 @@ Not tried: real photos from sellers, memory outside Linux containers, saving to 
 | `limits.go` | The three limits of AC9: the accepted formats, `maxBytes`, `maxPixels`, with the comment that they are not marketplace rules |
 | `refusal.go` | `Refusal` and its four codes |
 | `uploader.go` | `Uploader`, `Image`, `ErrStorage`, `Upload`, reading and saving |
-| `check.go` | Type, header and decoding |
+| `check.go` | Type, header and number of pixels |
+| `decode.go` | Complete decoding with the small reads and the time limit |
 | `turns.go` | At most two at a time |
 
 **Pattern:** none beyond a small interface for storage, defined here as S-009 planned. The two formats are a short list of values: content type, first bytes, and Go's two functions for the header and the image.
@@ -319,11 +320,27 @@ Not applicable: Vietnamese file names, because the function takes no name; acces
 - EC34: the log of `TestTurnIsNotLostWhenTheWaitEnds` shows how often each side won, for example 226 and 74 times.
 
 ## SA review
-(SA)
-- Commit reviewed:
-- Required changes and result:
-- Optional remarks left open:
-- For the owner to look at:
+**Approved** on 2027-01-02. Nothing is required.
+
+- **Commit reviewed:** `5cc6585`, all changes since S-009.
+- **Required changes and result:** none. The code follows the design, and decoding in a file of its own is better than the design's split.
+  - **No way loses a turn:** a turn is given back in one `defer`, after every result and after a panic, and only if it was taken.
+  - **After decoding** the caller's context comes first, then the limit, then the decoder's error.
+  - **The comment on `Upload`** describes every error correctly, also a request that is cancelled during the save.
+  - **The replaced decoder** gets the real limited reader. So the tests check the real reader, limit and turns.
+- **What the SA ran,** in containers of its own:
+  - All tests of the package with `-race` and real storage passed in 10 s on 2 CPUs, with 100% coverage. Without `-race` they passed 5 times each on 1 and on 2 CPUs. The module import test, `go vet`, `gofmt` on the
+    committed files and the blank-line script passed.
+  - The 91 camera photos and the 176 files of PngSuite went through the built `Upload`, as the design describes. One photo is over 10 MB and was refused for that.
+  - A reader that ignores its context: three tests failed, two of them in under 0.2 s and the one with the real decoder after 43 s.
+- **The test that needs about 40 s to fail is acceptable.** It takes 0.25 s when the code is right. It is the only one that stops the real decoder in the middle, and it ends by itself long before Go's 10 minutes, as EC40 asks.
+- **Foreign content:** no binary file was added. Every test image comes from code, and the EXIF example holds only a rotation and a built preview.
+- **Docs:** the architecture page, the log and the notes in E01 match the code.
+- **Optional remarks left open:**
+  - In `uploader.go`, `check.go` and `decode.go`, a variable `format` hides the type `format`. Another name for one of them would read better.
+  - `TestTurnIsNotLostWhenTheWaitEnds` counts every error of the waiting image as cancelled. Checking for `context.Canceled` would be more exact.
+- **Not checked:** the long measurements (EC16, EC19, EC30, EC38), which are for QA, and GitHub Actions.
+- **For the owner to look at:** `limits.go`, with DSeller's own limits for images, and the memory under Risks: about 2.5 GB for each server process before any server accepts uploads.
 
 ## Test results
 (QA)
@@ -354,3 +371,4 @@ Not applicable: Vietnamese file names, because the function takes no name; acces
 - Build round 1, Dev to SA: one sentence of EC23 does not match Go's PNG decoder; three smaller questions on the header check, the test seam and the steps between T1 and T4.
 - Build round 1, SA to Dev: approach confirmed. EC23 follows Go's order inside the PNG header, which fits AC6; the header check stays outside the turns; the test seam and the steps between the tasks are as Dev proposed. No criterion changes.
 - Build round 2, Dev to SA: T1 to T5 built in 10 commits, no difference in behaviour from the design.
+- Build round 2, SA to Dev and QA: code approved without required changes, two optional remarks. QA measures EC16, EC19, EC30 and EC38 on the built code.

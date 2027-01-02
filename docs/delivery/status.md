@@ -4,7 +4,7 @@ title: Delivery status
 description: What the agent team is doing now, the story board, and what waits for the owner.
 tags: [delivery, status]
 status: stable
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T09:28:37Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T09:38:24Z" }
 ---
 
 # Delivery status
@@ -15,8 +15,8 @@ results and discussion. See [how the team works](../decisions/0010-agent-deliver
 ## Now
 
 - **Active story:** [S-010](./stories/S-010-image-upload-limits.md) on branch `story/s-010-image-upload-limits`
-- **Step:** The SA reviews the code of S-010.
-- **Next:** Dev makes the required changes, then the draft pull request, CI and QA.
+- **Step:** CI runs on the draft pull request, and QA tests S-010.
+- **Next:** The PO checks the evidence.
 
 ## Board
 
@@ -31,7 +31,7 @@ results and discussion. See [how the team works](../decisions/0010-agent-deliver
 | [S-007: migrations at startup and background jobs](./stories/S-007-startup-migrations-and-jobs.md) | E01 | done | - | [pull request 9](https://github.com/buidangkhoa05/dseller/pull/9) |
 | [S-008: jobs survive errors and restarts](./stories/S-008-job-retry-and-recovery.md) | E01 | done | S-007 | [pull request 10](https://github.com/buidangkhoa05/dseller/pull/10) |
 | [S-009: the backend stores files in object storage](./stories/S-009-object-storage-adapter.md) | E01 | done | - | [pull request 11](https://github.com/buidangkhoa05/dseller/pull/11) |
-| [S-010: unsafe or oversized images are refused](./stories/S-010-image-upload-limits.md) | E01 | review | S-009 | |
+| [S-010: unsafe or oversized images are refused](./stories/S-010-image-upload-limits.md) | E01 | testing | S-009 | |
 | [S-011: two worktrees run side by side](./stories/S-011-parallel-worktrees.md) | E01 | draft | S-005, S-009 | |
 
 ## Waiting for the owner
@@ -56,6 +56,7 @@ The plan lists the known
 
 Newest first, one line per step.
 
+- 2027-01-02T09:38:24Z: S-010: the SA approved the code without changes; QA tests
 - 2027-01-02T09:28:37Z: S-010: Dev built T1 to T5; the SA reviews
 - 2027-01-02T08:58:13Z: S-010: the SA confirmed Dev's approach; Dev builds
 - 2027-01-02T08:55:13Z: S-010: Dev proposed an approach and found one wrong sentence in the edge cases
