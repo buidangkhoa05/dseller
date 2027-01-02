@@ -1,8 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { setTimeout as sleep } from "node:timers/promises";
-import { realApiPort } from "./ports";
+import { apiContainer, realApiPort } from "./ports";
 
-const container = "dseller-e2e-api";
 const publishedPort = `127.0.0.1:${realApiPort}:8080`;
 const maxWaitMs = 120_000; // includes compiling the backend with an empty build cache
 
@@ -18,7 +17,7 @@ export default async function startApi() {
   removeContainer(); // one may be left from an interrupted run
 
   try {
-    docker("compose", "run", "--detach", "--name", container, "--publish", publishedPort, "api");
+    docker("compose", "run", "--detach", "--name", apiContainer, "--publish", publishedPort, "api");
     await waitUntilReady();
   } catch (error) {
     // Also when `run` itself fails: with a taken port, Docker leaves a container.
@@ -37,7 +36,7 @@ async function waitUntilReady() {
     await sleep(500);
   }
 
-  docker("logs", container);
+  docker("logs", apiContainer);
   throw new Error(`The backend was not ready after ${maxWaitMs / 1000} seconds. Its log is above.`);
 }
 
@@ -55,7 +54,7 @@ async function isReady() {
 
 /** Succeeds without a container, too, but Docker then prints that there is none. */
 function removeContainer() {
-  docker("rm", "--force", container);
+  docker("rm", "--force", apiContainer);
 }
 
 /** Shows everything that Docker prints. A list of arguments, so that no shell changes them. */

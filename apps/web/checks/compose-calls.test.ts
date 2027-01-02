@@ -41,6 +41,10 @@ describe("package.json", () => {
   test("the test command checks the worktree first, because the web tests would hide the message", () => {
     expect(scriptsOf("package.json").test).toMatch(/^node scripts\/worktree\.cjs && /);
   });
+
+  test.each(["dev", "start"])("the web command %s uses the ports of the worktree", (name) => {
+    expect(scriptsOf("apps/web/package.json")[name]).toMatch(/^node run-next\.mjs /);
+  });
 });
 
 function scriptsOf(file: string): Record<string, string> {
