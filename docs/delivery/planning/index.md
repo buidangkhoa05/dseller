@@ -1,3 +1,3 @@
 # Planning
 
-No epics planned yet. The PO and SA add one file per epic.
+- [E01: foundations](./E01.md) - What is already built, and how the rest is split into S-001 to S-011
