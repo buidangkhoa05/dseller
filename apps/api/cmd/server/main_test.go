@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	"crypto/rand"
 	"net"
 	"strings"
 	"testing"
@@ -36,7 +37,17 @@ func start(t *testing.T, databaseURL, addr string) *program {
 	t.Cleanup(stop)
 
 	logger, logs := logtest.New()
-	env := map[string]string{"API_ADDR": addr, "DATABASE_URL": databaseURL}
+	env := map[string]string{
+		"API_ADDR":     addr,
+		"DATABASE_URL": databaseURL,
+		// Nothing listens there: the server must start without storage.
+		"S3_ENDPOINT":   "http://127.0.0.1:1",
+		"S3_REGION":     "us-east-1",
+		"S3_BUCKET":     "unused",
+		"S3_ACCESS_KEY": "unused",
+		"S3_SECRET_KEY": rand.Text(),
+	}
+
 	started := &program{stop: stop, result: make(chan error, 1), logs: logs}
 
 	go func() { started.result <- run(ctx, logger, func(key string) string { return env[key] }) }()
