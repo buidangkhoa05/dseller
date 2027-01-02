@@ -4,7 +4,7 @@ title: Delivery status
 description: What the agent team is doing now, the story board, and what waits for the owner.
 tags: [delivery, status]
 status: stable
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T11:02:26Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T13:01:18Z" }
 ---
 
 # Delivery status
@@ -14,9 +14,9 @@ results and discussion. See [how the team works](../decisions/0010-agent-deliver
 
 ## Now
 
-- **Active story:** [S-010](./stories/S-010-image-upload-limits.md) on branch `story/s-010-image-upload-limits`
-- **Step:** S-010 is done; the next story starts
-- **Next:** the SA designs the next story
+- **Active story:** [S-011](./stories/S-011-parallel-worktrees.md) on branch `story/s-011-parallel-worktrees`
+- **Step:** The SA checks the two fixes of S-011.
+- **Next:** QA repeats the open checks.
 
 ## Board
 
@@ -32,7 +32,7 @@ results and discussion. See [how the team works](../decisions/0010-agent-deliver
 | [S-008: jobs survive errors and restarts](./stories/S-008-job-retry-and-recovery.md) | E01 | done | S-007 | [pull request 10](https://github.com/buidangkhoa05/dseller/pull/10) |
 | [S-009: the backend stores files in object storage](./stories/S-009-object-storage-adapter.md) | E01 | done | - | [pull request 11](https://github.com/buidangkhoa05/dseller/pull/11) |
 | [S-010: unsafe or oversized images are refused](./stories/S-010-image-upload-limits.md) | E01 | done | S-009 | [pull request 12](https://github.com/buidangkhoa05/dseller/pull/12) |
-| [S-011: two worktrees run side by side](./stories/S-011-parallel-worktrees.md) | E01 | draft | S-005, S-009 | |
+| [S-011: two worktrees run side by side](./stories/S-011-parallel-worktrees.md) | E01 | review | S-005, S-009 | |
 
 ## Waiting for the owner
 
@@ -57,6 +57,20 @@ The plan lists the known
 
 Newest first, one line per step.
 
+- 2027-01-02T13:01:18Z: S-011: Dev fixed both bugs
+- 2027-01-02T12:52:54Z: S-011: QA found no fault in the scripts, but CI failed on one test and two checks need more memory
+- 2027-01-02T12:21:37Z: S-011: the SA approved the code without changes; QA tests
+- 2027-01-02T12:14:46Z: S-011: Dev built T1 to T6; the SA reviews
+- 2027-01-02T11:49:21Z: S-011: the SA confirmed Dev's approach; Dev builds
+- 2027-01-02T11:47:12Z: S-011: Dev proposed an approach in five commits
+- 2027-01-02T11:42:18Z: S-011: PO, SA and QA agree on the design; Dev analyses
+- 2027-01-02T11:40:09Z: S-011: the PO agreed to the changed design
+- 2027-01-02T11:39:11Z: S-011: the SA closed QA's four gaps with one rule: a worktree never takes its name from the shell
+- 2027-01-02T11:32:27Z: S-011: QA found four gaps in the design and added EC13 to EC25
+- 2027-01-02T11:27:33Z: S-011: the SA designed the protection; PO and SA agree
+- 2027-01-02T11:21:43Z: S-011: the PO added AC9: commands stop when the set-up was forgotten
+- 2027-01-02T11:20:03Z: S-011: the SA wrote the design, tasks and edge cases
+- 2027-01-02T11:03:15Z: S-011: branch created; the SA designs
 - 2027-01-02T11:02:26Z: S-010 done: QA passed it, the PO accepted it and [pull request 12](https://github.com/buidangkhoa05/dseller/pull/12) is ready for review
 - 2027-01-02T10:55:32Z: S-010: QA passed the second round; the memory bug is fixed
 - 2027-01-02T10:30:02Z: S-010: the SA approved the memory fix; QA tests again
