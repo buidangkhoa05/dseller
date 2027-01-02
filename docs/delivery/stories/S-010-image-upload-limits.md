@@ -4,11 +4,11 @@ title: "S-010: unsafe or oversized images are refused"
 description: Only real JPEG and PNG images within safe limits reach storage, and each refusal has a clear reason.
 tags: [delivery, e01]
 status: draft
-x-dseller-state: testing
+x-dseller-state: building
 x-dseller-epic: E01
 x-dseller-depends-on: [S-009]
 x-dseller-branch: "story/s-010-image-upload-limits"
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T09:36:30Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T10:02:50Z" }
 ---
 
 # S-010: unsafe or oversized images are refused
@@ -347,12 +347,72 @@ Not applicable: Vietnamese file names, because the function takes no name; acces
 
 | ID | Result | Evidence |
 |---|---|---|
+| AC1 | pass | `TestAcceptedImage`, `TestImageIsSaved`, `TestImageIsReadBackFromStorage` |
+| AC2 | pass | `TestLargestImages`, `TestTooManyBytes` |
+| AC3 | pass | `TestPNGHeader`, `TestJPEGHeader`, `TestRefusalNeedsNoTurn` |
+| AC4 | pass | `TestTypeComesFromTheContent`; `Upload` takes no name and no type |
+| AC5 | pass | `TestEmptyFile`, `TestCutFile`; by hand also a colour JPEG and PNG cut at every byte |
+| AC6 | pass | `TestRefusalCodes`; EC8, EC23, EC24 |
+| AC7 | pass | EC20; by hand 30 uploads at once to real storage, 10 of them cut off: 20 files in the bucket |
+| AC8 | pass | EC22 |
+| AC9 | pass | Read: all three are in `limits.go`, with the comment |
+| AC10 | pass | EC3, EC13, EC14, EC18 |
+| AC11 | pass | `TestKindsOfErrors`, `TestReadingFails`; EC21 |
+| AC12 | pass | EC16, EC30: at most 1.85 s late |
+| EC1 | pass | `TestLargestImages`, `TestTooManyBytes` |
+| EC2 | pass | `TestReadingFails` |
+| EC3 | pass | `TestUnusualReaders`, `TestSlowSenderHoldsNoTurn` |
+| EC4 | pass | `TestEmptyFile`, `TestTypeComesFromTheContent` |
+| EC5 | pass | `TestImageIsSaved`, `TestRefusalHasNoTextFromTheFile` |
+| EC6 | pass | `TestJPEGHeader`, `TestColoursWithFourComponents` |
+| EC7 | pass | `TestLargestImages`, `TestPNGHeader`, `TestJPEGHeader`, `TestRefusalNeedsNoTurn` |
+| EC8 | pass | `TestPNGHeader`, `TestJPEGHeader`, `TestJPEGWithoutHeight` |
+| EC9 | pass | `TestPixelsDoNotFitTheHeader`, `TestDataThatUnpacksToHundredsOfMegabytes` |
+| EC10 | pass | `TestCutFile`; by hand in colour |
+| EC11 | pass | `TestChangedByteInPNG`; by hand a colour JPEG accepted 1,425 of 1,583 changes (known limit) |
+| EC12 | pass | `TestAcceptedWithHiddenContent`, `TestImageIsSaved` for the unchanged bytes |
+| EC13 | pass | `TestTwoImagesAreDecodedAtATime` |
+| EC14 | pass | `TestCallerStopsWaiting`, `TestContextHadEndedBefore` |
+| EC15 | pass | `TestCallerStopsDecoding`, `TestRealDecoderStopsInTheMiddle` |
+| EC16 | pass | By hand, real limit, 40 million pixels, two at once on 2 CPUs: a file of 200 KB ended after 15.25 and 15.28 s, one of 10 MB after 15.08 and 15.20 s. Not a `Refusal`, not `ErrStorage`, not saved. A good image that waited was then stored |
+| EC17 | pass | `TestTurnIsFreeAfterAFailure` |
+| EC18 | pass | `TestSlowStorageHoldsNoTurn` |
+| EC19 | **fail** | By hand: one kind of image at a time 1.94 GB, but different kinds and sizes in turn up to **2.47 GB**, limit 2.2 (B1) |
+| EC20 | pass | Every refusal test checks it; fails when saving comes before decoding |
+| EC21 | pass | `TestKindsOfErrors`, `TestCallerStopsSaving`; by hand with the real adapter: no server, missing bucket, silent server, cancelled during the save |
+| EC22 | pass | `TestSameImageGetsOtherKeys`, `TestImageIsSaved`, `TestImageIsReadBackFromStorage` |
+| EC23 | pass | `TestTypeComesFromTheContent`, `TestTooManyBytes`, `TestPNGHeader`, `TestJPEGHeader` |
+| EC24 | pass | `TestJPEGHeader`, `TestPNGHeader` |
+| EC25 | pass | `TestRefusalNeedsNoTurn` |
+| EC26 | pass | `TestReadingFails`, `TestUnusualReaders`; by hand a real HTTP upload that broke off |
+| EC27 | pass | `TestTooManyBytes` |
+| EC28 | pass | `TestSlowSenderHoldsNoTurn`, `TestBrokenSenderHoldsNoTurn` |
+| EC29 | pass | `TestAcceptedImage` |
+| EC30 | pass | By hand, two at once on 2 CPUs, context ended just after the last read: free after 1.85 s (CMYK), 1.41 s (YCCK), 1.47 s (very wide), 0.55 s (three colours). With the real 15 s: ended at 15.38 s at the latest. `TestDecoderReadsLittleAtATime` |
+| EC31 | pass | `TestTwoImagesAreDecodedAtATime`, `TestDecodingJustInTime`, `TestDecodingTakesTooLong` |
+| EC32 | pass | `TestDecodingTakesTooLong`, `TestCallerStopsDecoding` |
+| EC33 | pass | `TestCallerStopsDecoding`, `TestCallerStopsWaiting` |
+| EC34 | pass | `TestTurnIsNotLostWhenTheWaitEnds` with `-race`: 215 turns, 85 cancelled |
+| EC35 | pass | `TestUploadersShareNoTurns`, `TestSameImageGetsOtherKeys`; by hand two with one real bucket |
+| EC36 | pass | `TestPanicInStorage`, `TestKindsOfErrors` |
+| EC37 | pass | `TestKindsOfErrors` |
+| EC38 | **fail** | By hand, 20 more uploads waiting: one kind of image 2.39 GB, different ones up to **2.56 GB**, limit 2.5. In a container with 2,500 MiB the system killed the process in 1 of 2 runs (B1) |
+| EC39 | pass | No binary file added; the test images come from code |
+| EC40 | pass | GitHub Actions 6.4 s (run 53279522605), 2 local CPUs 9.5 s |
+
+- **Verdict: fail,** because of B1. Tested at `8358231`.
+- **Checks:** `pnpm lint`, `pnpm test` and `pnpm build` passed in a Compose project of QA's own. CI passed, with the browser tests (156).
+- **Broken on purpose in a copy, 35 changes:** the tests noticed all of them. Removing `runtime.GC()` is not among them: no test guards the memory, as agreed.
+- **Real files:** 91 camera photos and 176 files of PngSuite gave the same results as in the SA's review.
+- **GB here are 1,000,000,000 bytes,** of the process itself. The design's "2.25 GB" was 2,254,464 KiB, which is 2.31 GB.
+- **Not tested:** less than one CPU per image, a server busy with other work, and memory outside Linux containers.
 
 ## Bugs
 (QA)
 
 | ID | Severity | Steps, expected, actual | State |
 |---|---|---|---|
+| B1 | major | **Images of different sizes need more memory than planned.** Steps: without `-race`, on 2 CPUs, two uploads at once, each taking valid images at random from 11 files: progressive CMYK JPEGs from 2000 x 18000 to 8000 x 5000, one with three colours, and 16-bit PNGs. Repeat with 20 more uploads of 10 MB waiting. Expected: below 2.2 GB (EC19) and 2.5 GB (EC38). Actual: 2.14 to 2.47 GB in four runs, and 2.51 to 2.56 GB in three. About 0.02 GB of this are the test files. With a limit of 2,500 MiB, 1 of 2 runs with waiting uploads was killed. Likely cause: `runtime.GC()` frees memory but does not give it back, and the next image does not fit into the gaps. Tried in a copy: `debug.FreeOSMemory()` instead gave 1.91 GB and 2.07 to 2.22 GB, but the same work took about twice as long. | open |
 
 ## Discussion
 
@@ -372,3 +432,4 @@ Not applicable: Vietnamese file names, because the function takes no name; acces
 - Build round 1, SA to Dev: approach confirmed. EC23 follows Go's order inside the PNG header, which fits AC6; the header check stays outside the turns; the test seam and the steps between the tasks are as Dev proposed. No criterion changes.
 - Build round 2, Dev to SA: T1 to T5 built in 10 commits, no difference in behaviour from the design.
 - Build round 2, SA to Dev and QA: code approved without required changes, two optional remarks. QA measures EC16, EC19, EC30 and EC38 on the built code.
+- Test round 1, QA to SA and PO: AC1 to AC12 pass, EC19 and EC38 fail. Images of different sizes need up to 2.47 GB, and 2.56 GB with 20 uploads waiting, so the planned 2.5 GB are not enough (B1).
