@@ -4,7 +4,7 @@ title: "S-009: the backend stores files in object storage"
 description: The backend can save, read and delete files in the private image bucket, tested against the real storage server.
 tags: [delivery, e01]
 status: draft
-x-dseller-state: building
+x-dseller-state: review
 x-dseller-epic: E01
 x-dseller-depends-on: []
 x-dseller-branch: "story/s-009-object-storage-adapter"
