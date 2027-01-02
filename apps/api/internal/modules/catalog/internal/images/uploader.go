@@ -15,18 +15,21 @@ type Image struct {
 }
 
 // Uploader checks images. It is safe to use from several goroutines.
-type Uploader struct{}
+type Uploader struct {
+	// decode is always decodePixels, except in tests.
+	decode func(format, io.Reader) error
+}
 
 // New returns an Uploader.
 func New() *Uploader {
-	return &Uploader{}
+	return &Uploader{decode: decodePixels}
 }
 
 // Upload checks the image that content gives. An image that DSeller does not accept gives a
 // Refusal; any other error says nothing about the image. Every error comes with an empty Image.
 //
 // The caller closes content and makes sure that it ends: a Read cannot be interrupted.
-func (u *Uploader) Upload(_ context.Context, content io.Reader) (Image, error) {
+func (u *Uploader) Upload(ctx context.Context, content io.Reader) (Image, error) {
 	data, err := read(content)
 	if err != nil {
 		return Image{}, err
@@ -39,6 +42,10 @@ func (u *Uploader) Upload(_ context.Context, content io.Reader) (Image, error) {
 
 	header, err := checkHeader(format, data)
 	if err != nil {
+		return Image{}, err
+	}
+
+	if err := u.checkPixels(ctx, format, data); err != nil {
 		return Image{}, err
 	}
 

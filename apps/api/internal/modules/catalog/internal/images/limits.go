@@ -20,9 +20,20 @@ type format struct {
 	contentType  string
 	start        string // the first bytes of every such file
 	decodeHeader func(io.Reader) (image.Config, error)
+	decode       func(io.Reader) (image.Image, error)
 }
 
 var acceptedFormats = []format{
-	{contentType: "image/jpeg", start: "\xff\xd8\xff", decodeHeader: jpeg.DecodeConfig},
-	{contentType: "image/png", start: "\x89PNG\r\n\x1a\n", decodeHeader: png.DecodeConfig},
+	{
+		contentType:  "image/jpeg",
+		start:        "\xff\xd8\xff",
+		decodeHeader: jpeg.DecodeConfig,
+		decode:       jpeg.Decode,
+	},
+	{
+		contentType:  "image/png",
+		start:        "\x89PNG\r\n\x1a\n",
+		decodeHeader: png.DecodeConfig,
+		decode:       png.Decode,
+	},
 }
