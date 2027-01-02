@@ -4,7 +4,7 @@ title: Backend libraries and API conventions
 description: Standard-library routing, pgx, goose migrations per module, slog and one JSON error shape.
 tags: [decision, tech-stack, backend]
 status: draft
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T23:06:51Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T06:47:10Z" }
 ---
 
 # Backend libraries and API conventions
@@ -26,7 +26,8 @@ yet reviewed by the developer.
 - **Errors:** every endpoint returns `{"error":{"code":"...","message":"..."}}`.
 - **Health:** `/healthz` means the process is alive, `/readyz` that it reaches the database.
 - **Tests:** tests needing PostgreSQL use the `integration` build tag, and each gets an empty
-  database from `platform/database/dbtest`.
+  database from `platform/database/dbtest`. Tests needing object storage use the same tag, and each gets a bucket of its own
+  from `platform/storage/storagetest`.
 - **API contract:** `apps/api/contract/openapi.yaml` is written first, and the Go and TypeScript types are
   generated from it; tools in [decision 0011](./0011-web-and-contract-tools.md).
 

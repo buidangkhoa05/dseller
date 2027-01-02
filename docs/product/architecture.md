@@ -4,7 +4,7 @@ title: DSeller technical approach
 description: Modular monolith structure, module boundaries and phase 1 build order.
 tags: [architecture, tech]
 status: draft
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T02:20:11Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T06:47:10Z" }
 ---
 
 # DSeller technical approach
@@ -33,7 +33,7 @@ apps/api/
       pricing/           fee tables and minimum price
       exporter/          writes bulk-upload files
       marketplace/       one package each for shopee and tiktokshop
-    platform/            database, HTTP, jobs, logging, config
+    platform/            database, file storage, HTTP, jobs, logging, config
 ```
 
 Later modules: `identity` in phase 1 (invite-only login), `billing` in phase 2, `publishing` in
@@ -71,6 +71,17 @@ and in CI.
   from the job's data, such as the ID of the import.
 - After a stop request, open requests and running jobs share 6 seconds to finish. The whole stop takes up to 9 seconds,
   so whatever runs the server must allow at least 15, set explicitly: the default can be much shorter.
+
+## Files
+
+- `platform/storage` saves, reads and deletes files in [object storage](../decisions/0007-object-storage.md), each as a whole and at most
+  16 MiB. That is a technical limit, not a rule for images. The server does not use it yet; image uploads will.
+- **The module that stores a file chooses its key** and keeps it in its own table with the shop. The key starts with the module's name and ends
+  with a random part, such as `catalog/images/<random>`. It never contains text from a seller or a request.
+- Storage knows no shops. The module checks that the shop owns the file before it asks for it.
+- After a failed save the file may still be stored. The module treats it as not saved and uses a new key for the next try.
+- Silence of the storage server ends an operation within 10 seconds, and every operation ends after 30. Nothing is tried again by itself.
+- The server needs the storage settings to start, but not storage itself. `/readyz` says nothing about storage.
 
 ## Phase 1 build order
 

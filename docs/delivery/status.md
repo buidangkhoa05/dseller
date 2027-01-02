@@ -4,7 +4,7 @@ title: Delivery status
 description: What the agent team is doing now, the story board, and what waits for the owner.
 tags: [delivery, status]
 status: stable
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T05:59:03Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T08:11:50Z" }
 ---
 
 # Delivery status
@@ -14,8 +14,8 @@ results and discussion. See [how the team works](../decisions/0010-agent-deliver
 
 ## Now
 
-- **Active story:** [S-008](./stories/S-008-job-retry-and-recovery.md) on branch `story/s-008-job-retry-and-recovery`
-- **Step:** S-008 is done; the next story starts
+- **Active story:** [S-009](./stories/S-009-object-storage-adapter.md) on branch `story/s-009-object-storage-adapter`
+- **Step:** S-009 is done; the next story starts
 - **Next:** the SA designs the next story
 
 ## Board
@@ -30,14 +30,13 @@ results and discussion. See [how the team works](../decisions/0010-agent-deliver
 | [S-006: module rules are checked automatically](./stories/S-006-module-import-check.md) | E01 | done | - | [pull request 8](https://github.com/buidangkhoa05/dseller/pull/8) |
 | [S-007: migrations at startup and background jobs](./stories/S-007-startup-migrations-and-jobs.md) | E01 | done | - | [pull request 9](https://github.com/buidangkhoa05/dseller/pull/9) |
 | [S-008: jobs survive errors and restarts](./stories/S-008-job-retry-and-recovery.md) | E01 | done | S-007 | [pull request 10](https://github.com/buidangkhoa05/dseller/pull/10) |
-| [S-009: the backend stores files in object storage](./stories/S-009-object-storage-adapter.md) | E01 | draft | - | |
+| [S-009: the backend stores files in object storage](./stories/S-009-object-storage-adapter.md) | E01 | done | - | [pull request 11](https://github.com/buidangkhoa05/dseller/pull/11) |
 | [S-010: unsafe or oversized images are refused](./stories/S-010-image-upload-limits.md) | E01 | draft | S-009 | |
 | [S-011: two worktrees run side by side](./stories/S-011-parallel-worktrees.md) | E01 | draft | S-005, S-009 | |
 
 ## Waiting for the owner
 
-- Review and merge [pull request 2](https://github.com/buidangkhoa05/dseller/pull/2), the plan for E01.
-- Review and merge [pull request 3](https://github.com/buidangkhoa05/dseller/pull/3) (S-001) after pull request 2.
+- Review and merge [pull request 3](https://github.com/buidangkhoa05/dseller/pull/3) (S-001).
 - Review and merge [pull request 4](https://github.com/buidangkhoa05/dseller/pull/4) (S-002) after pull request 3.
 - Review and merge [pull request 5](https://github.com/buidangkhoa05/dseller/pull/5) (S-003) after pull request 4.
 - Review and merge [pull request 6](https://github.com/buidangkhoa05/dseller/pull/6) (S-004) after pull request 5.
@@ -45,6 +44,7 @@ results and discussion. See [how the team works](../decisions/0010-agent-deliver
 - Review and merge [pull request 8](https://github.com/buidangkhoa05/dseller/pull/8) (S-006) after pull request 7.
 - Review and merge [pull request 9](https://github.com/buidangkhoa05/dseller/pull/9) (S-007) after pull request 8.
 - Review and merge [pull request 10](https://github.com/buidangkhoa05/dseller/pull/10) (S-008) after pull request 9.
+- Review and merge [pull request 11](https://github.com/buidangkhoa05/dseller/pull/11) (S-009) after pull request 10.
 - Before the first pilot shop: listen to the home page with a real screen reader and try Firefox. The agents could test neither.
 - Recommended: enable the ruleset for `main` and require the `quality` check. Today GitHub still allows merging
   when it fails.
@@ -56,6 +56,22 @@ The plan lists the known
 
 Newest first, one line per step.
 
+- 2027-01-02T08:11:50Z: S-009 done: QA passed it, the PO accepted it and [pull request 11](https://github.com/buidangkhoa05/dseller/pull/11) is ready for review
+- 2027-01-02T08:04:49Z: S-009: QA passed all criteria and edge cases, no bugs
+- 2027-01-02T07:44:43Z: S-009: the SA approved the code; QA tests
+- 2027-01-02T07:43:31Z: S-009: Dev made the three changes; two test runs at once pass
+- 2027-01-02T07:37:42Z: S-009: the SA found no bug in the storage code and asks for three small changes, so that two test runs at once work
+- 2027-01-02T07:20:59Z: S-009: Dev built T1 to T5; two `pnpm test` runs at once still fail for lack of database connections
+- 2027-01-02T06:34:16Z: S-009: the SA confirmed Dev's approach; Dev builds
+- 2027-01-02T06:31:49Z: S-009: Dev found one gap in the design (shortened files) and proposed an approach
+- 2027-01-02T06:27:51Z: S-009: PO, SA and QA agree on the design; Dev analyses
+- 2027-01-02T06:26:02Z: S-009: the PO settled the last gap
+- 2027-01-02T06:25:37Z: S-009: the SA settled three of QA's gaps; the PO decides the fourth
+- 2027-01-02T06:20:09Z: S-009: QA found four gaps in the design and added EC21 to EC36
+- 2027-01-02T06:12:32Z: S-009: the PO agreed to the design and added AC8
+- 2027-01-02T06:11:21Z: S-009: the SA wrote the design, tasks and edge cases
+- 2027-01-02T04:09:20Z: the owner merged [pull request 2](https://github.com/buidangkhoa05/dseller/pull/2), the plan for E01
+- 2027-01-02T05:59:51Z: S-009: branch created; the SA designs
 - 2027-01-02T05:59:03Z: S-008 done: QA passed it, the PO accepted it and [pull request 10](https://github.com/buidangkhoa05/dseller/pull/10) is ready for review
 - 2027-01-02T05:53:01Z: S-008: QA passed all criteria and edge cases, no bugs
 - 2027-01-02T04:47:26Z: S-008: the SA approved the code without changes; QA tests

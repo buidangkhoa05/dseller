@@ -7,9 +7,9 @@ const publishedPort = `127.0.0.1:${realApiPort}:8080`;
 const maxWaitMs = 120_000; // includes compiling the backend with an empty build cache
 
 /**
- * Starts the real backend with PostgreSQL before the browser tests, and returns the function that
- * removes it after them. It is the service `api` of `compose.yaml`, in a container of its own, so a
- * running `pnpm dev` is left alone.
+ * Starts the real backend before the browser tests, and returns the function that removes it after
+ * them. It is the service `api` of `compose.yaml`, in a container of its own, so a running
+ * `pnpm dev` is left alone. Docker also starts what the service depends on, and that stays.
  *
  * Not a `webServer` in the Playwright configuration: Playwright would stop the Docker command, and
  * the container would stay.

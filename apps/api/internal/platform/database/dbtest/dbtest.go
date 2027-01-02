@@ -41,7 +41,7 @@ func New(t *testing.T) *pgxpool.Pool {
 	if err != nil {
 		t.Fatalf("open test database: %v", err)
 	}
-	t.Cleanup(pool.Close)
+	t.Cleanup(func() { database.Close(pool) }) // pool.Close waits for ever for an open transaction
 
 	return pool
 }
