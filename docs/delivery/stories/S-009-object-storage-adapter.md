@@ -8,7 +8,7 @@ x-dseller-state: draft
 x-dseller-epic: E01
 x-dseller-depends-on: []
 x-dseller-branch: "story/s-009-object-storage-adapter"
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T06:24:29Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T06:26:02Z" }
 ---
 
 # S-009: the backend stores files in object storage
@@ -56,8 +56,8 @@ open (E11), resizing, storage backups and production hosting (E17).
   setting. If the settings are there but storage is away, the server starts, and `/readyz` answers as it
   does without storage problems. No error or log line contains the secret key.
 - AC7: `pnpm test` starts what the storage tests need, and CI runs the same tests against a real storage
-  server. A test run that is not killed leaves no files behind, and tests can run at the same time as each
-  other.
+  server. A test run that is not killed leaves no files behind. Tests can run at the same time as each
+  other, also in two runs of `pnpm test`, once the local containers exist.
 - AC8: A file of exactly 16 MiB (16,777,216 bytes) is saved and read back. Saving a larger file gives an
   error, stores nothing, and leaves an existing file under the same key unchanged.
 
@@ -246,7 +246,8 @@ Added by QA's check of the design on paper:
 - EC33: the tests in `cmd/server` for an unreachable database and a bad listen address still fail for that reason, not for a missing storage setting.
 - EC34: `pnpm dev`, `pnpm test:e2e` and CI work with the new settings. `pnpm contract:generate` still starts no other service.
 - EC35: a storage test that fails still deletes its bucket.
-- EC36: two runs of `pnpm test` start together while no container exists yet.
+- EC36: two runs of `pnpm test` start together while no container exists yet: one or both may end with Docker's error that a container or network
+  already exists. Running the failed one again works, and no `test-...` bucket is left. The local environment page says so.
 
 ## Implementation notes
 (Dev)
@@ -284,3 +285,5 @@ Added by QA's check of the design on paper:
   secret can still be printed) and EC36 (the second run fails, against AC7). On paper the time limits add up in every combination.
 - Design, SA to QA and PO: EC21, EC22 and EC32 are settled in the design and adjusted. EC36: PostgreSQL alone has the problem today, so the SA proposes that AC7 holds once the containers
   exist, with a note in the local environment page; the PO decides. Remarks 1 to 7 are in the design, the risks or T5.
+- Design, PO to SA and QA: EC36 decided as the SA proposes; AC7 and EC36 say so. It is rare, affects only developers, and one more run solves it. The
+  settled EC21, EC22 and EC32 agree with the criteria.
