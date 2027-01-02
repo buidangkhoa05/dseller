@@ -1,6 +1,7 @@
 # Update Log
 
 ## 2027-01-02
+- **Update**: The catalog module checks images completely before it stores them, with safety limits of its own; nothing uses it yet (S-010).
 - **Update**: The backend can keep files in object storage; tests, `pnpm dev` and the browser tests start it, too (S-009).
 - **Decision**: `minio-go` is the S3 client in use (decision 0011, draft).
 - **Update**: Background jobs are tried again after an error and taken over when a server stops; handlers must be safe to repeat (S-008).
