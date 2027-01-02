@@ -4,11 +4,11 @@ title: "S-007: migrations at startup and background jobs"
 description: The server prepares its own database when it starts and can run work in the background.
 tags: [delivery, e01]
 status: draft
-x-dseller-state: building
+x-dseller-state: testing
 x-dseller-epic: E01
 x-dseller-depends-on: []
 x-dseller-branch: "story/s-007-startup-migrations-and-jobs"
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T23:52:36Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T00:05:59Z" }
 ---
 
 # S-007: migrations at startup and background jobs
@@ -19,7 +19,7 @@ generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T23:52:36Z" }
 - [x] PO and SA agreed
 - [x] Dev: analysed, questions answered, approach confirmed by SA
 - [x] Dev: implemented, checks pass
-- [ ] SA: one full code review done, required changes fixed, approved
+- [x] SA: one full code review done, required changes fixed, approved
 - [ ] QA: all criteria and edge cases pass
 - [ ] PO: accepted
 - [ ] Lead: checks rerun, branch pushed, pull request opened
@@ -287,8 +287,7 @@ requests and jobs, `server.Close`, and taking jobs after serving failed.
 
 ## SA review
 (SA)
-- **Commit reviewed:** `203df13cbe1f680b2d7ee2dcb211c6c3abb2b4e1` in full, then the changes up to `6a669e46f212b4fea3ba3f207d38936f93c1f575`. The application
-  code is approved. One correction of a test is still required (4), so the story is not approved yet.
+- **Commit reviewed:** `203df13cbe1f680b2d7ee2dcb211c6c3abb2b4e1` in full, then the changes up to `437ade0e3c55ac8bca4b78b6922180ad779730fe`. **Approved.**
 - **Checked by the SA,** on a copy with its own PostgreSQL 18: all backend tests with `-race` pass in 44 s from an empty build cache. All files, also the
   migration, had Windows line endings there. Module rules, the migration file, contexts, goroutines, the stop order and the log were read line by line.
 - **Required changes and result:**
@@ -300,10 +299,11 @@ requests and jobs, `server.Close`, and taking jobs after serving failed.
      test run then hung. Keep both workers busy. Fixed in `a1670a9`.
   4. `internal/platform/jobs/runner_test.go`, `TestJobInAnOpenTransactionWaitsForTheCommit`: found while checking the changes, and missed in the first review. It fails at random, 3 of 300 runs under load,
      because it compares `started_at` with the other job's `finished_at`. PostgreSQL sets `started_at` when the claim arrives, which can be just before the commit whose job it then sees. Check
-     before the commit that the handler has not got the job; then 0 of 300 failed. Open.
+     before the commit that the handler has not got the job; then 0 of 300 failed. Fixed in `437ade0`, with three similar places that Dev found.
 - **Dev's two points:** the late claim is required change 1. The check without a failing test stays as it is: when the result and the limit arrive together, Go chooses at random, so no reliable
   test exists. The line is correct.
-- **Optional remarks left open:** (the helpers of `runner_test.go` were moved in `6a669e4`) `TestStopEndsAtOnceWithoutARunningJob` allows 3 seconds, so it would not
+- **Optional remarks left open:** `TestCloseClosesTheConnections` counts all connections, so PostgreSQL's autovacuum could very rarely disturb it. Add
+  `AND backend_type = 'client backend'` the next time `database_test.go` changes, in S-008 at the latest. (the helpers of `runner_test.go` were moved in `6a669e4`) `TestStopEndsAtOnceWithoutARunningJob` allows 3 seconds, so it would not
   notice a stop that waits for the pause of 1 second. A shorter limit could fail on a slow computer, so it stays.
 - **For the owner to look at:** the migration `00001_create_job.sql`, which cannot be edited after the merge; decision 0012 (own code instead of River); and that `pnpm dev` and `pnpm test:e2e` now create the schema
   `jobs` in the local database.
