@@ -65,8 +65,18 @@ jobs:
             exit 1
           fi
 
+      # From compose.yaml, so that the image and its command are written only once.
+      - name: Start object storage for the backend tests
+        run: docker compose up -d --wait storage
+
       - name: Test the backend with coverage
         working-directory: apps/api
+        env:
+          S3_ENDPOINT: http://127.0.0.1:9000
+          S3_REGION: us-east-1
+          S3_ACCESS_KEY: dseller
+          # Not a secret: the public local password from compose.yaml, for a server that lives only for this job.
+          S3_SECRET_KEY: dseller-local-only
         run: go test -race -tags integration -coverpkg=./... -coverprofile=coverage.out ./...
 
       - name: Test the web app with coverage
