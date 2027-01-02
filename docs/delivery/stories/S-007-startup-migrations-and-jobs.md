@@ -4,11 +4,11 @@ title: "S-007: migrations at startup and background jobs"
 description: The server prepares its own database when it starts and can run work in the background.
 tags: [delivery, e01]
 status: draft
-x-dseller-state: testing
+x-dseller-state: done
 x-dseller-epic: E01
 x-dseller-depends-on: []
 x-dseller-branch: "story/s-007-startup-migrations-and-jobs"
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T00:39:14Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T00:52:00Z" }
 ---
 
 # S-007: migrations at startup and background jobs
@@ -20,9 +20,9 @@ generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T00:39:14Z" }
 - [x] Dev: analysed, questions answered, approach confirmed by SA
 - [x] Dev: implemented, checks pass
 - [x] SA: one full code review done, required changes fixed, approved
-- [ ] QA: all criteria and edge cases pass
-- [ ] PO: accepted
-- [ ] Lead: checks rerun, branch pushed, pull request opened
+- [x] QA: all criteria and edge cases pass
+- [x] PO: accepted
+- [x] Lead: checks rerun, branch pushed, pull request opened
 - [x] CI passed
 
 ## Goal
@@ -324,7 +324,9 @@ requests and jobs, `server.Close`, and taking jobs after serving failed.
 Tested on commit `437ade0`, plus QA's own test in `449e703`, on Docker Desktop for Windows. "Real program" is the built server in a container. "QA copy" is the same
 program with a temporary handler and a slow endpoint, outside the repository. Its stop times were measured with a container limit of 10 seconds.
 
-**Verdict: fail.** The program itself does everything right, but AC9 and EC19 fail in the local environment because of B1.
+**Verdict: pass,** after a second round on `f6af340`. The first round failed because of B1. The second round repeated AC9 and EC16 to EC19, `pnpm lint`, `pnpm test`, `pnpm build` and
+`pnpm test:e2e`. It used the unchanged `compose.yaml`, without a stop time on the command line, and the server with QA's temporary handler. `docker inspect` showed `StopTimeout` 15.
+The other results are from the first round; since then only `compose.yaml`, a Go comment, docs and QA's test changed.
 
 | ID | Result | Evidence |
 |---|---|---|
@@ -336,7 +338,7 @@ program with a temporary handler and a slow endpoint, outside the repository. It
 | AC6 | pass | `TestEachJobRunsOnceWithTwoRunners`; fails without the row lock |
 | AC7 | pass | `TestFailedJobsAreRecordedAndTheNextOneRuns`; QA copy with an error, a panic and `Goexit`, then a job that succeeded |
 | AC8 | pass | Real program with an unknown type: `failed`, "no handler for job type qa.unknown" |
-| AC9 | **fail** | B1: `docker compose stop api` killed the program after 1 s, and a 4-second job stayed `running`. With a limit of 10 s it passes: a job ending 5.7 s after the stop was recorded |
+| AC9 | pass | Retest of B1 with `docker compose stop api`: two 4-second jobs recorded after 3.2 s, exit 0; a job ending just before the limit recorded after 6.1 s, exit 0. Waiting jobs stayed `waiting` |
 | AC10 | pass | Log lines of the real program and the QA copy; `TestLogsNeverShowTheData` |
 | EC1 | pass | As AC2. New test `TestMigrateWaitsForTheMigrationOfAnotherServer`, because no test noticed when goose's lock was removed |
 | EC2 | pass | Real program: killed during a migration, the next start worked; stopped with a paused database: ended in 1.5 s |
@@ -353,10 +355,10 @@ program with a temporary handler and a slow endpoint, outside the repository. It
 | EC13 | pass | `TestHandlePanicsOnProgrammingMistakes` |
 | EC14 | pass | QA copy: database paused for 8 s, and moved to another address; jobs ran again without a restart, 8 s after the move |
 | EC15 | pass | QA copy, database paused while a job ran: `succeeded`, then "result not recorded"; job `running`; the next job ran |
-| EC16 | pass | QA copy: idle 0.5 s; failed jobs recorded as `failed`; the third job stayed `waiting`. `TestStopEndsThePauseAfterAnError` |
-| EC17 | pass | QA copy: ignoring or respecting the context 6.4 s, keeping a connection 7.5 s; exit 1, `interrupted`, job `running`. Worst case with a paused database: 9.3 s |
-| EC18 | pass | QA copy: both finished, exit 0; request cut off after 6.4 s, exit 1, jobs `succeeded`. `TestJobsAreRecordedWhenTheRequestIsCutOff` |
-| EC19 | **fail** | Without work: 0.9 s, exit 0. With a running job: B1, exit 137 |
+| EC16 | pass | Retest: idle 0.8 s, exit 0; a failing job recorded as `failed`; the third job stayed `waiting`. `TestStopEndsThePauseAfterAnError` |
+| EC17 | pass | Retest: ignoring or respecting the context 6.8 s, keeping a connection 7.7 s; exit 1, `interrupted`, job `running`. Worst case with a paused database, first round: 9.3 s |
+| EC18 | pass | Retest: request and jobs finished after 4.6 s, exit 0; request cut off after 6.8 s, exit 1, job `succeeded`. `TestJobsAreRecordedWhenTheRequestIsCutOff` |
+| EC19 | pass | Retest: `docker compose stop api` as in AC9 and EC16 to EC18. Ctrl+C in `pnpm dev`: with running jobs 3.2 s, exit 0, both recorded; with a stuck job 6.6 s, exit 1 |
 | EC20 | pass | `TestJobInAnOpenTransactionWaitsForTheCommit` |
 | EC21 | pass | `TestLockedJobDoesNotBlockTheNextOne`; fails without `SKIP LOCKED` |
 | EC22 | pass | Read in `runner.go`: the error is logged and the worker goes on |
@@ -366,14 +368,14 @@ program with a temporary handler and a slow endpoint, outside the repository. It
 - **Checks:** `pnpm lint`, `pnpm test` (991 web tests, Go with `-race`), `pnpm build` and `pnpm test:e2e` (156) pass. The three Go packages with `-race` passed 4 times each, 12 processes at once.
 - **Broken on purpose:** 21 changes to a copy. The tests found 20. The last one, without goose's lock, is found by the new test.
 - **Databases:** `pnpm test` left `dseller` without a schema `jobs`.
-- **Not tested:** a stop with Ctrl+C in `pnpm dev`, and a deployment outside Docker Desktop.
+- **Not tested:** a deployment outside Docker Desktop. Ctrl+C was sent by a script, not typed.
 
 ## Bugs
 (QA)
 
 | ID | Severity | Steps, expected, actual | State |
 |---|---|---|---|
-| B1 | major | **Steps:** start the service `api`, run a job of 4 seconds, then `docker compose stop api`. **Expected (AC9, EC19):** the job is recorded and the exit code is 0. **Actual:** Docker kills the program after about 1 second, exit 137, and the job stays `running`. The same happens to open requests. **Cause:** `compose.yaml` sets no stop time, and Docker Desktop created every container on the test computer with `StopTimeout` 1, not 10. **Tried:** with `stop_grace_period: 10s` for `api`, the job was recorded after 3.6 s with exit 0, and a stuck job ended in 7.8 s with exit 1 | open |
+| B1 | major | **Steps:** start the service `api`, run a job of 4 seconds, then `docker compose stop api`. **Expected (AC9, EC19):** the job is recorded and the exit code is 0. **Actual:** Docker kills the program after about 1 second, exit 137, and the job stays `running`. The same happens to open requests. **Cause:** `compose.yaml` sets no stop time, and Docker Desktop created every container on the test computer with `StopTimeout` 1, not 10. **Tried:** with `stop_grace_period: 10s` for `api`, the job was recorded after 3.6 s with exit 0, and a stuck job ended in 7.8 s with exit 1. **Fixed** in `f6af340` with 15 seconds; retested as in AC9 and EC16 to EC19 | fixed |
 
 ## Discussion
 
@@ -388,3 +390,4 @@ program with a temporary handler and a slow endpoint, outside the repository. It
 - QA to SA: the corrected design passes the paper check, with no open points.
 - Dev to SA, before the build: six small points, among them that closing after a failed connection also needs a limit, that an error text can itself crash, and that open requests must be closed at the limit.
 - Analysis, Dev to SA: six questions, all accepted: one limited `Close` in `database`, a testable `serve`, a protected error text, valid UTF-8 in `Add`, closing requests that are cut off, and one way to stop. Changed EC5, EC7, EC10, EC18 and EC24.
+- Acceptance, PO: accepted. AC1 to AC10 have evidence, AC9 after the fix of B1. From now on the migration may run in the owner's local database, so any later change to it needs a new migration file.
