@@ -4,7 +4,7 @@ title: Delivery status
 description: What the agent team is doing now, the story board, and what waits for the owner.
 tags: [delivery, status]
 status: stable
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T00:36:50Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T00:40:06Z" }
 ---
 
 # Delivery status
@@ -15,8 +15,8 @@ results and discussion. See [how the team works](../decisions/0010-agent-deliver
 ## Now
 
 - **Active story:** [S-007](./stories/S-007-startup-migrations-and-jobs.md) on branch `story/s-007-startup-migrations-and-jobs`
-- **Step:** Dev is fixing B1 in S-007 (fix round 1)
-- **Next:** the SA checks it, then QA retests
+- **Step:** QA is retesting S-007 after the fix for B1
+- **Next:** the PO checks the evidence
 
 ## Board
 
@@ -28,7 +28,7 @@ results and discussion. See [how the team works](../decisions/0010-agent-deliver
 | [S-004: one API contract for Go and TypeScript](./stories/S-004-api-contract.md) | E01 | done | - | [pull request 6](https://github.com/buidangkhoa05/dseller/pull/6) |
 | [S-005: the web app calls the API](./stories/S-005-web-calls-api.md) | E01 | done | S-003, S-004 | [pull request 7](https://github.com/buidangkhoa05/dseller/pull/7) |
 | [S-006: module rules are checked automatically](./stories/S-006-module-import-check.md) | E01 | done | - | [pull request 8](https://github.com/buidangkhoa05/dseller/pull/8) |
-| [S-007: migrations at startup and background jobs](./stories/S-007-startup-migrations-and-jobs.md) | E01 | building | - | |
+| [S-007: migrations at startup and background jobs](./stories/S-007-startup-migrations-and-jobs.md) | E01 | testing | - | |
 | [S-008: jobs survive errors and restarts](./stories/S-008-job-retry-and-recovery.md) | E01 | draft | S-007 | |
 | [S-009: the backend stores files in object storage](./stories/S-009-object-storage-adapter.md) | E01 | draft | - | |
 | [S-010: unsafe or oversized images are refused](./stories/S-010-image-upload-limits.md) | E01 | draft | S-009 | |
@@ -54,6 +54,8 @@ The plan lists the known
 
 Newest first, one line per step.
 
+- 2027-01-02T00:40:06Z: the SA approved the fix for B1; QA retesting
+- 2027-01-02T00:39:07Z: Dev fixed B1; SA checking
 - 2027-01-02T00:36:50Z: the SA found the cause of B1: the design relied on a Docker default that is shorter on this computer; Dev fixing
 - 2027-01-02T00:32:16Z: QA failed S-007 on AC9: Docker on this computer stops the local server after 1 second, so a running job is cut off (B1); CI passed on the draft [pull request 9](https://github.com/buidangkhoa05/dseller/pull/9)
 - 2027-01-02T00:06:56Z: the SA approved S-007; QA testing started

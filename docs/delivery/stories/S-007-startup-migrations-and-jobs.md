@@ -4,11 +4,11 @@ title: "S-007: migrations at startup and background jobs"
 description: The server prepares its own database when it starts and can run work in the background.
 tags: [delivery, e01]
 status: draft
-x-dseller-state: building
+x-dseller-state: testing
 x-dseller-epic: E01
 x-dseller-depends-on: []
 x-dseller-branch: "story/s-007-startup-migrations-and-jobs"
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T00:37:24Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T00:39:14Z" }
 ---
 
 # S-007: migrations at startup and background jobs
@@ -293,7 +293,8 @@ requests and jobs, `server.Close`, and taking jobs after serving failed.
 
 ## SA review
 (SA)
-- **Commit reviewed:** `203df13cbe1f680b2d7ee2dcb211c6c3abb2b4e1` in full, then the changes up to `437ade0e3c55ac8bca4b78b6922180ad779730fe`. **Approved.**
+- **Commit reviewed:** `203df13cbe1f680b2d7ee2dcb211c6c3abb2b4e1` in full, then the changes up to `f6af3403ee52ba9ba6711b1e0e393bf8888e8032`,
+  with QA's test `449e703` and the fix of B1. **Approved.**
 - **Checked by the SA,** on a copy with its own PostgreSQL 18: all backend tests with `-race` pass in 44 s from an empty build cache. All files, also the
   migration, had Windows line endings there. Module rules, the migration file, contexts, goroutines, the stop order and the log were read line by line.
 - **Required changes and result:**
@@ -310,7 +311,7 @@ requests and jobs, `server.Close`, and taking jobs after serving failed.
   test exists. The line is correct.
 - **QA's test `449e703`:** read and approved. It waits for states, not for times.
 - **B1, decision:** a gap in the design, not in the program. Confirmed with a plain container (`StopTimeout` 1, killed after 1.5 s). In the real `pnpm dev` with Ctrl+C and an open request the server
-  was killed after 1.5 s (exit 137); with `stop_grace_period: 15s` it ended by itself after 5.2 s (exit 0). Open until Dev's fix is in.
+  was killed after 1.5 s (exit 137); with `stop_grace_period: 15s` it ended by itself after 5.2 s (exit 0). Fixed in `f6af340`; QA retests it.
 - **Optional remarks left open:** `TestCloseClosesTheConnections` counts all connections, so PostgreSQL's autovacuum could very rarely disturb it. Add
   `AND backend_type = 'client backend'` the next time `database_test.go` changes, in S-008 at the latest. (the helpers of `runner_test.go` were moved in `6a669e4`) `TestStopEndsAtOnceWithoutARunningJob` allows 3 seconds, so it would not
   notice a stop that waits for the pause of 1 second. A shorter limit could fail on a slow computer, so it stays.
