@@ -7,7 +7,7 @@ status: draft
 x-dseller-state: draft
 x-dseller-epic: E01
 x-dseller-depends-on: [S-009]
-x-dseller-branch: ""
+x-dseller-branch: "story/s-010-image-upload-limits"
 generated: { by: claude-code/claude-opus-5-6, at: "2027-01-01T12:28:00Z" }
 ---
 
