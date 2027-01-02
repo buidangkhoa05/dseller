@@ -4,7 +4,7 @@ title: DSeller technical approach
 description: Modular monolith structure, module boundaries and phase 1 build order.
 tags: [architecture, tech]
 status: draft
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T00:37:24Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T02:20:11Z" }
 ---
 
 # DSeller technical approach
@@ -64,6 +64,11 @@ and in CI.
 - Background jobs run in the same program, from a job table in PostgreSQL. `platform/jobs` owns the table and runs the
   jobs. A module adds a job in its own transaction and provides the function that handles it; `cmd/server` passes these
   functions to the runner. Two workers look for work every second. See [background jobs](../decisions/0012-background-jobs.md).
+- A failed job is tried again after 30 seconds and after 5 minutes, 3 attempts in all, unless its handler marks the error as
+  permanent. When a server stops or crashes during a job, another one takes the job over about a minute later.
+- **Handlers must be safe to repeat.** A job can run more than once, also after it did all its work, and two runs can overlap for a
+  short time. So a handler must reach the same end each time, for example by writing its result in one transaction under a key
+  from the job's data, such as the ID of the import.
 - After a stop request, open requests and running jobs share 6 seconds to finish. The whole stop takes up to 9 seconds,
   so whatever runs the server must allow at least 15, set explicitly: the default can be much shorter.
 
