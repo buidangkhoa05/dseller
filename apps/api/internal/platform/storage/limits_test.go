@@ -88,14 +88,21 @@ func TestLargeSaveToASilentServerWithTheRealLimits(t *testing.T) {
 func requireSoon(t *testing.T, ctx context.Context, operation func(context.Context, string) error) error {
 	t.Helper()
 
+	// Without it, an operation whose own limit is missing would stop the whole test run.
+	ctx, cancel := context.WithTimeout(ctx, soon)
+	defer cancel()
+
 	started := time.Now()
 	err := operation(ctx, key)
+	took := time.Since(started)
 
 	requireFailure(t, err)
 
-	if took := time.Since(started); took > soon {
+	if took >= soon {
 		t.Fatalf("it took %v", took)
 	}
+
+	t.Logf("it took %v", took) // shows whether the network let an address without an answer wait
 
 	return err
 }
