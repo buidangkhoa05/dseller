@@ -8,7 +8,7 @@ x-dseller-state: building
 x-dseller-epic: E01
 x-dseller-depends-on: [S-009]
 x-dseller-branch: "story/s-010-image-upload-limits"
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T08:58:13Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T09:27:28Z" }
 ---
 
 # S-010: unsafe or oversized images are refused
@@ -18,7 +18,7 @@ generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T08:58:13Z" }
 - [x] SA: design and edge cases written
 - [x] PO and SA agreed
 - [x] Dev: analysed, questions answered, approach confirmed by SA
-- [ ] Dev: implemented, checks pass
+- [x] Dev: implemented, checks pass
 - [ ] SA: one full code review done, required changes fixed, approved
 - [ ] QA: all criteria and edge cases pass
 - [ ] PO: accepted
@@ -212,11 +212,11 @@ counting JPEG scans (covers only one attack; the time limit covers all); `GOMEML
 - Go refuses a few valid kinds of JPEG that browsers may show. The seller can save the image again.
 
 ### Tasks
-- [ ] T1: limits, refusals, reading, type and header check, with the test image helpers (AC2 to AC4, AC6, AC9)
-- [ ] T2: complete decoding with the small reader, cancelling and the time limit (AC5, AC12)
-- [ ] T3: turns and `runtime.GC()` (AC10)
-- [ ] T4: key, saving and `ErrStorage`, with the integration test (AC1, AC7, AC8, AC11)
-- [ ] T5: docs: "Files" in the architecture (what is checked, memory, one `Uploader` per server) and `log.md`
+- [x] T1: limits, refusals, reading, type and header check, with the test image helpers (AC2 to AC4, AC6, AC9)
+- [x] T2: complete decoding with the small reader, cancelling and the time limit (AC5, AC12)
+- [x] T3: turns and `runtime.GC()` (AC10)
+- [x] T4: key, saving and `ErrStorage`, with the integration test (AC1, AC7, AC8, AC11)
+- [x] T5: docs: "Files" in the architecture (what is checked, memory, one `Uploader` per server) and `log.md`
 
 ## Edge cases
 Size and reading:
@@ -294,7 +294,29 @@ Tests and memory:
 Not applicable: Vietnamese file names, because the function takes no name; access to another shop's images, because there is no shop before E11.
 
 ## Implementation notes
-(Dev)
+
+**What changed**
+- T1 to T5 are built as designed, in `apps/api/internal/modules/catalog/internal/images`. Nothing calls the package yet.
+- One more file than in the design: decoding is in `decode.go`, and `check.go` has only the type and the header.
+- The architecture page has a new part "Images" under "Files".
+
+**How to run it:** `pnpm test`. Only the image tests, with the containers of `pnpm db:up` and `pnpm storage:up`:
+`docker compose run --rm api go test -race -tags integration ./internal/modules/catalog/...`
+
+**Broken on purpose, one at a time in a copy:** 38 changes, such as each limit, the order of the checks, the small reads, the context before and after decoding, the turns, the key and both parts of `ErrStorage`.
+- Only one still passes: without `runtime.GC()` no test fails, as the SA expected. A comment there says so.
+- A JPEG without a height first passed unnoticed and got a test. Three changes made tests hang; now a test fails by itself, except when the real decoder ignores its limit: that test then needs about 40 s, calculated from 78 s for twice the file.
+
+**Checks**
+- `pnpm lint`, `pnpm test`, `pnpm build`, `pnpm test:e2e` (156 tests), `govulncheck`, `gofmt`, the blank-line script and the docs validator passed.
+- The package takes 11 s in a whole `pnpm test`, 8 s alone. Every function in it is covered completely.
+- Load test with `-race`, `GOMAXPROCS=1`, 12 at a time on 16 CPUs: 48 of 48 runs passed.
+- `gofmt -l` on this Windows computer names four older files in `httpserver`, only because Git wrote them with Windows line endings. In the repository they are fine.
+
+**For QA**
+- Not tried on the built code: the heaviest images and their memory (EC19, EC38), the late stop (EC30), and the real 15 s with 40 million pixels (EC16). The tests check the 15 s with a fake clock, and stop the real decoder after 0.1 s.
+- Not tried: GitHub Actions, real photos, and turns together with slow real storage.
+- EC34: the log of `TestTurnIsNotLostWhenTheWaitEnds` shows how often each side won, for example 226 and 74 times.
 
 ## SA review
 (SA)
