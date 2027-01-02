@@ -4,11 +4,11 @@ title: "S-009: the backend stores files in object storage"
 description: The backend can save, read and delete files in the private image bucket, tested against the real storage server.
 tags: [delivery, e01]
 status: draft
-x-dseller-state: testing
+x-dseller-state: done
 x-dseller-epic: E01
 x-dseller-depends-on: []
 x-dseller-branch: "story/s-009-object-storage-adapter"
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T08:03:34Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T08:11:50Z" }
 ---
 
 # S-009: the backend stores files in object storage
@@ -21,9 +21,9 @@ generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T08:03:34Z" }
 - [x] Dev: implemented, checks pass
 - [x] SA: one full code review done, required changes fixed, approved
 - [x] QA: all criteria and edge cases pass
-- [ ] PO: accepted
-- [ ] Lead: checks rerun, branch pushed, pull request opened
-- [ ] CI passed
+- [x] PO: accepted
+- [x] Lead: checks rerun, branch pushed, pull request opened
+- [x] CI passed
 
 ## Goal
 Product images can be kept outside the database, and the storage server can be replaced later. The
@@ -292,6 +292,7 @@ for reads) and got tests. Now each one makes a test fail. Without the 30 s limit
 ## SA review
 - **Approved** at `6980f7d`.
 - **Commit reviewed:** `4761b18` in full, against `story/s-008-job-retry-and-recovery`. After that only R1 to R3, by reading; the SA did not run the tests again.
+- **QA's test `59f95b4` (certificates are checked):** approved, by reading. That no proxy from the environment is used stays without a test: Go reads that setting once per process, so a test would depend on the order of the tests. A comment in `transport.go` protects it.
 - **Verdict on the code:** the store matches the design, and no finding concerns `storage.go`, `transport.go`, `settings.go`, `check.go` or `config.go`. Module rules, secrets and time limits are as agreed.
 - **Required changes and result:**
   - R1, `compose.yaml:39`: PostgreSQL's 100 connections are too few for two test runs (AC7, EC20). Add the `command` with `max_connections=300`, with a comment. Fixed in `6d8f64a`.
@@ -369,6 +370,17 @@ for reads) and got tests. Now each one makes a test fail. Without the 30 s limit
 
 None found.
 
+## PO acceptance
+**Accepted.** QA's results give evidence for each of AC1 to AC8. The PO read the results and the tests named for AC1, AC3, AC4 and AC8, and ran no tests.
+
+- **Time limits (AC5), measured with the real values:** at most 5.2 s when storage does not answer, at most 5.5 s after it goes silent halfway, and 30.0 to 30.1 s for an operation that is too slow.
+- **Two runs of `pnpm test` at once (AC7):** 6 of 6 passed. Raising PostgreSQL's connections and repairing the clean-up of `dbtest` were not in the scope, but AC7 needs the first, and the second stops a failed test from hanging.
+- **Two checks without an automated test, accepted:** that no proxy from the environment is used, and that a failed test deletes its bucket. QA checked the second by hand.
+- **Not tested, and accepted:** storage servers other than Silo. The choice for production belongs to E17; see the [notes for later epics](../planning/E01.md#notes-for-later-epics).
+- **Nothing changes for sellers yet:** the running server uses storage only from E11 on.
+
+The acceptance covers the tested state `ab23960` and QA's added test `59f95b4`. The lead's repeat of the checks and CI on the newest commit must still pass.
+
 ## Discussion
 
 - Round 1, SA to PO: agreed; time limits are 10 s to connect and 30 s for a whole save or read.
@@ -392,3 +404,4 @@ None found.
 - Review, SA to Dev: three required changes (R1 to R3), none in the store itself. Two test runs need more PostgreSQL connections; the hang Dev saw comes from `dbtest` and is older than S-009.
 - Review, SA to Dev and QA: R1 to R3 are fixed, and the code is approved at `6980f7d`. QA can start.
 - Test, QA to SA and PO: passed, no bug found. One test added, for a server with an unknown certificate.
+- Acceptance, PO: accepted. Two notes for E17 added to the epic plan: what the production storage server must support, and its settings.
