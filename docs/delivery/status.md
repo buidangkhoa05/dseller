@@ -36,8 +36,7 @@ results and discussion. See [how the team works](../decisions/0010-agent-deliver
 
 ## Waiting for the owner
 
-- Review and merge [pull request 2](https://github.com/buidangkhoa05/dseller/pull/2), the plan for E01.
-- Review and merge [pull request 3](https://github.com/buidangkhoa05/dseller/pull/3) (S-001) after pull request 2.
+- Review and merge [pull request 3](https://github.com/buidangkhoa05/dseller/pull/3) (S-001).
 - Review and merge [pull request 4](https://github.com/buidangkhoa05/dseller/pull/4) (S-002) after pull request 3.
 - Review and merge [pull request 5](https://github.com/buidangkhoa05/dseller/pull/5) (S-003) after pull request 4.
 - Review and merge [pull request 6](https://github.com/buidangkhoa05/dseller/pull/6) (S-004) after pull request 5.
@@ -56,6 +55,7 @@ The plan lists the known
 
 Newest first, one line per step.
 
+- 2027-01-02T04:09:20Z: the owner merged [pull request 2](https://github.com/buidangkhoa05/dseller/pull/2), the plan for E01
 - 2027-01-02T05:59:51Z: S-009: branch created; the SA designs
 - 2027-01-02T05:59:03Z: S-008 done: QA passed it, the PO accepted it and [pull request 10](https://github.com/buidangkhoa05/dseller/pull/10) is ready for review
 - 2027-01-02T05:53:01Z: S-008: QA passed all criteria and edge cases, no bugs
