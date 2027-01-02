@@ -296,12 +296,13 @@ func connectElsewhere(t *testing.T, pool *pgxpool.Pool) *pgx.Conn {
 	return admin
 }
 
+// cutOff waits until the connections have ended. Otherwise the result could still be saved.
 func cutOff(ctx context.Context, admin *pgx.Conn, database string) error {
 	if _, err := admin.Exec(ctx, "ALTER DATABASE "+database+" ALLOW_CONNECTIONS false"); err != nil {
 		return err
 	}
 
-	const endConnections = "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = $1"
+	const endConnections = "SELECT pg_terminate_backend(pid, 5000) FROM pg_stat_activity WHERE datname = $1"
 	_, err := admin.Exec(ctx, endConnections, database)
 
 	return err

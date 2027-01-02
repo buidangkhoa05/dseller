@@ -31,6 +31,7 @@ type busyServer struct {
 	jobs     []int64
 
 	signal        context.CancelFunc // the stop request
+	stopping      chan struct{}      // closed when serve has begun to stop
 	result        chan error
 	finishJobs    chan struct{}
 	finishRequest chan struct{}
@@ -60,6 +61,7 @@ func startBusyServer(t *testing.T) *busyServer {
 		pool:          pool,
 		listener:      listener,
 		signal:        signal,
+		stopping:      make(chan struct{}),
 		result:        make(chan error, 1),
 		finishJobs:    make(chan struct{}),
 		finishRequest: make(chan struct{}),
@@ -71,6 +73,7 @@ func startBusyServer(t *testing.T) *busyServer {
 	logger, _ := logtest.New()
 	runner := jobs.NewRunner(logger, serverPool, busy.handlers(serverPool, jobStarted))
 	server := newServer(busy.httpHandler(requestStarted))
+	server.RegisterOnShutdown(func() { close(busy.stopping) })
 
 	// As run does it: serve, then close the pool.
 	go func() {
@@ -194,6 +197,7 @@ func TestStopLetsTheRequestAndTheJobsFinish(t *testing.T) {
 			busy := startBusyServer(t)
 
 			test.stop(busy)
+			<-busy.stopping
 			later := addJob(t, busy.pool)
 
 			close(busy.finishRequest)
@@ -269,6 +273,7 @@ func TestFailedServingTakesNoMoreJobs(t *testing.T) {
 
 	// The open request keeps the server busy until the limit, while its workers are free.
 	_ = busy.listener.Close()
+	<-busy.stopping
 	later := addJob(t, busy.pool)
 	close(busy.finishJobs)
 

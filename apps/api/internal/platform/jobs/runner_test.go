@@ -94,18 +94,24 @@ func TestJobInAnOpenTransactionWaitsForTheCommit(t *testing.T) {
 
 	first := mustAdd(t, tx, simpleJob, "open transaction")
 	second := mustAdd(t, pool, simpleJob, "committed")
-	startRunner(t, pool, handlersFor(succeed))
+
+	handled := make(chan string, 2)
+	startRunner(t, pool, handlersFor(func(_ context.Context, data string) error {
+		handled <- data
+		return nil
+	}))
 
 	waitForState(t, pool, second, "succeeded")
+
+	if data := <-handled; data != "committed" || len(handled) != 0 {
+		t.Fatal("the job in the open transaction has run")
+	}
 
 	if err := tx.Commit(ctx); err != nil {
 		t.Fatal(err)
 	}
 
-	job := waitForState(t, pool, first, "succeeded")
-	if job.startedAt.Before(*readJob(t, pool, second).finishedAt) {
-		t.Fatal("the job started before the commit")
-	}
+	waitForState(t, pool, first, "succeeded")
 }
 
 func TestLockedJobDoesNotBlockTheNextOne(t *testing.T) {
@@ -157,11 +163,12 @@ func TestRunnerContinuesAfterItsConnectionsEnded(t *testing.T) {
 	waitForState(t, pool, mustAdd(t, pool, simpleJob, "after"), "succeeded")
 }
 
+// endOtherConnections waits until they have ended. Otherwise a claim could still use one.
 func endOtherConnections(t *testing.T, pool *pgxpool.Pool) {
 	t.Helper()
 
 	const end = `
-		SELECT pg_terminate_backend(pid) FROM pg_stat_activity
+		SELECT pg_terminate_backend(pid, 5000) FROM pg_stat_activity
 		WHERE datname = current_database() AND pid <> pg_backend_pid()`
 
 	if _, err := pool.Exec(context.Background(), end); err != nil {
