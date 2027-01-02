@@ -4,11 +4,11 @@ title: "S-011: two worktrees run side by side"
 description: Agents in separate git worktrees can run and test DSeller at the same time without disturbing each other.
 tags: [delivery, e01]
 status: draft
-x-dseller-state: review
+x-dseller-state: testing
 x-dseller-epic: E01
 x-dseller-depends-on: [S-005, S-009]
 x-dseller-branch: "story/s-011-parallel-worktrees"
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T12:09:04Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T12:20:26Z" }
 ---
 
 # S-011: two worktrees run side by side
@@ -19,7 +19,7 @@ generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T12:09:04Z" }
 - [x] PO and SA agreed
 - [x] Dev: analysed, questions answered, approach confirmed by SA
 - [x] Dev: implemented, checks pass
-- [ ] SA: one full code review done, required changes fixed, approved
+- [x] SA: one full code review done, required changes fixed, approved
 - [ ] QA: all criteria and edge cases pass
 - [ ] PO: accepted
 - [ ] Lead: checks rerun, branch pushed, pull request opened
@@ -257,11 +257,26 @@ QA should look at: two browser test runs at once, and how many worktrees fit in 
 the browser tests use the container `dseller-e2e-api`, as before, so do not run them there while the owner runs his.
 
 ## SA review
-(SA)
-- Commit reviewed:
-- Required changes and result:
-- Optional remarks left open:
-- For the owner to look at:
+**Approved** on 2027-01-02, without required changes.
+
+- **Commit reviewed:** `6728647` (T1 to T6), compared with `story/s-010-image-upload-limits`.
+- **Required changes and result:** none.
+- **Owner's data:** the complete `docker compose config` of the main checkout is the same with the old and the new `compose.yaml`, and so are the hashes of its four services. After the trials below, the owner's containers, volumes, git worktrees
+  and branches were the same as before.
+- **Tried in a clone,** in a worktree called `dseller`, on Windows:
+  - Without the set-up, with the owner's project name in the shell and Docker unreachable: the six commands of AC9, `contract:generate`, `playwright test` directly and `pnpm test` in `apps/api` stopped with the message and did not call Docker.
+  - With the set-up, and a shell that named the main project, its `compose.yaml`, an empty number and no `.env` reading: Compose used the worktree's project, ports and source folder.
+  - `pnpm test:e2e` with the main project's name in the shell: 156 passed, in the container `<project>-e2e-api`. `pnpm db:down` and the documented deletion left only the other projects.
+  - The automated tests with `GIT_DIR` pointing at the clone: 42 passed, and the clone was unchanged. They work only in temporary folders, and never start a container.
+- **Dev's differences, all accepted:** the late test in the docs commit, the test helper, `docker rm` only after "Resource is still in use", and Node's output after git's error, because the case is rare and git's own text comes first.
+- **Optional remarks left open:**
+  - In a long path, `git worktree remove` failed on Windows with "Filename too long". Git had already forgotten the worktree, and the rest of the folder stayed. The longest path below the root has about 210 characters, so `D:\Workspace\s012` is short enough.
+    One line on the page helps: keep the path short, or delete the rest of the folder by hand.
+  - In the main checkout, `DSELLER_WORKTREE=1` together with `COMPOSE_PROJECT_NAME=dseller` moves the owner's containers to other ports; the data stays. Both values must be set on purpose, so no check for it.
+- **Still to add after QA's measurements:** how many worktrees to run at once, and whether two browser test runs need `--workers=1` (AC4).
+- **Not checked by the SA:** `pnpm dev`, `pnpm test` with containers, several worktrees at once, macOS, CI, SonarQube's result.
+- **For the owner to look at:** the steps and warnings under "Git worktrees" in the [local environment page](../../development/local-environment.md#git-worktrees), the changed line in `.claude/skills/go-testing/SKILL.md`, and that SonarQube treats `scripts` like
+  test code, so rules for product code skip it.
 
 ## Test results
 (QA)
@@ -301,3 +316,4 @@ the browser tests use the container `dseller-e2e-api`, as before, so do not run 
 - Build round 1, SA to Dev: approach confirmed. A number in the shell must be 1 to 4. The go-testing skill gets its own commit. `scripts` belongs to `sonar.tests`, like `checks`, so no exception is needed.
   The EC21 limit is accepted. T6 (docs, until now T5) has the lines from the PO and QA.
 - Build round 2, Dev to SA: T1 to T6 built in six commits.
+- Review, SA to Dev and QA: approved without required changes. Two lines for the page wait for QA's measurements; a line about long paths can go with them.
