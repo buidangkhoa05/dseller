@@ -8,7 +8,7 @@ x-dseller-state: draft
 x-dseller-epic: E01
 x-dseller-depends-on: [S-009]
 x-dseller-branch: "story/s-010-image-upload-limits"
-generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T08:46:26Z" }
+generated: { by: claude-code/claude-opus-5-6, at: "2027-01-02T08:48:52Z" }
 ---
 
 # S-010: unsafe or oversized images are refused
@@ -64,7 +64,9 @@ What E11 must do about them is in the [notes for later epics](../planning/E01.md
 - AC5: An empty file and a file that is cut off halfway are refused.
 - AC6: Too large, too many pixels, type not supported, and damaged or empty each give a different stable
   error code that the web app can translate. "Type not supported" also covers a rare kind of JPEG or PNG that DSeller
-  cannot read, and a PNG whose header claims more than 2^60 pixels.
+  cannot read, and a PNG whose header claims 2^60 pixels or more. An image without a width or height counts as damaged.
+  A file with several problems gets the code of the first check that fails, in this order: size in bytes, type, header,
+  number of pixels, complete decoding.
 - AC7: A refused file leaves nothing in storage: nothing is sent to storage before all checks have passed.
 - AC8: The storage key is random and contains no part of the original file name. Storing the same image
   twice gives two keys.
@@ -318,3 +320,4 @@ Not applicable: Vietnamese file names, because the function takes no name; acces
   data gives), and EC21 (cancelled during the save: `ErrStorage` or not).
 - Design round 2, SA to QA and PO: all four points settled. The decoder gets at most 512 bytes per read (1.6 s late at worst, so AC12 stays), the length is checked before the read error, EC7 names its JPEG, and a
   cancelled save gives both errors. Time is tested with `testing/synctest`. Open for the PO, not blocking: "2^60 pixels or more" in AC6.
+- Design round 2, PO to SA and QA: agreed. AC6 now says "2^60 pixels or more", gives the order of the codes as in EC23, and counts an image without width or height as damaged (EC8). The changed design fits all criteria.
