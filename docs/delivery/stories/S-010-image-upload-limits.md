@@ -4,7 +4,7 @@ title: "S-010: unsafe or oversized images are refused"
 description: Only real JPEG and PNG images within safe limits reach storage, and each refusal has a clear reason.
 tags: [delivery, e01]
 status: draft
-x-dseller-state: building
+x-dseller-state: review
 x-dseller-epic: E01
 x-dseller-depends-on: [S-009]
 x-dseller-branch: "story/s-010-image-upload-limits"
